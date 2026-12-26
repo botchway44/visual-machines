@@ -1,18 +1,16 @@
 'use client'
 
 import dynamic from 'next/dynamic'
-import { useEffect, useMemo, useState } from 'react'
-import type { Released } from '@/lib/lessons'
+import { useEffect, useState } from 'react'
+import { Library, loadLibrary } from '@/lib/library'
 import { CardPlayground } from './playground'
 import type { RealFiles } from '@/lib/real-store'
-import { presets } from '@/lib/presets'
-import { ReleaseContext } from './release'
+import { LibraryContext } from './library-context'
 import type { Model, TokenModel } from '@/lib/types'
 import type { Shell, View } from './walk'
 import css from './playground.module.css'
 
-// The attention and transformer weights are larger, so they are only fetched when asked for.
-// only fetched when someone hands over a real model
+// only fetched when someone hands over a downloaded model
 const RealScreen = dynamic(() => import('./real').then((m) => m.RealScreen), { ssr: false })
 const TokenPlayground = dynamic(() => import('./token-playground').then((m) => m.TokenPlayground), {
   ssr: false,
@@ -21,10 +19,27 @@ const TokenPlayground = dynamic(() => import('./token-playground').then((m) => m
 
 type Family = 'cards' | 'tokens'
 
-export function Playground({ released }: { released: Released[] }) {
-  const [hidden, setHidden] = useState(false)
-  const lessons = useMemo(() => (hidden ? released.filter((l) => !l.attention) : released), [hidden, released])
-  const tokens = lessons.filter((l) => l.attention).flatMap((l) => l.machines.map((m) => m.id))
+const fromFolder = async (file: string) => {
+  const got = await fetch(`/lessons/${file}`)
+  if (!got.ok) throw new Error(`The lesson file “${file}” could not be fetched.`)
+  return got.json()
+}
+
+/** Fetches the lessons, then shows the screens. */
+export function Playground() {
+  const [library, setLibrary] = useState<Library | null>(null)
+  const [wrong, setWrong] = useState('')
+  useEffect(() => {
+    loadLibrary(fromFolder).then(setLibrary, (e) => setWrong(e instanceof Error ? e.message : 'The lessons could not be read.'))
+  }, [])
+  if (!library) {
+    return <div className={css.root}><p className={css.top} role={wrong ? 'alert' : 'status'}>{wrong || 'Loading the lessons…'}</p></div>
+  }
+  return <LibraryContext.Provider value={library}><Screens library={library} /></LibraryContext.Provider>
+}
+
+function Screens({ library }: { library: Library }) {
+  const tokens = library.tokens.map((m) => m.id)
   const [family, setFamily] = useState<Family>('cards')
   const [card, setCard] = useState<Model | null>(null)
   const [token, setToken] = useState<TokenModel | null>(null)
@@ -41,12 +56,7 @@ export function Playground({ released }: { released: Released[] }) {
 
   useEffect(() => {
     const q = new URLSearchParams(window.location.search)
-    // Only while developing: see the page as it is before the attention articles are out.
-    if (process.env.NODE_ENV !== 'production' && q.has('hide-attention')) {
-      setHidden(true)
-      return
-    }
-    // a link to a machine that is not released falls back to the default card machine
+    // a link to a machine that does not exist falls back to the first card machine
     if (tokens.includes(q.get('model') ?? '')) setFamily('tokens')
   }, [])
 
@@ -69,7 +79,7 @@ export function Playground({ released }: { released: Released[] }) {
   const other = (next: Family, id: string) => {
     show(next)
     if (next === 'tokens') setLesson(id)
-    else setCard(presets.find((m) => m.id === id) ?? null)
+    else setCard(library.cards.find((m) => m.id === id) ?? null)
   }
 
   const families = tokens.length === 0 ? null : (
@@ -109,5 +119,5 @@ export function Playground({ released }: { released: Released[] }) {
   )
 
   if (real) return <RealScreen files={real} onBack={() => setReal(null)} />
-  return <ReleaseContext.Provider value={lessons}>{screen}</ReleaseContext.Provider>
+  return screen
 }

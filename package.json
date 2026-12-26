@@ -7,7 +7,7 @@
     "build": "next build",
     "typecheck": "tsc --noEmit",
     "test": "rm -rf .test-build && tsc -p tsconfig.test.json && node --test tests/*.test.js",
-    "check:python": "node scripts/check-python.mjs",
+    "check:articles": "node tests/articles.mjs",
     "deploy": "next build && wrangler deploy"
   },
   "dependencies": {

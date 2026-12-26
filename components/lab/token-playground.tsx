@@ -5,13 +5,12 @@ import { Debugger } from './debugger'
 import { chipOf } from '@/lib/debug-tree'
 import type { AnyModel } from './files'
 import { Panel } from './panel'
-import { tokenPresets } from '@/lib/token-presets'
 import { boxed, TokenComposer } from './token-composer'
 import { TokenPipeline } from './token-pipeline'
 import { TokenWeights } from './token-weights'
 import { tokenParts } from './token-parts'
 import { tokenFlow } from './flow'
-import { useRelease } from './release'
+import { useLibrary } from './library-context'
 import { MachinePicker, Setup } from './setup'
 import { Editor } from './stage'
 import { missingLetters, Shell, Start, Walk } from './walk'
@@ -32,8 +31,7 @@ export function join(model: TokenModel, text: string, id: number): string {
 }
 
 export function TokenPlayground({ initial, onCards, families, shell, lesson, onLesson }: Props) {
-  const { tokens: open } = useRelease()
-  const released = tokenPresets.filter((m) => open.includes(m.id))
+  const { tokens: released } = useLibrary()
   const start = initial ?? released.find((m) => m.id === lesson) ?? released[0]
   const [model, setModel] = useState<TokenModel>(start)
   const [base, setBase] = useState<TokenModel>(start)
@@ -86,7 +84,7 @@ export function TokenPlayground({ initial, onCards, families, shell, lesson, onL
     const t = setTimeout(() => {
       const q = new URLSearchParams()
       // a loaded file has no address of its own
-      if (tokenPresets.some((m) => m.id === base.id)) {
+      if (released.some((m) => m.id === base.id)) {
         q.set('model', base.id)
         q.set('text', text.slice(-80))
       }
@@ -245,9 +243,7 @@ export function TokenPlayground({ initial, onCards, families, shell, lesson, onL
         onPick={(i) => accept(i)}
         missing={model.unit === 'word' ? null : missingLetters(model.tokens, () =>
           released.some((m) => m.id === base.id)
-            ? base.id === 'attention-by-hand'
-              ? 'the story its letters come from never uses them'
-              : 'the story this machine learned from never used them'
+            ? (base as { unused?: string }).unused ?? 'the story this machine learned from never used them'
             : 'the list of letters of this machine leaves them out'
         )}
         warn={clue.unknown.length > 0 && <p className={css.warn}>This machine has no card for {clue.unknown.slice(0, 8).map((c) => `'${show(c)}'`).join(', ')}, so it skips it.</p>}

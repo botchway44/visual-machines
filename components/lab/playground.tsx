@@ -11,7 +11,7 @@ import { Change, Debugger } from './debugger'
 import { engine, prepareClue, traceQuestions } from '@/lib/engine'
 import { Panel } from './panel'
 import { Focus, Pipeline } from './pipeline'
-import { presets } from '@/lib/presets'
+import { useLibrary } from './library-context'
 import { Round, Train } from './train'
 import type { Model, TokenModel } from '@/lib/types'
 import { useDebugger } from './use-debugger'
@@ -21,8 +21,6 @@ import { WeightEditor, Weights } from './weights'
 import css from './playground.module.css'
 
 // Start with the trained 8-number machine, and invite the reader to a 2-number one later.
-const first = presets.find((m) => m.id === 'final-8') ?? presets[0]
-const small = presets.find((m) => m.id === 'two-cards-2')
 
 type Props = {
   /** a file that was loaded while the other family was on screen */
@@ -35,6 +33,7 @@ type Props = {
 }
 
 export function CardPlayground({ initial, onOther, families, shell, onLesson }: Props) {
+  const { cards, start: first, suggest: small } = useLibrary()
   const [model, setModel] = useState<Model>(initial ?? first)
   const [base, setBase] = useState<Model>(initial ?? first) // what "reset" goes back to
   const [text, setText] = useState('the ')
@@ -105,7 +104,7 @@ export function CardPlayground({ initial, onOther, families, shell, onLesson }: 
   // Read the machine and the clue from the address, once.
   useEffect(() => {
     const q = new URLSearchParams(window.location.search)
-    const found = initial ? undefined : presets.find((m) => m.id === q.get('model'))
+    const found = initial ? undefined : cards.find((m) => m.id === q.get('model'))
     if (found) {
       setModel(found)
       setBase(found)
@@ -119,7 +118,7 @@ export function CardPlayground({ initial, onOther, families, shell, onLesson }: 
     if (!ready || writing) return
     const t = setTimeout(() => {
       const q = new URLSearchParams()
-      if (presets.some((m) => m.id === model.id)) q.set('model', model.id)
+      if (cards.some((m) => m.id === model.id)) q.set('model', model.id)
       q.set('text', text.slice(-40))
       window.history.replaceState(window.history.state, '', `${window.location.pathname}?${q}`)
     }, 400)
@@ -273,7 +272,7 @@ export function CardPlayground({ initial, onOther, families, shell, onLesson }: 
     <Weights
       between={between}
       model={model}
-      models={presets}
+      models={cards}
       clue={clue.letters}
       forward={forward}
       changed={model !== base}
@@ -299,7 +298,7 @@ export function CardPlayground({ initial, onOther, families, shell, onLesson }: 
   )
 
   const choose = (id: string) => {
-    const found = presets.find((m) => m.id === id)
+    const found = cards.find((m) => m.id === id)
     shell.setSetup(false)
     shell.setPart(0)
     if (found) load(found)
@@ -343,14 +342,12 @@ export function CardPlayground({ initial, onOther, families, shell, onLesson }: 
         guesses={forward.shares.map((share, i) => ({ name: show(model.alphabet[i]), share }))}
         onPick={(i) => accept(i)}
         missing={missingLetters(Array.from(model.alphabet), (missing) =>
-          base.id.startsWith('worksheet') && model.alphabet === base.alphabet
-            ? 'the worked example keeps only a few letters, to stay small'
+          (base as { unused?: string }).unused && model.alphabet === base.alphabet
+            ? (base as { unused?: string }).unused!
             : model.text && missing.every((c) => !model.text?.includes(c))
               ? model !== base && model.alphabet !== base.alphabet
                 ? 'the text of this machine never uses them'
-                : /-start$|^stage2/.test(base.id)
-                  ? 'the story its letters come from never uses them'
-                  : 'the story this machine learned from never used them'
+                : 'the story this machine learned from never used them'
               : 'the list of letters of this machine leaves them out'
         )}
         warn={clue.unknown.length > 0 && <p className={css.warn}>This machine has no card for {clue.unknown.map((c) => `'${show(c)}'`).join(', ')}, so it skips it.</p>}

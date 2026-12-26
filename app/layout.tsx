@@ -2,7 +2,8 @@ import './globals.css'
 import type { Metadata, Viewport } from 'next'
 import { GeistSans } from 'geist/font/sans'
 import { GeistMono } from 'geist/font/mono'
-import { PORTFOLIO } from '@/lib/articles'
+
+const PORTFOLIO = 'https://ebotwe.dev'
 
 const description =
   'Type a few letters and watch a tiny language model guess the next one. Step through every number, change the weights, or bring your own model.'

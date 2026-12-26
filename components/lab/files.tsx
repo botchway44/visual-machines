@@ -2,7 +2,7 @@
 
 import { ChangeEvent, useState } from 'react'
 import { engine } from '@/lib/engine'
-import { useRelease } from './release'
+import { useLibrary } from './library-context'
 import { validateTokens } from '@/lib/tokens'
 import type { Model, TokenModel } from '@/lib/types'
 import css from './playground.module.css'
@@ -33,7 +33,7 @@ export function readWeights(source: string, attention: boolean): AnyModel | stri
 }
 
 export function Files({ model, onLoad, open }: { model: AnyModel; onLoad: (m: AnyModel) => void; open?: boolean }) {
-  const attention = useRelease().tokens.length > 0
+  const attention = useLibrary().tokens.length > 0
   const [over, setOver] = useState(false)
   // A message belongs to the machine that was on screen (or was just loaded) when it was written.
   const [said, setSaid] = useState({ text: '', about: '' })

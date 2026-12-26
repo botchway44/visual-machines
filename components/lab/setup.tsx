@@ -4,7 +4,7 @@
 
 import { KeyboardEvent, ReactNode, useEffect, useRef, useState } from 'react'
 import { AnyModel, Files, readWeights, uploads } from './files'
-import { useRelease } from './release'
+import { useLibrary } from './library-context'
 import { RunYourOwn } from './run-your-own'
 import { forgetReal, keepReal, keptReals, openReal, RealFiles } from '@/lib/real-store'
 import css from './playground.module.css'
@@ -49,7 +49,7 @@ const ONLY_THESE = 'For now only our own .json machines and safetensors models w
 
 /** The dropdown in the header: the reader's own files first, then each lesson's machines. */
 export function MachinePicker({ model, base, onChoose, onLoad }: Pick<Props, 'model' | 'base' | 'onChoose' | 'onLoad'>) {
-  const { lessons, tokens } = useRelease()
+  const { lessons, tokens } = useLibrary()
   const [open, setOpen] = useState(false)
   const [wrong, setWrong] = useState('')
   const chooser = useRef<HTMLInputElement>(null)
@@ -193,7 +193,7 @@ export function MachinePicker({ model, base, onChoose, onLoad }: Pick<Props, 'mo
 }
 
 export function Setup({ model, base, changed, families, onChoose, onLoad, onReset }: Props) {
-  const { lessons, tokens } = useRelease()
+  const { lessons, tokens } = useLibrary()
   const [own, setOwn] = useState(false)
   return (
     <>

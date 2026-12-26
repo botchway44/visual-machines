@@ -16,7 +16,7 @@ pnpm dev
 ```bash
 pnpm typecheck
 pnpm test            # the engine and the recipes
-pnpm check:python    # the TypeScript sums against the articles' Python (a few minutes)
+pnpm check:articles  # the sums against the numbers the articles' Python printed
 pnpm build           # static site in out/
 ```
 
@@ -28,8 +28,12 @@ pnpm build           # static site in out/
 | `lib/recipes/` | One JSON file per architecture: which sums, in which order, on which grids |
 | `components/lab/` | The screens |
 | `app/` | The pages (`/` and `/docs`) |
-| `reference/` | The articles' Python and its practice text, which the check runs |
-| `scripts/` | The Python check and the weight exporter |
+| `public/lessons/` | The lessons: one JSON file each, and `index.json` listing them |
+| `tests/` | Tests, and the articles' numbers to compare against |
+
+## Lessons
+
+A lesson is data, not code. Its file in `public/lessons/` holds the title, a link to the article, and the machines: their weights, practice text and the words shown about them. To add one, write the file and name it in `index.json`; to remove one, take its name out. The training scripts that made the weights live with the articles, not here.
 
 ## Recipes
 
