@@ -1,0 +1,78 @@
+/* The docs page. The colours are the lab's own: its accent blue, and the four colours of its heads. */
+.page {
+  --accent: #2d5e9d;
+  --blue: #2d5e9d;
+  --gold: #8f5a14;
+  --green: #2c7350;
+  --plum: #8d428b;
+  line-height: 1.6;
+  overflow-wrap: break-word;
+}
+@media (prefers-color-scheme: dark) {
+  .page { --accent: #6fa8f0; --blue: #6f9ee8; --gold: #d99a4e; --green: #66b58a; --plum: #c27bc0; }
+}
+
+.blue { --accent: var(--blue); }
+.gold { --accent: var(--gold); }
+.green { --accent: var(--green); }
+.plum { --accent: var(--plum); }
+
+.page :is(p, li) > a:not([class]) { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
+.page p { margin: 0.75rem 0; }
+.page code { font-family: var(--font-geist-mono), ui-monospace, monospace; font-size: 0.875em; }
+.page :not(pre) > code { background: color-mix(in srgb, var(--accent) 11%, transparent); border-radius: 4px; padding: 0.05em 0.3em; overflow-wrap: anywhere; }
+
+/* ---------- the top ---------- */
+.hero { border: 1px solid var(--color-line); border-radius: 20px; padding: 1.75rem 1.25rem; background: linear-gradient(140deg, color-mix(in srgb, var(--blue) 14%, transparent), color-mix(in srgb, var(--plum) 9%, transparent) 55%, color-mix(in srgb, var(--gold) 12%, transparent)); }
+.stripe { display: flex; gap: 0.35rem; margin-bottom: 1rem; }
+.stripe i { width: 1.75rem; height: 0.35rem; border-radius: 99px; background: var(--accent); }
+.hero h1 { font-size: clamp(1.6rem, 6vw, 2.4rem); line-height: 1.15; font-weight: 600; letter-spacing: -0.025em; text-wrap: balance; }
+.hero p { font-size: 1.05rem; max-width: 36rem; }
+.actions { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-top: 1.25rem; }
+.actions a { display: inline-flex; align-items: center; min-height: 2.75rem; padding: 0 1.1rem; border-radius: 10px; border: 1px solid var(--color-ink); font-weight: 500; }
+.actions a:first-child { background: var(--color-ink); color: var(--color-paper); }
+
+/* ---------- contents ---------- */
+.toc { margin-top: 1.5rem; }
+.toc h2 { font-size: 0.75rem; font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase; color: var(--color-muted); margin-bottom: 0.5rem; }
+.toc ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr)); gap: 0.5rem; list-style: none; padding: 0; }
+.toc a { display: block; height: 100%; padding: 0.65rem 0.8rem; border: 1px solid var(--color-line); border-left: 4px solid var(--accent); border-radius: 10px; }
+.toc a:hover { background: color-mix(in srgb, var(--accent) 9%, transparent); }
+.toc b { display: block; font-weight: 500; }
+.toc span { display: block; font-size: 0.8125rem; color: var(--color-muted); line-height: 1.4; }
+
+/* ---------- sections ---------- */
+.section { margin-top: 3.5rem; scroll-margin-top: 1rem; }
+.section > h2 { font-size: 1.5rem; font-weight: 600; letter-spacing: -0.02em; line-height: 1.25; padding-bottom: 0.5rem; margin-bottom: 1rem; border-bottom: 3px solid color-mix(in srgb, var(--accent) 55%, transparent); }
+.page h3 { font-size: 1.0625rem; font-weight: 600; margin: 1.75rem 0 0.5rem; color: var(--accent); }
+
+.steps { list-style: none; padding: 0; counter-reset: step; }
+.steps > li { counter-increment: step; position: relative; padding: 0.1rem 0 0.1rem 2.75rem; margin: 0.9rem 0; min-height: 2rem; }
+.steps > li::before { content: counter(step); position: absolute; left: 0; top: 0; display: grid; place-items: center; width: 2rem; height: 2rem; border-radius: 50%; background: var(--accent); color: var(--color-paper); font-weight: 600; font-size: 0.875rem; }
+.steps b { font-weight: 600; }
+
+.list { padding-left: 1.25rem; list-style: disc; }
+.list li { margin: 0.3rem 0; }
+.list li::marker { color: var(--accent); }
+
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: 0.75rem; margin: 1rem 0; }
+.card { border: 1px solid var(--color-line); border-top: 4px solid var(--accent); border-radius: 12px; padding: 0.25rem 1rem; }
+.card h3 { margin-top: 0.75rem; }
+
+.lessons { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: 0.5rem; counter-reset: lesson; }
+.lessons li { counter-increment: lesson; display: flex; gap: 0.7rem; align-items: baseline; padding: 0.6rem 0.8rem; border: 1px solid var(--color-line); border-radius: 10px; }
+.lessons li::before { content: counter(lesson); flex: none; min-width: 1.4rem; font-family: var(--font-geist-mono), ui-monospace, monospace; font-size: 0.8125rem; color: var(--accent); font-weight: 600; }
+
+.note { border-left: 4px solid var(--gold); background: color-mix(in srgb, var(--gold) 10%, transparent); border-radius: 0 10px 10px 0; padding: 0.1rem 1rem; margin: 1rem 0; }
+
+/* ---------- code ---------- */
+.code { margin: 1rem 0; border: 1px solid var(--color-line); border-radius: 12px; overflow: hidden; background: color-mix(in srgb, var(--color-ink) 4%, transparent); }
+.code figcaption { padding: 0.35rem 0.9rem; border-bottom: 1px solid var(--color-line); font-size: 0.75rem; color: var(--color-muted); }
+.code pre { margin: 0; padding: 0.8rem 0.9rem; overflow: auto; max-height: 26rem; font-size: 0.8125rem; line-height: 1.55; letter-spacing: 0; }
+.code pre:focus-visible { outline: 2px solid var(--color-ink); outline-offset: -2px; }
+.code pre code { font-size: 1em; }
+.key { color: var(--blue); }
+.string { color: var(--green); }
+.number { color: var(--gold); }
+.word { color: var(--plum); }
+.comment { color: var(--color-muted); font-style: italic; }
