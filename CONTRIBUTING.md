@@ -6,4 +6,4 @@ Issues and pull requests are welcome.
 - **A new lesson or architecture should be data.** Add a JSON file in `public/lessons/` or `lib/recipes/`. Code should not name a particular model or lesson.
 - **Keep the numbers true.** What the screen shows must be what the engine computes. `pnpm check:articles` compares it with the articles.
 - **Do not commit model weights** from other people. Add an entry to `public/models.json` with the licence instead.
-- Before opening a pull request, run `pnpm typecheck`, `pnpm test`, `pnpm check:articles` and `pnpm build`.
+- Before opening a pull request, run `pnpm typecheck`, `pnpm test`, `pnpm check:articles`, `pnpm build` and `pnpm test:e2e`.
