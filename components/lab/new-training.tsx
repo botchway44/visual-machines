@@ -55,8 +55,8 @@ export function NewTraining({ draft, onDraft, onStart, onBack }: { draft: Draft;
   const own = useMemo(() => practiceText(draft.own), [draft.own])
   const given = draft.practice === null ? undefined : practice[draft.practice]
   const text = given?.text ?? own.text
-  const problem = given ? null : textProblem(text)
   const { window, size, rounds } = draft
+  const problem = given ? null : textProblem(text, window)
   const choices: Choices = { window, size, rounds, text, order: given?.order, own: !given }
   const sizes = sizesOf(choices)
   const step = stepOf(choices)

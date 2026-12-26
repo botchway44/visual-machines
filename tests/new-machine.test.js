@@ -40,7 +40,7 @@ test('the smallest and the largest machines learn without the numbers running aw
     for (const [window, size] of [[1, 2], [1, 16], [4, 8], [8, 2], [8, 16]]) {
       let m = newMachine({ window, size, text, rounds: 50 }, 1)
       const losses = []
-      for (let i = 0; i < ROUNDS[0]; i++) {
+      for (let i = 0; i < 50; i++) {
         const r = engine.trainRound(m)
         losses.push(r.loss)
         m = r.model
@@ -95,6 +95,16 @@ test('the reader’s own text is made ready', () => {
   assert.ok(long.text.length === TEXT.most && long.left.length === 1)
   const many = practiceText(Array.from({ length: 300 }, (_, i) => String.fromCharCode(0x4e00 + (i % 100))).join(''))
   assert.strictEqual(new Set(many.text).size, TEXT.letters)
-  assert.ok(textProblem('') && textProblem('a'.repeat(50)) && !textProblem('the cat sat on the mat. the dog ran.'))
+  assert.ok(textProblem('', 4) && textProblem('a'.repeat(50), 4) && textProblem('the ', 4) && !textProblem('the c', 4) && !textProblem('ab', 1))
   assert.deepStrictEqual(['the cat', 'abc\ndef', 'averyveryverylongword'].map(firstWords), ['the ', 'abc', 'averyver'])
+})
+
+test('the shortest text a reader may write still trains', () => {
+  for (const window of WINDOWS)
+    for (const size of SIZES) {
+      const text = 'the cat s'.slice(0, window + 1)
+      let m = newMachine({ window, size, text, own: true, rounds: 1 }, 1)
+      for (let i = 0; i < 200; i++) m = engine.trainRound(m).model
+      assert.ok(m.clue.flat().concat(m.answer.flat()).every((n) => Number.isFinite(n) && Math.abs(n) < 1e3), `${window} x ${size}`)
+    }
 })
