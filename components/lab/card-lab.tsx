@@ -282,6 +282,8 @@ export function CardLab({ initial, onOther, families, shell, onLesson }: Props) 
         onEnter={() => accept(forward.guess)}
         mirror={Array.from(text).map((ch, i) => (clue.used.has(i) ? <span key={i} className={css.boxed}>{ch}</span> : ch))}
         ghost={show(model.alphabet[forward.guess])}
+        carried={Array.from(text).filter((_, i) => clue.used.has(i)).map((ch) => model.clue[model.alphabet.indexOf(ch)] ?? [])}
+        scores={forward.scores}
         guesses={forward.shares.map((share, i) => ({ name: show(model.alphabet[i]), share }))}
         onPick={(i) => accept(i)}
         missing={missingLetters(Array.from(model.alphabet), (missing) =>

@@ -189,11 +189,14 @@
 .root .more:hover { color: var(--pg-accent); }
 .startBox .mirror, .root .startBox .textarea { font-size: clamp(1.4rem, 5vw, 2.25rem); line-height: 1.5; padding: 1rem 1.25rem; }
 .startBox .mirror { min-height: 5.4rem; }
-.guessGap { height: 5.5rem; margin-top: 0.25rem; }
+.headGap { height: 6rem; }
+.headGap svg { display: block; overflow: hidden; }
+.guessGap { height: 8rem; margin-top: 0.25rem; }
 .guessGap svg { display: block; overflow: visible; }
 .guessIn, .guessOut { fill: none; stroke: var(--pg-pos); stroke-dasharray: 8 4; animation: pg-flow2 1.6s linear infinite; }
 .guessIn { stroke-width: 1.4; opacity: 0.55; }
 .guessMeet { fill: var(--pg-accent); }
+.guessNumber { font-family: var(--pg-mono); font-size: 0.6875rem; fill: var(--color-ink); paint-order: stroke; stroke: var(--color-paper); stroke-width: 4px; }
 .guessGap + .guesses { margin-top: 0; }
 .startGuess { min-height: 1.6rem; margin-top: 0.9rem; color: var(--color-muted); }
 .root .down { flex: none; align-self: center; display: flex; flex-direction: column; align-items: center; gap: 0.3rem; margin-bottom: 1.25rem; padding: 0.6rem 1.5rem; background: none; border: 0; border-radius: 14px; font-size: 0.8125rem; color: var(--color-muted); }
@@ -341,6 +344,7 @@
 /* For people who ask for less movement: the end state, at once. */
 @media (prefers-reduced-motion: reduce) {
   .part, .tile, .dropIn, .flip, .wireNode, .line, .columns i, .fly, .ruler, .marker b, .sheet tbody tr, .grow, .down svg, .drawer[open], .winnerCh, .alphabet li.used, .guessIn, .guessOut { animation: none !important; }
+  .guessNumber { display: none; }
   .columns i.vanish { transform: scaleY(0); }
   .lane, .marker, .ruler button, .line, .columns i, .track > span { transition: none !important; }
 }

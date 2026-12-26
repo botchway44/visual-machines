@@ -153,8 +153,11 @@ function Header({ shell, machine, children }: { shell: Shell; machine: ReactNode
   )
 }
 
-export function Start({ guesses, onPick, warn, missing, onGo, shell, machine, families, setup, flow, onJump, ...type }: TypeProps & Sides & {
+export function Start({ carried, scores, guesses, onPick, warn, missing, onGo, shell, machine, families, setup, flow, onJump, ...type }: TypeProps & Sides & {
   guesses: Guess[]
+  /** what rides along the lines: each read letter's card, and each guess's score */
+  carried: number[][]
+  scores: number[]
   onPick: (i: number) => void
   warn: ReactNode
   /** which letters have no card; nothing for a word machine */
@@ -182,7 +185,7 @@ export function Start({ guesses, onPick, warn, missing, onGo, shell, machine, fa
         <div ref={area}>
         <TypeBox {...type} />
         <div role="status">{warn}</div>
-        {all ? null : <GuessLines area={area} shares={lined} />}
+        {all ? null : <GuessLines area={area} shares={lined} carried={carried} scores={shown.map((g) => scores[g.i])} />}
         {all && (
           <div className={css.order} role="group" aria-label="Order of the guesses">
             <button type="button" aria-pressed={!az} onClick={() => setAz(false)}>By share</button>
