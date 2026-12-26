@@ -14,12 +14,12 @@ export const metadata: Metadata = {
 }
 
 const SECTIONS = [
-  { id: 'what', colour: css.blue, title: 'What you can do', line: 'Type, watch, change, train' },
-  { id: 'lessons', colour: css.gold, title: 'Lessons', line: 'The machines, and their articles' },
-  { id: 'your-own', colour: css.green, title: 'Bring your own model', line: 'Our .json file, or a downloaded model' },
-  { id: 'recipes', colour: css.plum, title: 'Add a recipe', line: 'For another architecture' },
-  { id: 'limits', colour: css.blue, title: 'What does not run yet', line: 'Files and models it cannot read' },
-  { id: 'screen', colour: css.gold, title: 'What you will see', line: 'A downloaded model’s screen' },
+  { id: 'what', title: 'What you can do', line: 'Type, watch, change, train' },
+  { id: 'lessons', title: 'Lessons', line: 'The machines, and their articles' },
+  { id: 'your-own', title: 'Bring your own model', line: 'Our .json file, or a downloaded model' },
+  { id: 'recipes', title: 'Add a recipe', line: 'For another architecture' },
+  { id: 'limits', title: 'What does not run yet', line: 'Files and models it cannot read' },
+  { id: 'screen', title: 'What you will see', line: 'A downloaded model’s screen' },
 ]
 
 /** The recipe as JSON with one step on a line, so that the order can be read down the page. */
@@ -28,9 +28,9 @@ const recipeText = `{\n${Object.entries(gpt2).map(([key, value]) =>
   `  "${key}": ${Array.isArray(value) ? `[\n${value.map((v) => `    ${line(v)}`).join(',\n')}\n  ]` : line(value)}`).join(',\n')}\n}`
 
 const Section = ({ id, children }: { id: string; children: React.ReactNode }) => {
-  const { colour, title } = SECTIONS.find((s) => s.id === id)!
+  const { title } = SECTIONS.find((s) => s.id === id)!
   return (
-    <section id={id} className={`${css.section} ${colour}`} aria-labelledby={`${id}-title`}>
+    <section id={id} className={`${css.section}`} aria-labelledby={`${id}-title`}>
       <h2 id={`${id}-title`}>{title}</h2>
       {children}
     </section>
@@ -44,7 +44,6 @@ export default function Page() {
       <p><Link href="/">← Back to the lab</Link></p>
 
       <header className={css.hero}>
-        <div className={css.stripe} aria-hidden="true"><i className={css.blue} /><i className={css.gold} /><i className={css.green} /><i className={css.plum} /></div>
         <h1>{headline}</h1>
         <p>An interactive visualization of tiny language models, running in your browser. Type a few letters, watch the machine guess the next one, step through every number and change the weights.</p>
         <div className={css.actions}>
@@ -57,8 +56,8 @@ export default function Page() {
         <h2 id="contents">On this page</h2>
         <ul>
           {SECTIONS.map((s) => (
-            <li key={s.id} className={s.colour}>
-              <a className={s.colour} href={`#${s.id}`}><b>{s.title}</b><span>{s.line}</span></a>
+            <li key={s.id}>
+              <a href={`#${s.id}`}><b>{s.title}</b><span>{s.line}</span></a>
             </li>
           ))}
         </ul>
@@ -90,8 +89,8 @@ export default function Page() {
       <Section id="your-own">
         <p>For now two kinds of model run in Visual Machines. Your files are read in your browser and are not sent anywhere.</p>
         <div className={css.cards}>
-          <a className={`${css.card} ${css.green}`} href="#our-machines"><b>One of our machines</b><span>One <code>.json</code> file with its letters or words and all its weights.</span></a>
-          <a className={`${css.card} ${css.plum}`} href="#downloaded"><b>A downloaded model</b><span>Three files and a recipe. The recipes for GPT-2 style, GPT-Neo style and Gemma 3 text models are built in.</span></a>
+          <a className={css.card} href="#our-machines"><b>One of our machines</b><span>One <code>.json</code> file with its letters or words and all its weights.</span></a>
+          <a className={css.card} href="#downloaded"><b>A downloaded model</b><span>Three files and a recipe. The recipes for GPT-2 style, GPT-Neo style and Gemma 3 text models are built in.</span></a>
         </div>
         <p>The <b>machine</b> list also has some models <b>ready to try</b>. Picking one shows its licence and size first. If you press fetch, your browser gets its files from huggingface.co, which sees your address as any website does. The original TinyStories models state no licence; they are fetched from their authors’ own pages and are not copied here. Those marked untested have not been seen to run here yet.</p>
         <div className={css.note}>
@@ -130,7 +129,7 @@ export default function Page() {
   "walk.letters.title": "Reading {letters}"
 }`}</Code>
 
-        <h3 id="downloaded" className={css.plum}>2. A downloaded model (three files)</h3>
+        <h3 id="downloaded">2. A downloaded model (three files)</h3>
         <p>You need these three, and you choose them <b>together</b> in one go:</p>
         <ul className={css.list}>
           <li><code>model.safetensors</code> or <code>pytorch_model.bin</code>: the weights, in one file (32-bit numbers; a .safetensors file may also hold 16-bit F16 or BF16)</li>
