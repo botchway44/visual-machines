@@ -45,6 +45,7 @@ export default function Page() {
         <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
           <path d="M12.5 4.5 7 10l5.5 5.5" />
         </svg>
+        Lab
       </Link>
 
       <header className={css.hero}>
@@ -85,7 +86,7 @@ export default function Page() {
         </p>
         <ol className={css.lessons}>
           {lessons.map((l) => (
-            <li key={l.lesson}>{l.article ? <a href={l.article}>{l.lesson}</a> : l.lesson === 'Christmas messages' ? <a href="/?model=christmas-cards">{l.lesson}</a> : <span>{l.lesson}</span>}</li>
+            <li key={l.lesson}>{l.article ? <a href={l.article}>{l.lesson}</a> : l.lesson === 'Christmas messages' ? <a href="/?model=christmas-cards">{l.lesson}</a> : <><span>{l.lesson}</span><small className={css.soon}>article soon</small></>}</li>
           ))}
         </ol>
       </Section>

@@ -16,7 +16,7 @@
 .page :not(pre) > code { background: color-mix(in srgb, var(--color-ink) 7%, transparent); border-radius: 4px; padding: 0.05em 0.3em; overflow-wrap: anywhere; }
 
 /* the chevron back link, as on ebotwe.dev: fixed in the left margin */
-.back { position: fixed; top: 1.25rem; left: max(0.75rem, calc(50vw - 24rem - 2.75rem)); z-index: 20; display: grid; place-items: center; width: 2.5rem; height: 2.5rem; border-radius: 10px; color: var(--color-muted); background: var(--color-paper); }
+.back { position: fixed; top: 1.25rem; left: max(0.75rem, calc(50vw - 24rem - 4.5rem)); z-index: 20; display: flex; align-items: center; gap: 0.15rem; height: 2.5rem; padding: 0 0.6rem 0 0.35rem; border-radius: 10px; color: var(--color-muted); background: var(--color-paper); }
 .back:hover { color: var(--color-ink); background: color-mix(in srgb, var(--color-ink) 6%, var(--color-paper)); }
 
 /* ---------- the top ---------- */
@@ -58,6 +58,8 @@
 
 .lessons { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: 0.5rem; counter-reset: lesson; }
 .lessons li { counter-increment: lesson; display: flex; gap: 0.7rem; align-items: baseline; padding: 0.6rem 0.8rem; border: 1px solid var(--color-line); border-radius: 10px; }
+.lessons li > span { color: var(--soft); }
+.soon { margin-left: auto; flex: none; align-self: center; white-space: nowrap; font-size: 0.6875rem; color: var(--soft); border: 1px solid var(--color-line); border-radius: 99px; padding: 0 0.45rem; }
 .lessons li::before { content: counter(lesson); flex: none; min-width: 1.4rem; font-family: var(--font-geist-mono), ui-monospace, monospace; font-size: 0.8125rem; color: var(--soft); }
 
 .note { border-left: 2px solid var(--accent); padding: 0.1rem 1rem; margin: 1rem 0; }
