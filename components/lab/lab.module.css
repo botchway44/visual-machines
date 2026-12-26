@@ -822,4 +822,4 @@
 .trainSum b { font-family: var(--pg-mono); font-weight: 500; }
 
 /* read by search engines and screen readers, not seen */
-.unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.unseen:not(:focus-within) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
