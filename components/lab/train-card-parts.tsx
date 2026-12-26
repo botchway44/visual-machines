@@ -85,6 +85,8 @@ function Sum({ terms, after }: { terms: number[]; after: ReactNode }) {
   )
 }
 
+/** how many places of a long card are shown before the rest are asked for */
+const COLS = 6
 const upTo = (n: number) => Array.from({ length: n }, (_, i) => i)
 
 /** Way 2 drawn like the scores, the other way round: every letter's blame times a number on its card flows into
@@ -118,6 +120,7 @@ function WayTwo({ show, g, open, say }: { show: CardShow; g: number; open: Props
         />
         <Sum terms={letters.map((_, j) => product(j, d))} after={<span>= <button type="button" onClick={() => open(show.poolBlame(g, d))}>{fmt(q.poolBlame[d])}</button> pool blame {d + 1}</span>} />
       </section>
+      <Every show={show} title="Every letter and every pool number, added down each column" values={(j) => upTo(width).map((k) => product(j, k))} beside={(j) => `× ${fmt(q.blame[j])}`} extra={[{ name: '= pool blame', values: q.poolBlame }]} />
       <section className={css.block}>
         <h2>{join ? '2. Cut it back into the clue cards' : `2. Share it between the ${n} clue cards`}</h2>
         <p className={css.plainLead}>{say(`train.way2.${join ? 'join' : 'average'}`)}</p>
@@ -139,6 +142,23 @@ function WayTwo({ show, g, open, say }: { show: CardShow; g: number; open: Props
           values: upTo(size).map((k) => show.parts(g, 'clue', id, k).way2), open: (k: number) => open(show.way2(g, id, k)),
         }))} />
       )}
+    </>
+  )
+}
+
+/** the same sum for every letter, under the drawing of one of them: the one drawn is lit */
+function Every({ show, title, chosen, values, beside, extra }: { show: CardShow; title: string; chosen?: number; values: (j: number) => number[]; beside?: (j: number) => string; extra?: { name: string; values: number[] }[] }) {
+  const [all, setAll] = useState(false)
+  const width = values(0).length
+  const long = width > COLS + 2
+  const cols = upTo(long && !all ? COLS : width)
+  return (
+    <>
+      <Numbers title={title} rows={[
+        ...show.letters.map((ch, j) => ({ name: beside ? <>{mark(ch)}<small>{beside(j)}</small></> : mark(ch), said: `${title}, ${spoken(ch)}`, strong: j === chosen, values: cols.map((d) => values(j)[d]), format: fmt })),
+        ...(extra ?? []).map((row) => ({ name: row.name, said: row.name, strong: true, values: cols.map((d) => row.values[d]), format: fmt })),
+      ]} />
+      {long && <p className={css.note}><button type="button" className={css.link} aria-expanded={all} onClick={() => setAll(!all)}>{all ? `Show the first ${COLS} places` : `Show all ${width} places`}</button></p>}
     </>
   )
 }
@@ -367,6 +387,7 @@ export function cardTrainParts({ show, picks, open, writes }: Props): Part[] {
             <div key={j}>
               <p className={css.plainLead}>The <b>pool stays the same</b>. Multiply every pool number by the <b>blame of {mark(letters[j])}</b>, and that is what the <b>card of {mark(letters[j])}</b> gets.</p>
               <Across leftTitle="pool" left={q.pool} besideTitle={<>blame of {mark(letters[j])}</>} beside={q.pool.map(() => q.blame[j])} sign="×" rightTitle={`for card ${mark(letters[j])}`} right={q.pool.map((v) => q.blame[j] * v)} />
+              <Every show={show} title={one ? 'Every card, worked out the same way' : 'Every answer card, worked out the same way'} chosen={j} values={(k) => q.pool.map((v) => q.blame[k] * v)} beside={(k) => `pool × ${fmt(q.blame[k])}`} />
             </div>
           )}
         </Each>
@@ -388,6 +409,7 @@ export function cardTrainParts({ show, picks, open, writes }: Props): Part[] {
         <>
           <WeightChoice show={show} picks={picks} />
           <Average show={show} g={g} set={set} row={row} col={col} />
+          <Every show={show} title={`Average blame of every ${show.setName(set)}`} chosen={row} values={(j) => show.table(show.before, set)[j].map((_, d) => show.weightBlame(set, j, d))} />
         </>
       ),
     },
@@ -399,6 +421,7 @@ export function cardTrainParts({ show, picks, open, writes }: Props): Part[] {
         <>
           <WeightChoice show={show} picks={picks} whole />
           <Change show={show} set={set} row={row} />
+          <Every show={show} title={`Every ${show.setName(set)} after this change`} chosen={row} values={(j) => show.table(show.after, set)[j]} />
         </>
       ),
     },
