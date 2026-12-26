@@ -27,14 +27,16 @@ export type CardPicks = {
 
 type Props = { show: CardShow; picks: CardPicks; open: (calc: ReturnType<CardShow['pool']>) => void; writes: (model: CardShow['before']) => string }
 
-export function WeightChoice({ show, picks }: { show: CardShow; picks: CardPicks }) {
+export function WeightChoice({ show, picks, whole }: { show: CardShow; picks: CardPicks
+  /** the whole card is shown, so there is no number to choose */
+  whole?: boolean }) {
   const { set, row, col } = picks.weight
   const table = show.table(show.before, set)
   return (
     <div className={css.weightChoice}>
       {!show.one && <Choose label="cards" items={show.sets.map((s) => show.setName(s))} value={show.sets.indexOf(set)} onChange={(i) => picks.setWeight({ set: show.sets[i], row, col: 0 })} />}
       <Choose label="letter" items={show.letters.map(mark)} value={row} onChange={(r) => picks.setWeight({ set, row: r, col })} />
-      <Choose label="number" items={places(table[0].length)} value={col} onChange={(d) => picks.setWeight({ set, row, col: d })} />
+      {!whole && <Choose label="number" items={places(table[0].length)} value={col} onChange={(d) => picks.setWeight({ set, row, col: d })} />}
     </div>
   )
 }
@@ -151,6 +153,33 @@ function Average({ show, g, set, row, col }: { show: CardShow; g: number } & Car
           <span>= <b data-result="true">{fmt(show.weightBlame(set, row, col))}</b> average blame</span>
         </p>
       </section>
+    </>
+  )
+}
+
+/** one card's change, as two sums a reader can follow down the columns */
+function Change({ show, set, row, open }: { show: CardShow; set: CardPicks['weight']['set']; row: number; open: Props['open'] }) {
+  const [all, setAll] = useState(false)
+  const old = show.table(show.before, set)[row]
+  const now = show.table(show.after, set)[row]
+  const long = old.length > COLS + 2
+  const cols = upTo(long && !all ? COLS : old.length)
+  const blame = upTo(old.length).map((d) => show.weightBlame(set, row, d))
+  const step = show.before.step
+  const card = `the ${show.setName(set)} of ${spoken(show.letters[row])}`
+  return (
+    <>
+      <section className={css.block}>
+        <h2>1. How much to change {card}</h2>
+        <Times wide={all} name="average blame" values={blame} by={step} byName="step size" result="change" said="change" format={fmt} />
+      </section>
+      <Numbers title="2. Take the change away from the old number" rows={[
+        { name: 'old number', said: 'old number', values: cols.map((d) => old[d]), format: fmt },
+        { name: '− change', said: 'change', values: cols.map((d) => step * blame[d]), format: fmt },
+        { name: '= new number', said: 'new number', values: cols.map((d) => now[d]), format: fmt, strong: true, open: (d: number) => open(show.change(set, row, d)) },
+        { name: 'so it went', said: 'so it went', values: cols.map((d) => now[d] - old[d]), format: (v: number) => (v > 0 ? '↑ up' : v < 0 ? '↓ down' : 'same'), faded: true },
+      ]} />
+      {long && <p className={css.note}><button type="button" className={css.link} aria-expanded={all} onClick={() => setAll(!all)}>{all ? `Show the first ${COLS}` : `Show all ${old.length}`}</button></p>}
     </>
   )
 }
@@ -321,18 +350,8 @@ export function cardTrainParts({ show, picks, open, writes }: Props): Part[] {
       say: say('train.change.say'),
       body: (
         <>
-          <WeightChoice show={show} picks={picks} />
-          <CalcView calc={show.change(set, row, col)} />
-          <Numbers
-            title={`${show.setName(set)} of ${spoken(letters[row])}: the whole card`}
-            rows={[
-              { name: 'old number', said: 'old number', values: show.table(show.before, set)[row] },
-              { name: 'average blame', said: 'average blame', values: places(show.table(show.before, set)[0].length).map((_, d) => show.weightBlame(set, row, d)), open: (d) => open(show.average(set, row, d, g)) },
-              { name: '× step size', said: 'step size', values: places(show.table(show.before, set)[0].length).map(() => show.before.step) },
-              { name: '= step × blame', said: 'step size times average blame', values: places(show.table(show.before, set)[0].length).map((_, d) => show.before.step * show.weightBlame(set, row, d)) },
-              { name: 'old − that = new', said: 'new number', values: show.table(show.after, set)[row], strong: true, open: (d) => open(show.change(set, row, d)) },
-            ]}
-          />
+          <WeightChoice show={show} picks={picks} whole />
+          <Change show={show} set={set} row={row} open={open} />
         </>
       ),
     },

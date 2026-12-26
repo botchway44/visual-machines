@@ -75,9 +75,10 @@ export function CalcView({ calc, quiet }: { calc: Calc; quiet?: boolean }) {
 const PLACES = 6
 
 /** One number times a whole row: the row, that number under every place of it, and the results under that. */
-export function Times({ name, values, by, byName, result, said, open, wide }: { name: string; values: number[]; by: number; byName: ReactNode; result: ReactNode; said: string; open?: (d: number) => void
+export function Times({ name, values, by, byName, result, said, open, wide, format }: { name: string; values: number[]; by: number; byName: ReactNode; result: ReactNode; said: string; open?: (d: number) => void
   /** every place or only the first few, where one button rules several of these */
-  wide?: boolean }) {
+  wide?: boolean
+  format?: (v: number) => string }) {
   const [own, setAll] = useState(false)
   const all = wide ?? own
   const shown = all || values.length <= PLACES + 2 ? values.length : PLACES
@@ -86,9 +87,9 @@ export function Times({ name, values, by, byName, result, said, open, wide }: { 
   return (
     <>
       <Numbers max={maxAbs([values, values.map((v) => v * by)])} rows={[
-        { name, said: name, values: row },
-        { name: <>× {byName}</>, said: 'times', values: row.map(() => by), format: fmt },
-        { name: <>= {result}</>, said, values: results, strong: true, open },
+        { name, said: name, values: row, format },
+        { name: <>× {byName}</>, said: 'times', values: row.map(() => by), format: format ? String : fmt },
+        { name: <>= {result}</>, said, values: results, strong: true, open, format },
       ]} />
       {wide === undefined && values.length > PLACES + 2 && <p className={css.note}><button type="button" className={css.link} aria-expanded={all} onClick={() => setAll(!all)}>{all ? `Show the first ${PLACES}` : `Show all ${values.length}`}</button></p>}
     </>
