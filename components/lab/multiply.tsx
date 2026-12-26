@@ -144,12 +144,17 @@ export function Multiply(p: Props) {
   }, [playing, every, running, j, shown, n, seen, speed, p.tokens, p.guess])
 
   // the training's own Play: when the first is worked out, go on to how all of them came out
-  const walked = useContext(PlayContext)
+  const { mode } = useContext(PlayContext)
   useEffect(() => {
-    if (!walked || playing || every || done) return
+    // a pause stops in the middle of the sum, and Play goes on from there
+    if (mode === 'paused') setPlaying(false)
+    if (mode === 'on' && !every && shown < n) setPlaying(true)
+  }, [mode])
+  useEffect(() => {
+    if (mode !== 'on' || playing || every || done || shown < n) return
     const t = setTimeout(finish, 1500 / speed)
     return () => clearTimeout(t)
-  }, [walked, playing, every, done, speed])
+  }, [mode, playing, every, done, shown, n, speed])
 
   const total = p.cards[j].slice(0, shown).reduce((sum, v, d) => sum + v * p.pool[d], 0)
   const best = Array.from(seen).reduce((top, i) => (top < 0 || p.scores[i] > p.scores[top] ? i : top), -1)

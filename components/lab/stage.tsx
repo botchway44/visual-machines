@@ -45,8 +45,11 @@ const clamp = (v: number) => Math.round(Math.max(-10, Math.min(10, v)) * 100) / 
 export const StillContext = createContext(false)
 export const SpeedContext = createContext<[number, (speed: number) => void]>([1, () => {}])
 
-/** true while Play is on in the training walk-through and the numbers have come: the sums go on by themselves */
-export const PlayContext = createContext(false)
+/** How far Play has come in the step on the screen, in milliseconds at ×1. A pause keeps it. */
+export type Clock = { key: string; ms: number }
+/** Play in the training walk-through. "on": the sums go on by themselves. "paused": they stand still where they
+ *  are. "off": the reader goes by hand, and a sum is written out once. `brief`: one sum of every step is enough. */
+export const PlayContext = createContext<{ mode: 'on' | 'paused' | 'off'; clock: Clock; brief: boolean }>({ mode: 'off', clock: { key: '', ms: 0 }, brief: false })
 
 /** A number you can change: drag it left or right, press it to type, or use the arrow keys. */
 export function Dial({ value, max, label, onChange, under }: { value: number; max: number; label: string; onChange?: (v: number) => void; under?: ReactNode }) {

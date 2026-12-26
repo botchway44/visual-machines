@@ -75,7 +75,7 @@ export function TokenBeforeAfter({ show, e, i }: { show: TokenShow; e: number; i
         rows={shown.map((j) => ({ name: mark(show.before.tokens[j]), strong: j === y, cells: [percent(before[j]), percent(after[j])] }))}
       />
       <p className={css.lossLine}>
-        Loss at this place: <b>{num(show.lossValue(e, i), 4)}</b> before, <b>{num(-Math.log(after[y]), 4)}</b> after.
+        Loss at this place: <b>{num(show.lossValue(e, i), 4)}</b> before, <b>{num(-Math.log(after[y]), 4)}</b> after.{-Math.log(after[y]) > show.lossValue(e, i) && ' One change moves the numbers for every guess at once, so a single guess can get worse.'}
       </p>
     </>
   )
@@ -292,6 +292,7 @@ export function tokenTrainParts({ show, picks, open, writes }: Props): Part[] {
       title: 'Multiply and add: the scores',
       say: `The final list of “${names[i]}” stays the same, and each ${unit} brings its own answer card. Multiply number by number, then add: that is the ${unit}’s score. The biggest score is the guess.`,
       wait: 11000,
+      brief: 9000,
       body: (
           <Multiply
             key={`${e} ${i}`}
@@ -489,6 +490,7 @@ export function tokenTrainParts({ show, picks, open, writes }: Props): Part[] {
         ? `New = old − ${show.round.step} × blame. Every weight moves this way.`
         : 'This machine uses Adam: it remembers the recent blames of every weight, and moves it by a small step of about the same size, however big the blame is.',
       wait: show.round.method === 'plain' ? undefined : 9000,
+      brief: show.round.method === 'plain' ? undefined : 7000,
       body: (
         <>
           <TokenWeightChoice show={show} picks={picks} />

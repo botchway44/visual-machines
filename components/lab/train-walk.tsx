@@ -18,7 +18,7 @@ import { Line } from './train'
 import { CalcView } from './train-bits'
 import { BeforeAfter, CardPicks, cardTrainParts, lossAfter, WeightChoice } from './train-card-parts'
 import { chosen, TokenBeforeAfter, TokenPicks, TokenWeightChoice, tokenTrainParts, weightOf } from './train-token-parts'
-import { Part, SettingsButton, Shell, Walk } from './walk'
+import { Part, SettingsButton, Shell, waitOf, Walk } from './walk'
 import css from './lab.module.css'
 
 const isToken = (m: Model | TokenModel): m is TokenModel => 'kind' in m
@@ -45,6 +45,13 @@ function timeLeft({ done, target, from, at }: Busy) {
   const seconds = ((performance.now() - at) / 1000 / (done - from)) * (target - done)
   if (seconds < 5) return ''
   return ` About ${seconds < 55 ? `${Math.ceil(seconds / 10) * 10} seconds` : seconds < 90 ? '1 minute' : `${Math.round(seconds / 60)} minutes`} left.`
+}
+
+/** how long play takes for one round, in words */
+function roundTime(parts: Part[], brief: boolean) {
+  // below the sums there are tables, which play goes down through when it shows every sum
+  const seconds = parts.reduce((s, p) => s + waitOf(p, brief) / 1000 + (brief ? 0 : 4), 0)
+  return seconds < 90 ? `${Math.round(seconds / 10) * 10} seconds` : `${Math.round(seconds / 60)} minutes`
 }
 
 /** the worker, the round that was asked for, and the round that has come */
@@ -109,6 +116,8 @@ export function TrainWalk({ model, text, onKeep, onClose }: {
   const total = last ?? suggested
   const [round, setRound] = useState(1)
   const [quick, setQuick] = useState(false)
+  /** play shows one sum of every step, not every kind of sum */
+  const [brief, setBrief] = useState(false)
   const [jump, setJump] = useState(1)
   const [playing, setPlaying] = useState(false)
   const [part, setPart] = useState(0)
@@ -136,6 +145,11 @@ export function TrainWalk({ model, text, onKeep, onClose }: {
   const goRound = (to: number) => {
     setCalc(null)
     setRound(Math.max(1, Math.min(total, Math.round(to) || 1)))
+  }
+  const choose = (whole: boolean, one: boolean) => {
+    if (whole !== quick) setPart(0)
+    setQuick(whole)
+    setBrief(one)
   }
   const restart = (to: boolean) => {
     if (to === random) return
@@ -245,8 +259,9 @@ export function TrainWalk({ model, text, onKeep, onClose }: {
           <section>
             <h3>How much to show</h3>
             <div className={css.seg} role="group" aria-label="How much to show">
-              <button type="button" aria-pressed={!quick} onClick={() => { setQuick(false); setPart(0) }}>Every step</button>
-              <button type="button" aria-pressed={quick} onClick={() => { setQuick(true); setPart(0) }}>Whole rounds</button>
+              <button type="button" aria-pressed={!quick && !brief} onClick={() => choose(false, false)}>Every sum</button>
+              <button type="button" aria-pressed={!quick && brief} onClick={() => choose(false, true)}>One sum a step</button>
+              <button type="button" aria-pressed={quick} onClick={() => choose(true, brief)}>Whole rounds</button>
             </div>
             {quick ? (
               <label className={css.jump}>
@@ -256,7 +271,7 @@ export function TrainWalk({ model, text, onKeep, onClose }: {
                 </select>
                 at a time
               </label>
-            ) : <p className={css.note}>Play goes through every step of a round, then on to the next round.</p>}
+            ) : <p className={css.note}>Play goes through every step of a round, then on to the next round. {brief ? 'It shows one sum in each step.' : 'It shows each kind of sum in each step.'}{data && ` A round takes about ${roundTime(parts, brief)} at ×1.`}</p>}
           </section>
         </div>
       }
@@ -270,6 +285,7 @@ export function TrainWalk({ model, text, onKeep, onClose }: {
       onPlaying={setPlaying}
       hold={waiting || !show}
       run={round}
+      brief={brief && !quick}
       onEnd={() => {
         if (round >= total) return false
         goRound(round + (quick ? jump : 1))

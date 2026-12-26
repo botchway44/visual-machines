@@ -14,6 +14,7 @@ const SHORT = 6
 /** One calculation: its terms appear one after another and the total grows, up to the result. */
 export function CalcView({ calc, quiet }: { calc: Calc; quiet?: boolean }) {
   const [speed] = useContext(SpeedContext)
+  const { mode } = useContext(PlayContext)
   const [all, setAll] = useState(false)
   const terms = calc.terms ?? []
   const listed = all || terms.length <= SHORT + 2 ? terms : terms.slice(0, SHORT)
@@ -23,17 +24,19 @@ export function CalcView({ calc, quiet }: { calc: Calc; quiet?: boolean }) {
   // how far this very sum has come; a new sum starts at nothing, with no moment of the old one's end
   const [step, setStep] = useState({ id: '', n: 0 })
   const shown = quiet ? 999 : step.id === id ? step.n : 0
+  // a pause holds the sum that was being written; one that is chosen during the pause is written out as usual
+  const held = mode === 'paused' && shown > 0
   useEffect(() => {
-    if (quiet) return
+    if (quiet || held) return
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return setStep({ id, n: 999 })
-    let n = 0
-    const t = setInterval(() => {
+    let n = shown
+    const t: ReturnType<typeof setInterval> = setInterval(() => {
+      if (n > lines) return clearInterval(t)
       n++
       setStep({ id, n })
-      if (n > lines) clearInterval(t)
     }, Math.min(450, 2200 / (lines + 1)) / speed)
     return () => clearInterval(t)
-  }, [id, speed, quiet])
+  }, [id, speed, quiet, mode])
   const product = (t: { a: number; b?: number }) => t.a * (t.b ?? 1)
   const running = terms.slice(0, shown >= lines ? terms.length : shown).reduce((s, t) => s + product(t), 0)
   const done = shown > lines
@@ -92,22 +95,22 @@ export function Choose({ label, items, value, onChange }: { label: string; items
 /** how long play stays on one sum, in milliseconds at ×1: the sum is written out, then it can be read */
 export const TURN = 3600
 
-/** While Play is on, go from one sum to the next: go(0), go(1) … up to `count` of them. */
+/** While Play is on, go from one sum to the next: go(0), go(1) … up to `count` of them. After a pause, or at
+ *  another speed, it goes on from the sum it had come to. */
 function useTour(count: number, go: (k: number) => void) {
-  const live = useContext(PlayContext)
+  const { mode, clock, brief } = useContext(PlayContext)
   const [speed] = useContext(SpeedContext)
   const to = useRef(go)
   to.current = go
   useEffect(() => {
-    if (!live || count < 1) return
-    let k = 0
-    to.current(0)
-    const t = setInterval(() => {
-      if (++k >= count) clearInterval(t)
-      else to.current(k)
-    }, TURN / speed)
-    return () => clearInterval(t)
-  }, [live, count, speed])
+    if (mode !== 'on' || count < 1) return
+    if (clock.ms === 0) to.current(0)
+    if (brief) return
+    const timers: ReturnType<typeof setTimeout>[] = []
+    for (let k = 1; k < count; k++)
+      if (k * TURN > clock.ms) timers.push(setTimeout(() => to.current(k), (k * TURN - clock.ms) / speed))
+    return () => timers.forEach(clearTimeout)
+  }, [mode, count, speed, brief, clock.key])
 }
 
 /** Choose a number, and see it written out. Play goes through the first `tour` of them. */

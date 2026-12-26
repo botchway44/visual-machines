@@ -5,7 +5,7 @@
 import { CSSProperties, ReactNode, useEffect, useLayoutEffect, useRef, useState, useMemo } from 'react'
 import { flushSync } from 'react-dom'
 import { Flow, FlowSide, FlowStage, useNarrow } from './flow'
-import { PlayContext, SpeedContext, StillContext } from './stage'
+import { Clock, PlayContext, SpeedContext, StillContext } from './stage'
 import { GuessLines } from './guess-lines'
 import css from './lab.module.css'
 
@@ -68,6 +68,8 @@ export type Part = {
   body: ReactNode
   /** how long play stays here, when the usual time is too short or too long (milliseconds at ×1) */
   wait?: number
+  /** the same, when play shows one sum of every step */
+  brief?: number
 }
 
 type TypeProps = {
@@ -318,9 +320,14 @@ type WalkProps = Sides & {
   beyond?: { back?: () => void; next?: () => void }
   /** changes when the same parts are about new numbers, so that play times them afresh */
   run?: number
+  /** play shows one sum of every step, and does not go down the page */
+  brief?: boolean
 }
 
-export function Walk({ shell, machine, setup, flow, parts, drawer, sheet, onSheetClose, drawerTitle = 'Weights', head, top, playing: held, onPlaying, hold, onEnd, beyond, run }: WalkProps) {
+/** how long play stays on the sums of one step, in milliseconds at ×1 */
+export const waitOf = (part: Part, brief?: boolean) => (brief ? part.brief ?? Math.min(part.wait ?? 4500, 4500) : part.wait ?? 4500)
+
+export function Walk({ shell, machine, setup, flow, parts, drawer, sheet, onSheetClose, drawerTitle = 'Weights', head, top, playing: held, onPlaying, hold, onEnd, beyond, run, brief = false }: WalkProps) {
   const at = Math.min(shell.part, parts.length - 1)
   const part = parts[at]
   // "Show everything" is the same steps, one under another
@@ -334,6 +341,15 @@ export function Walk({ shell, machine, setup, flow, parts, drawer, sheet, onShee
   const busy = shell.drawer || shell.setup || !!sheet
   // Between the letters, the cards and the pool, the same letters and numbers glide to their new places.
   const [glided, setGlided] = useState(false)
+  // how far play has come in this step: a pause, the settings or another speed do not start the step again
+  const clock = useRef<Clock>({ key: '', ms: 0 })
+  const now = `${part.key} ${run}`
+  if (clock.current.key !== now) clock.current = { key: now, ms: 0 }
+  // the pause button holds a sum where it is; touching the page lets it be finished
+  const [paused, setPaused] = useState(false)
+  const on = playing && !hold
+  const mode = !onEnd ? 'off' : on && !busy ? 'on' : (on && busy) || paused ? 'paused' : 'off'
+  const tour = useMemo(() => ({ mode, clock: clock.current, brief }) as const, [mode, now, brief])
   const go = (to: number) => {
     const next = Math.max(0, Math.min(parts.length - 1, to))
     const same = (i: number) => ['letters', 'cards', 'pool'].includes(parts[i]?.key)
@@ -354,6 +370,7 @@ export function Walk({ shell, machine, setup, flow, parts, drawer, sheet, onShee
   /** the reader moved by hand */
   const move = (to: number) => {
     setPlaying(false)
+    setPaused(false)
     if (whole) {
       document.getElementById(`pg-step-${parts[to]?.key}`)?.scrollIntoView({ block: 'start' })
       return
@@ -379,7 +396,7 @@ export function Walk({ shell, machine, setup, flow, parts, drawer, sheet, onShee
       if (!box?.getClientRects().length) return setPlaying(false)
       // in training the sums at the top have been shown; now what is under them, a screen at a time
       const left = box.scrollHeight - box.clientHeight - box.scrollTop
-      if (onEnd && parts.length > 1 && left > 24) {
+      if (onEnd && !brief && parts.length > 1 && left > 24) {
         page ||= Math.max(box.clientHeight * 0.7, left / 4)
         box.scrollBy({ top: page, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
         t = setTimeout(next, 2400 / speed)
@@ -388,9 +405,14 @@ export function Walk({ shell, machine, setup, flow, parts, drawer, sheet, onShee
       if (!end) go(at + 1)
       else if (!onEnd!()) setPlaying(false)
     }
-    let t = setTimeout(next, (part.wait ?? 4500) / speed)
-    return () => clearTimeout(t)
-  }, [playing, busy, hold, at, speed, parts.length, run])
+    const time = clock.current
+    const began = performance.now()
+    let t = setTimeout(next, Math.max(400, waitOf(part, brief) - time.ms) / speed)
+    return () => {
+      clearTimeout(t)
+      time.ms += (performance.now() - began) * speed
+    }
+  }, [playing, busy, hold, at, speed, parts.length, run, brief])
 
   // before the new part is drawn, so that its bottom is never seen for a moment
   useLayoutEffect(() => {
@@ -439,12 +461,12 @@ export function Walk({ shell, machine, setup, flow, parts, drawer, sheet, onShee
         ref={stage}
         style={{ '--speed': speed } as CSSProperties}
         // touching the picture hands it to the reader
-        onPointerDown={() => setPlaying(false)}
-        onWheel={() => setPlaying(false)}
+        onPointerDown={() => { setPlaying(false); setPaused(false) }}
+        onWheel={() => { setPlaying(false); setPaused(false) }}
       >
         <SpeedContext.Provider value={shared}>
           <StillContext.Provider value={whole}>
-          <PlayContext.Provider value={playing && !busy && !hold && !!onEnd}>
+          <PlayContext.Provider value={tour}>
             {(whole ? parts : [part]).map((p) => (
               <section key={p.key} id={`pg-step-${p.key}`} className={`${css.part} ${whole ? css.stacked : ''}`} data-glided={!whole && glided}>
                 {whole ? <h2>{p.title}</h2> : <h1>{p.title}</h1>}
@@ -468,7 +490,9 @@ export function Walk({ shell, machine, setup, flow, parts, drawer, sheet, onShee
             aria-label={playing ? 'Pause' : 'Play'}
             title={playing ? 'Pause' : 'Play'}
             onClick={() => {
-              if (!playing && at === parts.length - 1 && !onEnd?.()) go(0)
+              // at the very end it starts over; anywhere else it goes on from here
+              if (!playing && at === parts.length - 1 && !beyond?.next) go(0)
+              setPaused(playing)
               setPlaying(!playing)
             }}
           >

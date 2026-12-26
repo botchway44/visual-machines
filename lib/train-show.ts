@@ -65,12 +65,12 @@ const range = (n: number) => Array.from({ length: n }, (_, i) => i)
 
 const named = (ch: string) => (ch === ' ' ? 'space' : ch === '\n' ? 'new line' : `'${ch}'`)
 
-/** the number with the biggest blame, to begin with */
-function biggest(tables: number[][][]) {
+/** the number with the biggest blame, to begin with, among those the question we follow puts blame on */
+function biggest(tables: number[][][], touched: (table: number, row: number, col: number) => boolean) {
   let at = { table: 0, row: 0, col: 0 }
   let top = -1
   tables.forEach((rows, table) => rows.forEach((r, row) => r.forEach((v, col) => {
-    if (Math.abs(v) > top) { top = Math.abs(v); at = { table, row, col } }
+    if (Math.abs(v) > top && touched(table, row, col)) { top = Math.abs(v); at = { table, row, col } }
   })))
   return at
 }
@@ -174,7 +174,7 @@ export function cardShow(before: Model, after: Model) {
     return line(`${setName(set)} of ${name(row)}, number ${d + 1}: old − step × blame = new`, `${fmt(old)} − ${before.step} × ${br(blame)}`, table(after, set)[row][d], old - before.step * blame)
   }
   const start = () => {
-    const at = biggest(sets.map(blameSums))
+    const at = biggest(sets.map(blameSums), (t, row, d) => { const { way1, way2 } = parts(0, sets[t], row, d); return way1 + way2 !== 0 })
     return { set: sets[at.table], row: at.row, col: at.col }
   }
 
@@ -521,7 +521,7 @@ export function tokenShow(round: ShownRound) {
     ]
   }
   const start = () => {
-    const at = biggest(tables.map((t) => t.rows(got.blame)))
+    const at = biggest(tables.map((t) => t.rows(got.blame)), (t, row, d) => total(pieceTerms(0, tables[t].key, row, d)) !== 0)
     return { key: tables[at.table].key, row: at.row, col: at.col }
   }
 

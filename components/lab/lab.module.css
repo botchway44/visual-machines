@@ -507,7 +507,8 @@
 .root .walkFoot button { background: none; border: 0; border-radius: 999px; min-height: 2.5rem; color: var(--color-ink); font-size: 0.875rem; }
 .root .walkFoot .pillBtn { width: 2.5rem; padding: 0; }
 .root .walkFoot button:hover { background: var(--pg-soft); }
-.root .walkFoot .pillNext { background: var(--color-ink); color: var(--color-paper); }
+.root .walkFoot .pillNext, .root .walkFoot .pillNext:hover { background: var(--color-ink); color: var(--color-paper); }
+@media (hover: hover) { .root .walkFoot .pillNext:hover { opacity: 0.8; } }
 .root .walkFoot [aria-disabled='true'] { opacity: 0.3; cursor: default; }
 .root .walkFoot .pillWhere { display: flex; align-items: center; gap: 0.45rem; padding: 0 0.6rem; min-width: 0; }
 .pillCount { font-variant-numeric: tabular-nums; color: var(--color-muted); font-size: 0.75rem; }
@@ -873,3 +874,7 @@
 
 /* read by search engines and screen readers, not seen */
 .unseen:not(:focus-within) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.choose + .tiles { margin-top: 0.9rem; }
+/* a plain list of steps: one line each, not a box in a box */
+.flowBox:has(> .flowTitle:only-child) { margin-bottom: 0.35rem; padding: 0; border-radius: 10px; }
+.root .flowBox > .flowTitle:only-child { min-height: 2.5rem; align-items: center; padding: 0.3rem 0.75rem; background: none; }
