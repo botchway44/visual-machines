@@ -103,7 +103,7 @@ export function NewTraining({ draft, onDraft, onStart, onBack }: { draft: Draft;
                   {practice.map((p, i) => <button key={p.name} type="button" aria-pressed={draft.practice === i} onClick={() => set({ practice: i })}>{p.name}</button>)}
                   <button type="button" aria-pressed={!given} onClick={() => set({ practice: null })}>My own text</button>
                 </div>
-                {given ? <p className={css.makeText} tabIndex={0} data-scroll="" role="group" aria-label={given.name}>{given.text}</p> : (
+                {given ? <textarea className={css.makeText} data-scroll="" aria-label={given.name} value={given.text} rows={6} readOnly spellCheck={false} /> : (
                   <>
                     <textarea
                       className={css.makeText}
