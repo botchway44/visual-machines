@@ -3,7 +3,7 @@
 // Which machine is on screen: a lesson's, or the reader's own file.
 
 import { KeyboardEvent, useEffect, useRef, useState } from 'react'
-import { AnyModel, Files, readWeights, uploads } from './files'
+import { AnyModel, Files, GuideLink, readWeights, uploads, useGuide } from './files'
 import { useLibrary } from './library-context'
 import { forgetReal, keptReals, openReal, RealFiles } from '@/lib/real-store'
 import css from './lab.module.css'
@@ -50,6 +50,7 @@ export function MachinePicker({ model, base, onChoose, onLoad }: Pick<Props, 'mo
   const { lessons, tokens } = useLibrary()
   const [open, setOpen] = useState(false)
   const [wrong, setWrong] = useState('')
+  const [guide, openedGuide] = useGuide()
   const chooser = useRef<HTMLInputElement>(null)
   const [reals, setReals] = useState<RealFiles[]>([])
   const look = () => keptReals().then(setReals, () => setReals([]))
@@ -158,12 +159,12 @@ export function MachinePicker({ model, base, onChoose, onLoad }: Pick<Props, 'mo
       />
       {open && (
         <div className={css.pickerList} id="pg-machines" data-scroll>
-          <button type="button" data-option="" className={css.pickerUpload} onClick={() => chooser.current?.click()}>
+          <GuideLink read={guide} onOpen={openedGuide} className={css.pickerHelp} />
+          <button type="button" data-option="" className={css.pickerUpload} aria-disabled={!guide} onClick={() => guide && chooser.current?.click()}>
             <b>Upload your own weights</b>
             <span>Our own .json machines, or a model’s three files (a recipe for GPT-2 is built in). They stay in your browser.</span>
           </button>
           {wrong && <p className={css.note} role="alert">{wrong}</p>}
-          <a className={css.pickerHelp} href="/docs" target="_blank" rel="noreferrer">How to bring your own model<span className={css.srOnly}> (opens in a new tab)</span></a>
           {(uploads.length > 0 || reals.length > 0) && (
             <section data-mine="">
               <h3>Your uploads</h3>

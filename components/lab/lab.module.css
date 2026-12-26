@@ -751,3 +751,9 @@
 .root .editBox .allCards table { margin-inline: auto; }
 .walkStage .block > p, .walkStage .mulTotal, .walkStage .lossLine { text-align: center; }
 .walkStage .block > .chips, .walkStage .multiply .chips { justify-content: center; }
+
+/* the guide comes before uploading */
+.guide, .pickerList .pickerHelp { display: block; padding: 0.6rem 1rem; font-size: 0.8125rem; text-decoration: underline; }
+.guide[data-first='true'], .pickerList .pickerHelp[data-first='true'] { font-size: 0.9375rem; color: var(--pg-accent); }
+.guide small, .pickerList .pickerHelp small { display: block; font-size: 0.75rem; color: var(--color-muted); }
+.pickerList .pickerUpload[aria-disabled='true'], .drop[aria-disabled='true'] { opacity: 0.45; cursor: not-allowed; }
