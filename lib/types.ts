@@ -13,6 +13,8 @@ export type Model = {
   clue: number[][] // [letters][size]
   answer: number[][] | null // [letters][pool width]; null = one card does both jobs
   step: number // step size used when training
+  /** what the training room suggests: how many rounds, and the seed of its fresh random weights */
+  training?: { rounds?: number; seed?: number }
   text?: string // practice text, needed for training and for the counting table
   /** Fixed practice pairs (the two-question worksheets). Training uses these instead of `text` when present. */
   questions?: { clue: string; answer: string }[]

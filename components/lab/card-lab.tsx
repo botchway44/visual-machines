@@ -10,6 +10,7 @@ import { Change, Debugger } from './debugger'
 import { engine, prepareClue, traceQuestions } from '@/lib/engine'
 import { useLibrary } from './library-context'
 import { Round, Train } from './train'
+import { TrainingRoom } from './training-room'
 import type { Model, TokenModel } from '@/lib/types'
 import { useDebugger } from './use-debugger'
 import { Cell, known, makeClue, rescore, setWeight, show, tidy, answerCards } from '@/lib/util'
@@ -42,6 +43,7 @@ export function CardLab({ initial, onOther, shell, onLesson }: Props) {
   const [training, setTraining] = useState(false)
   const [rounds, setRounds] = useState<Round[]>([])
   const [trainError, setTrainError] = useState('')
+  const [room, setRoom] = useState(false) // the training room is open
   const [ready, setReady] = useState(false)
 
   const clue = useMemo(() => makeClue(model, text), [model, text])
@@ -268,10 +270,28 @@ export function CardLab({ initial, onOther, shell, onLesson }: Props) {
   // the lesson this machine comes from; a reader's own file has none
   const lesson = lessons.find((l) => l.machines.some((m) => m.id === base.id))
   const link = (href: string, name: string) => <a className={css.link} href={href} target="_blank" rel="noreferrer">{name}<span className={css.srOnly}> (opens in a new tab)</span></a>
-  const learn = lesson?.href && series && (
-    <p className={css.note}>
-      New to this? It is easier with the lesson: {link(lesson.href, lesson.lesson)}, part of the {link(series.href, `${series.name} series`)}.
-    </p>
+  const trainable = !!(model.questions?.length || (model.text && model.text.length > model.context))
+  const learn = (
+    <>
+      {trainable && (
+        <div className={css.openAs} style={{ justifyContent: 'center' }}>
+          <button type="button" onClick={() => setRoom(true)}>Watch it train</button>
+        </div>
+      )}
+      {lesson?.href && series && (
+        <p className={css.note}>
+          New to this? It is easier with the lesson: {link(lesson.href, lesson.lesson)}, part of the {link(series.href, `${series.name} series`)}.
+        </p>
+      )}
+      {room && (
+        <TrainingRoom
+          model={model}
+          start={clue.letters}
+          onKeep={(trained) => { setModel(trained); setRoom(false) }}
+          onClose={() => setRoom(false)}
+        />
+      )}
+    </>
   )
 
   if (shell.view === 'start') {

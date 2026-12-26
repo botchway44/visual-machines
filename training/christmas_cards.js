@@ -63,7 +63,7 @@ const machine = {
   name: four ? 'Christmas cards (4 letters)' : `Christmas cards (${context} letters)`,
   line: four ? 'The Christmas messages on a Sankofa-8 style card machine.' : `The same machine, remembering ${context} letters instead of 4.`,
   about: `Every letter has a clue card and an answer card, the last ${context} clue cards are joined, and it practised for 600 rounds.`,
-  alphabet, context, pooling: 'join', step: 1.5, text, clue: round5(clue), answer: round5(answer),
+  alphabet, context, pooling: 'join', step: 1.5, training: { rounds: 400, seed: 7 }, text, clue: round5(clue), answer: round5(answer),
 }
 writeFileSync(join(__dirname, `christmas-cards-${context}.json`), JSON.stringify(machine))
 const write = (start, count) => {
