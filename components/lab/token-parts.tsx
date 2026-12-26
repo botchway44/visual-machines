@@ -2,7 +2,7 @@
 
 // The walk through an attention or transformer machine, one part at a time.
 
-import { ReactNode, useState, useRef } from 'react'
+import { ReactNode, useState } from 'react'
 import { Num, Numbers, OnRequest, Pick, Row, Scores, Shares, step } from './parts'
 import { Multiply } from './multiply'
 import { Columns, Dial, Ruler, Wires } from './stage'
@@ -10,7 +10,7 @@ import type { TokenForward } from '@/lib/tokens'
 import type { TokenModel } from '@/lib/types'
 import { maxAbs, num, percent, show, spoken } from '@/lib/util'
 import type { Part } from './walk'
-import { HeadFlow } from './head-flow'
+import { HeadView } from './head-view'
 import css from './lab.module.css'
 
 /** open one step of the calculation; `upto` is the place of the asking letter or word, when it is not the last */
@@ -326,7 +326,6 @@ function Looks({ model, t, names, said, askers, scoreOpen, shareOpen }: {
 }) {
   const [head, setHead] = useState(0)
   const h = Math.min(head, model.heads - 1)
-  const area = useRef<HTMLDivElement>(null)
   const small = model.cards[0].length / model.heads
   const root = model.divide ? Math.sqrt(small) : 1
   const score = (i: number, j: number) => {
@@ -335,6 +334,8 @@ function Looks({ model, t, names, said, askers, scoreOpen, shareOpen }: {
     return sum / root
   }
   const last = names.length - 1
+  const [chosen, setAsker] = useState<number | null>(null)
+  const asker = chosen !== null && askers.includes(chosen) ? chosen : askers.includes(last) ? last : askers[askers.length - 1]
   const table = (title: string, note: string, shares: boolean) => (
     <section className={css.block}>
       <h2>{title}</h2>
@@ -349,7 +350,7 @@ function Looks({ model, t, names, said, askers, scoreOpen, shareOpen }: {
           </thead>
           <tbody key={h}>
             {askers.map((i, r) => (
-              <tr key={i} className={i === last && askers.length > 1 ? css.strong : ''} style={step(r)}>
+              <tr key={i} className={i === asker && askers.length > 1 ? css.strong : ''} style={step(r)}>
                 <th scope="row">{names[i]}<small>place {i + 1}</small></th>
                 {names.map((_, j) => {
                   const share = t.looks[h][i][j]
@@ -373,10 +374,8 @@ function Looks({ model, t, names, said, askers, scoreOpen, shareOpen }: {
       </div>
     </section>
   )
-  // what the last asker gives each column: a share, or nothing where it may not look
-  const poured = names.map((_, j) => (t.looks[h][last][j] === undefined ? '' : `${Math.round(t.looks[h][last][j] * 100)}%`))
   return (
-    <div ref={area}>
+    <>
       {model.heads > 1 && (
         <div className={`${css.tabs} ${css.headTabs}`} role="group" aria-label="Which head">
           {Array.from({ length: model.heads }, (_, k) => (
@@ -384,9 +383,21 @@ function Looks({ model, t, names, said, askers, scoreOpen, shareOpen }: {
           ))}
         </div>
       )}
-      {model.heads > 1 && <HeadFlow area={area} head={h} carried={poured} />}
+      <HeadView
+        names={names}
+        said={said}
+        askers={askers}
+        asker={asker}
+        onAsker={setAsker}
+        head={h}
+        heads={model.heads}
+        onHead={setHead}
+        looks={t.looks[h]}
+        content={t.content}
+        looked={t.looked}
+      />
       {table('Shares of looking', `Each row is one asker. Its row adds up to 100%.${model.mask ? ' Nobody may look at a later place.' : ''}`, true)}
       {table('Look scores, before they become shares', `The ask times each label, column by column, added up${model.divide ? `, then divided by the square root of ${small}` : ''}.`, false)}
-    </div>
+    </>
   )
 }
