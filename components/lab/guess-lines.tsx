@@ -113,7 +113,7 @@ export function GuessLines({ area, shares, scores }: {
               {places.map(([x, y], i) => (
                 // on its own patch of paper, so that a thick line does not run through the digits
                 <g key={`b${i}`}>
-                  <rect className={css.guessPatch} x={x - sizes[i][0] / 2 + 1} y={y - sizes[i][1] / 2 + 0.5} width={sizes[i][0] - 2} height={sizes[i][1] - 1} rx="4" />
+                  <rect className={css.guessPatch} x={x - sizes[i][0] / 2 + 1} y={y - sizes[i][1] / 2} width={sizes[i][0] - 2} height={sizes[i][1]} rx="4" />
                   <text className={`${css.guessNumber} ${css.guessScore}`} textAnchor="middle" x={x} y={y} dy="0.32em">{texts[i]}</text>
                 </g>
               ))}

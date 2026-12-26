@@ -16,6 +16,13 @@ const layouts = {
   'all five at one place': [335, [168, 168, 168, 168, 168].map((x) => [x, 128])],
 }
 
+test('a score with room for it is centred over its guess, and wide scores on a phone still fit', () => {
+  const ends = [45, 106, 167, 228, 289].map((x) => [x, 128])
+  const at = (w) => labelSpots([167.5, 64], ends, ends.map(() => [w, 15]), 335)
+  assert.deepStrictEqual(at(42).map(([x]) => x), ends.map(([x]) => x))
+  clear(at(63), ends.map(() => [63, 15])) // −102.34 takes this much
+})
+
 for (const [name, [width, ends]] of Object.entries(layouts)) {
   test(`score labels stay apart: ${name}`, () => {
     const sizes = ends.map(() => [42, 15])

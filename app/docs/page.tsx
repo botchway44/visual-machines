@@ -22,6 +22,11 @@ const SECTIONS = [
   { id: 'screen', colour: css.gold, title: 'What you will see', line: 'A downloaded model’s screen' },
 ]
 
+/** The recipe as JSON with one step on a line, so that the order can be read down the page. */
+const line = (value: unknown) => JSON.stringify(value, null, 1).replace(/\n\s*/g, ' ')
+const recipeText = `{\n${Object.entries(gpt2).map(([key, value]) =>
+  `  "${key}": ${Array.isArray(value) ? `[\n${value.map((v) => `    ${line(v)}`).join(',\n')}\n  ]` : line(value)}`).join(',\n')}\n}`
+
 const Section = ({ id, children }: { id: string; children: React.ReactNode }) => {
   const { colour, title } = SECTIONS.find((s) => s.id === id)!
   return (
@@ -65,7 +70,7 @@ export default function Page() {
           <li><b>Follow the numbers.</b> Press <b>See how it guesses</b> and walk through the machine one part at a time.</li>
           <li><b>Change the weights.</b> Change the numbers on the cards and watch the guesses change with them.</li>
           <li><b>Train.</b> The card machines can be trained in the page.</li>
-          <li><b>Bring a model.</b> Upload one of our <code>.json</code> machines or a downloaded model, or fetch a small ready-to-try one.</li>
+          <li><b>Bring a model.</b> Upload one of our <code>.json</code> machines or a downloaded model, or fetch one from the <b>ready to try</b> list.</li>
         </ol>
       </Section>
 
@@ -83,13 +88,17 @@ export default function Page() {
       </Section>
 
       <Section id="your-own">
-        <p>For now two kinds of model run in Visual Machines: our own small machines, saved as one <code>.json</code> file, and downloaded models that have a recipe (GPT-2 style, GPT-Neo style and Gemma 3 text ones have one built in). Your files are read in your browser and are not sent anywhere.</p>
+        <p>For now two kinds of model run in Visual Machines. Your files are read in your browser and are not sent anywhere.</p>
+        <div className={css.cards}>
+          <a className={`${css.card} ${css.green}`} href="#our-machines"><b>One of our machines</b><span>One <code>.json</code> file with its letters or words and all its weights.</span></a>
+          <a className={`${css.card} ${css.plum}`} href="#downloaded"><b>A downloaded model</b><span>Three files and a recipe. The recipes for GPT-2 style, GPT-Neo style and Gemma 3 text models are built in.</span></a>
+        </div>
         <p>The <b>machine</b> list also has some models <b>ready to try</b>. Picking one shows its licence and size first. If you press fetch, your browser gets its files from huggingface.co, which sees your address as any website does. The original TinyStories models state no licence; they are fetched from their authors’ own pages and are not copied here. Those marked untested have not been seen to run here yet.</p>
         <div className={css.note}>
-          <p>The first time, press the link to this page at the top of the <b>machine</b> list. Uploading opens up after that.</p>
+          <p>Uploading is locked until you have opened this page from the lab once: open the <b>machine</b> list, scroll to its top and press the link there.</p>
         </div>
 
-        <h3>1. One of our machines (.json)</h3>
+        <h3 id="our-machines">1. One of our machines (.json)</h3>
         <p>The easiest way to get a correct file is to change one of ours:</p>
         <ol className={css.steps}>
           <li>Open the lab, open settings, then <b>Your own weights</b>.</li>
@@ -99,19 +108,29 @@ export default function Page() {
         </ol>
         <p>A card machine looks like this:</p>
         <Code title="A card machine (.json)">{`{
-  "id": "mine", "name": "My cards", "about": "One sentence.",
-  "alphabet": " thecd",          // one character for each card
-  "context": 4,                  // how many letters it reads
-  "pooling": "average",          // or "join"
-  "step": 1.5,                   // how big each training step is
-  "clue": [[0.1, -0.2], ...],    // one row for each letter
-  "answer": [[0.3, 0.4], ...]    // or null: one card does both jobs
+  "id": "mine",
+  "name": "My cards",
+  "about": "One sentence.",
+  // one character for each card
+  "alphabet": " thecd",
+  // how many letters it reads
+  "context": 4,
+  // or "join"
+  "pooling": "average",
+  // how big each training step is
+  "step": 1.5,
+  // one row for each letter
+  "clue": [[0.1, -0.2], ...],
+  // or null: one card does both jobs
+  "answer": [[0.3, 0.4], ...]
 }`}</Code>
         <p>(The comments are only there to explain. Leave them out of a real file.)</p>
         <p>A machine file can also change the titles and sentences shown about it. Add <code>wording</code> with only the entries you want to replace; names in braces are filled in with live values. All the entries are listed in the <code>lib/wording</code> folder of the code.</p>
-        <Code title="Changing a title">{`"wording": { "walk.letters.title": "The last letters are {letters}" }`}</Code>
+        <Code title="Changing a title">{`"wording": {
+  "walk.letters.title": "Reading {letters}"
+}`}</Code>
 
-        <h3>2. A downloaded model (three files)</h3>
+        <h3 id="downloaded" className={css.plum}>2. A downloaded model (three files)</h3>
         <p>You need these three, and you choose them <b>together</b> in one go:</p>
         <ul className={css.list}>
           <li><code>model.safetensors</code> or <code>pytorch_model.bin</code>: the weights, in one file (32-bit numbers; a .safetensors file may also hold 16-bit F16 or BF16)</li>
@@ -125,19 +144,20 @@ export default function Page() {
           <li>it is small: around 10 million weights (a 40 MB file) is comfortable. Bigger ones are slow, because everything is done on one core of your computer.</li>
         </ul>
         <p>If you trained your own with Hugging Face <code>transformers</code>, this writes the three files (with a fast tokenizer):</p>
-        <Code title="Python">{`model.float().save_pretrained("my-model", safe_serialization=True)
+        <Code title="Python">{`model.float().save_pretrained("my-model")
 tokenizer.save_pretrained("my-model")`}</Code>
 
         <h3>Gemma 3 270M</h3>
         <p>The lab has a recipe for Google’s Gemma 3 text models, such as <code>google/gemma-3-270m</code>. <b>It has not been tried on the real files yet</b>, only on tiny made-up models, so treat its guesses with care. Google asks you to accept the <a href="https://ai.google.dev/gemma/terms">Gemma Terms of Use</a> before you can download it, and those terms apply to your use of it.</p>
         <p>It is much bigger than the others: 268 million weights, a 536 MB file and a 33 MB <code>tokenizer.json</code>. The lab turns the weights into 32-bit numbers, so expect it to need 2 GB of memory or more. Use a desktop or laptop with 8 GB or more; a phone will probably close the page. On a fast 2025 laptop chip one piece took about 0.2 seconds in a test outside the browser with random numbers of the same size; older computers will be several times slower.</p>
 
-        <p>Once you have added a model, it stays in the list on this browser. Press × beside it to remove it.</p>
+        <h3>What stays in your browser</h3>
+        <p>A downloaded model that has loaded is kept in this browser, if there is room for it, and is still in the <b>machine</b> list after a reload. Press × beside it to remove it. A <code>.json</code> machine you upload is in the list only until you reload or close the page.</p>
       </Section>
 
       <Section id="recipes">
         <p>A recipe is a JSON list saying which sums to do, in which order, on which grids. To try another architecture, write one, name it <code>recipe.json</code>, and choose it together with the other three files. This is the whole GPT-2 recipe the lab uses, to start from:</p>
-        <Code title="The GPT-2 recipe">{JSON.stringify(gpt2, null, 2)}</Code>
+        <Code title="The GPT-2 recipe">{recipeText}</Code>
         <p>The sums the engine knows today are <code>card</code>, <code>place</code>, <code>join</code>, <code>average</code>, <code>rescale</code>, <code>rms</code>, <code>scale</code>, <code>grid</code>, <code>cut</code>, <code>turn</code>, <code>look</code>, <code>add</code>, <code>multiply</code>, <code>copy</code> and <code>bend</code> (GELU or ReLU). A model that needs a different sum cannot run until that sum is added.</p>
         <p>Each step’s <code>say</code> is the line shown for it on the model’s screen. A <code>wording</code> entry in the recipe can also replace the headings and notes of that screen, such as <code>{`"real.title"`}</code>.</p>
       </Section>
@@ -153,7 +173,14 @@ tokenizer.save_pretrained("my-model")`}</Code>
       </Section>
 
       <Section id="screen">
-        <p>A downloaded model starts with a box to type in and its next guesses. From there you can walk through it: the pieces it read, their cards, where the last piece looks in each block and head, the recipe with the sizes of its grids, the scores, the shares and the pick. It can also write on from your text.</p>
+        <p>A downloaded model starts with a box to type in and its next guesses. It can also write on from your text. Press <b>See how it guesses</b> to walk through it:</p>
+        <ol className={css.steps}>
+          <li><b>Pieces and cards.</b> The pieces it read, and the card of each one.</li>
+          <li><b>Looking.</b> Where the last piece looks, in each block and head.</li>
+          <li><b>Inside a block.</b> The numbers as they are mixed, added on and thought over.</li>
+          <li><b>The recipe.</b> Every step, with the sizes of its grids, and the list as it leaves each block.</li>
+          <li><b>The guess.</b> The scores, the shares and the pick.</li>
+        </ol>
       </Section>
     </div>
   )

@@ -21,7 +21,7 @@ function atHeight(a: Point, b: Point, y: number) {
 }
 
 /**
- * The middle of each label. A label sits just above the end of its own line; when that place is taken
+ * The middle of each label. A label sits on the end of its own line, centred over its guess; when that place is taken
  * (two guesses one under the other), it moves up its line, and only then to one side.
  * `sizes` are the width and height of each label, `width` is that of the drawing.
  */
@@ -29,12 +29,12 @@ export function labelSpots(meet: Point, ends: Point[], sizes: Point[], width: nu
   const placed: { at: Point; size: Point }[] = []
   return ends.map((end, i) => {
     const [w, h] = sizes[i]
-    const bottom = end[1] - h / 2 - 1
+    const bottom = end[1] - h / 2
     const free = (at: Point) => placed.every((p) => Math.abs(at[0] - p.at[0]) >= (w + p.size[0]) / 2 || Math.abs(at[1] - p.at[1]) >= (h + p.size[1]) / 2)
     const find = () => {
       for (const aside of [0, 1, -1, 2, -2, 3, -3]) {
         for (let y = bottom; y >= meet[1] - h; y -= 1) {
-          const [x] = atHeight(meet, end, Math.max(meet[1], y))
+          const [x] = y === bottom ? end : atHeight(meet, end, Math.max(meet[1], y))
           const at: Point = [Math.max(w / 2, Math.min(width - w / 2, x + aside * (w / 2 + 2))), y]
           if (free(at)) return at
         }
