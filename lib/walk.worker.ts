@@ -9,6 +9,8 @@ import type { History, WalkAnswer, WalkAsk } from './walk-messages'
 
 const SEED = 7
 const EVERY = 100
+/** the last few rounds are kept too, so that one round back is quick */
+const RECENT = 12
 
 let cards: Model | null = null
 let tokens: ReturnType<typeof trainer> | null = null
@@ -23,7 +25,9 @@ let working = false
 const say = (answer: WalkAnswer) => self.postMessage(answer)
 
 function save() {
-  if (done % EVERY || saved.has(done)) return
+  const old = done - RECENT
+  if (old % EVERY) saved.delete(old)
+  if (saved.has(done)) return
   if (cards) {
     const kept = cards
     saved.set(done, () => (cards = kept))

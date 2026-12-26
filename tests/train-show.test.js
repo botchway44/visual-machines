@@ -38,7 +38,8 @@ test('card machines: every sum shown is the sum the engine does', async () => {
         for (const d of some(show.answers[0].length)) holds(show.way1(g, j, d))
         for (const d of some(show.size)) holds(show.way2(g, j, d))
       })
-      holds(show.questionLoss(g))
+      holds(show.questionLoss(g)); holds(show.shareTotal(g))
+      for (const set of show.sets) for (const j of some(show.letters.length)) { holds(show.questionPart(g, set, j, 0)); near(show.questionPart(g, set, j, 0).check, show.average(set, j, 0, g).terms[0].a, 'the part of the question we follow') }
     }
     // the blame the walk adds up is the one that moved the weight
     for (const set of show.sets)
@@ -71,10 +72,11 @@ test('attention and transformer machines: every sum shown is the training’s ow
       const places = Array.from(new Set([last, targets.findIndex((y) => y >= 0)]))
       for (const i of places) {
         for (const d of some(before.cards[0].length)) holds(show.input(e, i, d))
-        if (before.lastNorm) holds(show.rescaled(e, 'last', 0, i, 1))
+        if (before.lastNorm) { holds(show.rescaled(e, 'last', 0, i, 1)); holds(show.averageOf(e, 'last', 0, i)); holds(show.spreadOf(e, 'last', 0, i)); holds(show.backAverage(e, 'last', 0, i, 1)); holds(show.backAverage(e, 'last', 0, i, 2)) }
         if (targets[i] >= 0) {
           holds(show.pieceLoss(e, i))
-          before.tokens.forEach((_, j) => holds(show.letterBlame(e, i, j)))
+          holds(show.shareTotal(e, i))
+          before.tokens.forEach((_, j) => { holds(show.letterBlame(e, i, j)); holds(show.share(e, i, j)); near(show.share(e, i, j).result, f.shares && i === last ? f.shares[j] : show.sharesAt(e, i)[j], 'share'); for (const d of some(before.cards[0].length)) holds(show.answerPart(e, i, j, d)) })
           for (let d = 0; d < before.cards[0].length; d++) { holds(show.finalBlame(e, i, d)); holds(show.topBlame(e, i, d)) }
         }
         before.blocks.forEach((block, b) => {
@@ -85,9 +87,10 @@ test('attention and transformer machines: every sum shown is the training’s ow
             if (block.norms) holds(show.rescaled(e, 'look', b, i, d))
             if (block.think) {
               holds(show.thought(e, b, i, d)); holds(show.out(e, b, i, d)); holds(show.thinkerBlame(e, b, i, d))
-              if (block.norms) { holds(show.rescaled(e, 'think', b, i, d)); holds(show.rescaleBlame(e, 'think', b, i, d)) }
+              if (block.norms) { holds(show.rescaled(e, 'think', b, i, d)); holds(show.rescaleBlame(e, 'think', b, i, d)); for (const kind of ['look', 'think']) { holds(show.averageOf(e, kind, b, i)); holds(show.spreadOf(e, kind, b, i)); holds(show.backAverage(e, kind, b, i, 1)); holds(show.backAverage(e, kind, b, i, 2)) } }
             }
-            for (const j of show.seen(e, i)) { holds(show.lookScore(e, b, h, i, j)); holds(show.lookShare(e, b, h, i, j)); holds(show.scoreBlame(e, b, h, i, j)) }
+            for (const j of show.seen(e, i)) { holds(show.lookScore(e, b, h, i, j)); holds(show.lookShare(e, b, h, i, j)); holds(show.scoreBlame(e, b, h, i, j)); holds(show.pullCalc(e, b, h, i, j)) }
+            holds(show.lookTotal(e, b, h, i)); holds(show.usualPull(e, b, h, i))
           }
           if (block.think) for (let k = 0; k < block.think[0][0].length; k++) { holds(show.hidden(e, b, i, k)); holds(show.keptBlame(e, b, i, k)) }
         })

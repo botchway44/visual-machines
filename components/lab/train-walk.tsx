@@ -18,7 +18,7 @@ import { Line } from './train'
 import { CalcView } from './train-bits'
 import { BeforeAfter, CardPicks, cardTrainParts, lossAfter, WeightChoice } from './train-card-parts'
 import { chosen, TokenBeforeAfter, TokenPicks, TokenWeightChoice, tokenTrainParts, weightOf } from './train-token-parts'
-import { Part, Shell, Walk } from './walk'
+import { Part, SettingsButton, Shell, Walk } from './walk'
 import css from './lab.module.css'
 
 const isToken = (m: Model | TokenModel): m is TokenModel => 'kind' in m
@@ -115,6 +115,7 @@ export function TrainWalk({ model, text, onKeep, onClose }: {
   const [flow, setFlow] = useState(false)
   const [flowWidth, setFlowWidth] = useState(320)
   const [drawer, setDrawer] = useState(false)
+  const [setup, setSetup] = useState(false)
   const [calc, setCalc] = useState<Calc | null>(null)
   const [g, setG] = useState(0)
   const [e, setE] = useState(0)
@@ -200,16 +201,65 @@ export function TrainWalk({ model, text, onKeep, onClose }: {
 
   const at = Math.min(part, parts.length - 1)
   const shell: Shell = {
-    view: 'walk', setView: () => onClose(), part: at, setPart, drawer, setDrawer, setup: false, setSetup: () => {},
+    view: 'walk', setView: () => onClose(), part: at, setPart, drawer, setDrawer, setup, setSetup,
     flow, setFlow, flowWidth, setFlowWidth,
   }
   const stage = data?.kind === 'token' && stages.length > 1 && random ? stages[data.stage] : null
+  // only for a real wait: one more round is quick, and a word that comes and goes would flicker
+  const still = data && data.round !== round ? ` The numbers below are still those of round ${data.round.toLocaleString('en-US')}.` : ''
+  const note = wrong || (busy ? `Every round before it has to be worked out first: ${busy.done.toLocaleString('en-US')} of ${busy.target.toLocaleString('en-US')} done.${timeLeft(busy)}${still}` : '')
 
   return (
     <Walk
       shell={shell}
       machine={null}
-      setup={null}
+      setup={
+        <div className={css.trainSetup}>
+          <div className={css.openAs}>
+            <button type="button" onClick={() => { setSetup(false); setFlow(true) }}>Every step, as a list</button>
+            <button type="button" disabled={!data} onClick={() => { setSetup(false); setDrawer(true) }}>Charts and weights</button>
+          </div>
+          <section>
+            <h3>Start from</h3>
+            <div className={css.seg} role="group" aria-label="Start from">
+              <button type="button" aria-pressed={random} onClick={() => restart(true)}>Random weights</button>
+              <button type="button" aria-pressed={!random} onClick={() => restart(false)}>The machine as it is</button>
+            </div>
+            <p className={css.note}>{random ? 'The machine knows nothing yet, and learns from the first round.' : 'Training goes on from the weights the machine has now.'}</p>
+          </section>
+          <section>
+            <h3>Round</h3>
+            <div className={css.roundRow}>
+              <button type="button" className={css.btn} aria-label="Round before" disabled={round <= 1} onClick={() => goRound(round - 1)}>‹</button>
+              <NumberBox label="Round" value={round} onChange={goRound} />
+              <button type="button" className={css.btn} aria-label="Next round" disabled={round >= total} onClick={() => goRound(round + 1)}>›</button>
+              <label>
+                of
+                <NumberBox label="Last round" value={total} onChange={(n) => { const to = Math.max(1, Math.min(100000, n)); setLast(to); if (round > to) goRound(to) }} />
+              </label>
+            </div>
+            <button type="button" className={css.btn} disabled={round >= total && quick} onClick={() => { setPlaying(false); setQuick(true); setPart(0); goRound(total); setSetup(false) }}>Jump to the end</button>
+            {stage && data?.kind === 'token' && <p className={css.note}>Practice stage {data.stage + 1} of {stages.length}: {stage.name ?? 'practice'}.</p>}
+            {note && <p className={css.note}>{note}</p>}
+          </section>
+          <section>
+            <h3>How much to show</h3>
+            <div className={css.seg} role="group" aria-label="How much to show">
+              <button type="button" aria-pressed={!quick} onClick={() => { setQuick(false); setPart(0) }}>Every step</button>
+              <button type="button" aria-pressed={quick} onClick={() => { setQuick(true); setPart(0) }}>Whole rounds</button>
+            </div>
+            {quick ? (
+              <label className={css.jump}>
+                Play moves
+                <select className={css.speed} value={jump} onChange={(ev) => setJump(Number(ev.target.value))}>
+                  {[1, 10, 100].map((k) => <option key={k} value={k}>{k} {k === 1 ? 'round' : 'rounds'}</option>)}
+                </select>
+                at a time
+              </label>
+            ) : <p className={css.note}>Play goes through every step of a round, then on to the next round.</p>}
+          </section>
+        </div>
+      }
       flow={parts.map((p) => ({ key: p.key, title: p.title, body: () => null }))}
       parts={parts}
       sheet={calc && <CalcView calc={calc} />}
@@ -232,44 +282,15 @@ export function TrainWalk({ model, text, onKeep, onClose }: {
             <svg width="10" height="16" viewBox="0 0 10 16" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M8 2 2 8l6 6" /></svg>
           </button>
           <p>Watch {model.name} train</p>
-          <button type="button" className={css.btn} disabled={!data} onClick={() => setDrawer(true)}>All rounds</button>
+          <SettingsButton onClick={() => setSetup(true)} />
         </header>
       }
       top={
-        <div className={css.roundBar}>
-          <div className={css.seg} role="group" aria-label="Start from">
-            <span>Start from</span>
-            <button type="button" aria-pressed={random} onClick={() => restart(true)}>Random weights</button>
-            <button type="button" aria-pressed={!random} onClick={() => restart(false)}>The machine as it is</button>
-          </div>
-          <div className={css.roundRow}>
-            <button type="button" className={css.btn} aria-label="Round before" disabled={round <= 1} onClick={() => goRound(round - 1)}>‹</button>
-            <label>
-              Round
-              <NumberBox label="Round" value={round} onChange={goRound} />
-            </label>
-            <label>
-              of
-              <NumberBox label="Last round" value={total} onChange={(n) => { const to = Math.max(1, Math.min(100000, n)); setLast(to); if (round > to) setRound(to) }} />
-            </label>
-            <button type="button" className={css.btn} aria-label="Next round" disabled={round >= total} onClick={() => goRound(round + 1)}>›</button>
-          </div>
-          <div className={css.seg} role="group" aria-label="How much to show">
-            <button type="button" aria-pressed={!quick} onClick={() => { setQuick(false); setPart(0) }}>Every step</button>
-            <button type="button" aria-pressed={quick} onClick={() => { setQuick(true); setPart(0) }}>Whole rounds</button>
-          </div>
-          {quick && (
-            <label className={css.jump}>
-              play moves
-              <select className={css.speed} value={jump} onChange={(ev) => setJump(Number(ev.target.value))}>
-                {[1, 10, 100].map((k) => <option key={k} value={k}>{k} {k === 1 ? 'round' : 'rounds'}</option>)}
-              </select>
-            </label>
-          )}
-          <button type="button" className={css.btn} disabled={round >= total && quick} onClick={() => { setPlaying(false); setQuick(true); setPart(0); goRound(total) }}>Jump to the end</button>
-          <p className={css.roundNote} role="status">
-            {wrong || (busy ? `Working out the rounds before: ${busy.done.toLocaleString('en-US')} of ${busy.target.toLocaleString('en-US')} done.${timeLeft(busy)}` : waiting ? 'Working…' : stage ? `Practice stage ${data!.kind === 'token' ? data!.stage + 1 : 1} of ${stages.length}: ${stage.name ?? 'practice'}` : '')}
-          </p>
+        <div className={css.roundLine}>
+          <button type="button" aria-haspopup="dialog" title="Choose the round and the start" onClick={() => setSetup(true)}>
+            Round {round.toLocaleString('en-US')} of {total.toLocaleString('en-US')}, from {random ? 'random weights' : 'the machine as it is'}
+          </button>
+          <p role="status">{note}</p>
         </div>
       }
     />
@@ -280,7 +301,10 @@ export function TrainWalk({ model, text, onKeep, onClose }: {
 function NumberBox({ label, value, onChange }: { label: string; value: number; onChange: (n: number) => void }) {
   const [draft, setDraft] = useState<string | null>(null)
   const take = () => {
-    if (draft !== null && Number(draft) >= 1) onChange(Math.round(Number(draft)))
+    // "3,300" is a number too; what is no number leaves the box as it was
+    const typed = (draft ?? '').replace(/[,\s]/g, '')
+    const n = Number(typed.replace('−', '-'))
+    if (typed && Number.isFinite(n)) onChange(Math.max(1, Math.round(n)))
     setDraft(null)
   }
   return (
@@ -290,7 +314,7 @@ function NumberBox({ label, value, onChange }: { label: string; value: number; o
       aria-label={label}
       value={draft ?? String(value)}
       onFocus={(e) => e.target.select()}
-      onChange={(e) => setDraft(e.target.value.replace(/\D/g, ''))}
+      onChange={(e) => setDraft(e.target.value)}
       onBlur={take}
       onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur() }}
     />

@@ -4,7 +4,7 @@
 // letter's answer card, each pair is multiplied, and the results are added one after another.
 
 import { ReactNode, useContext, useEffect, useMemo, useRef, useState } from 'react'
-import { Dial, SpeedContext, StillContext } from './stage'
+import { Dial, PlayContext, SpeedContext, StillContext } from './stage'
 import { maxAbs, num, percent, show, spoken } from '@/lib/util'
 import css from './lab.module.css'
 
@@ -26,9 +26,16 @@ type Props = {
   onPool?: (d: number, v: number) => void
   /** left out where the numbers are only to be read */
   onCard?: (j: number, d: number, v: number) => void
+  /** which one is multiplied first */
+  first?: number
+  /** the longest wait between two pairs, in milliseconds */
+  pace?: number
   /** a drawing of the same multiplication, for the letter being looked at */
   diagram?: (j: number) => ReactNode
 }
+
+/** what the cards are multiplied with: "pool", or "final list" */
+const listOf = (p: Props) => p.poolName.replace(/ number$/, '').toLowerCase()
 
 /** One letter's multiplication, all of it on one line: the pool, that letter's answer card under it,
  *  and the results under that. `shown` is how many pairs are done. */
@@ -47,14 +54,14 @@ function Pairs({ p, j, shown }: { p: Props; j: number; shown: number }) {
     if (now && el.scrollWidth > el.clientWidth) el.scrollLeft += now.getBoundingClientRect().left - el.getBoundingClientRect().left - el.clientWidth / 2
   }, [shown])
   return (
-    <div ref={box} style={{ ['--n' as string]: p.pool.length }} className={css.long} tabIndex={0} data-scroll="" role="group" aria-label={`The pool times the answer card of ${spoken(p.tokens[j])}`}>
+    <div ref={box} style={{ ['--n' as string]: p.pool.length }} className={css.long} tabIndex={0} data-scroll="" role="group" aria-label={`The ${listOf(p)} times the answer card of ${spoken(p.tokens[j])}`}>
       <table>
         <thead>
           <tr>
             <th scope="col"><span className={css.srOnly}>row</span></th>
             {p.groups.map((g) => (
               <th key={g.from} scope="colgroup" colSpan={g.size} data-edge={g.from > 0}>
-                {g.letter ? <>from <b>{g.letter}</b></> : p.poolName.replace(/ number$/, '').toLowerCase()}
+                {g.letter ? <>from <b>{g.letter}</b></> : listOf(p)}
               </th>
             ))}
           </tr>
@@ -65,7 +72,7 @@ function Pairs({ p, j, shown }: { p: Props; j: number; shown: number }) {
         </thead>
         <tbody>
           <tr>
-            <th scope="row">pool</th>
+            <th scope="row">{listOf(p)}</th>
             {places.map((d) => (
               <td key={d} {...cell(d)}>
                 <Dial value={p.pool[d]} max={poolMax} label={`${p.poolName} ${d + 1}`} onChange={p.onPool && ((v) => p.onPool!(d, v))} />
@@ -96,7 +103,7 @@ export function Multiply(p: Props) {
   const n = p.pool.length
   const count = p.tokens.length
   const [speed, setSpeed] = useContext(SpeedContext)
-  const [at, setAt] = useState({ j: 0, shown: 0 })
+  const [at, setAt] = useState({ j: p.first ?? 0, shown: 0 })
   const [seen, setSeen] = useState<ReadonlySet<number>>(new Set())
   const still = useContext(StillContext)
   const [playing, setPlaying] = useState(!still)
@@ -122,7 +129,7 @@ export function Multiply(p: Props) {
     let wait: number
     let then: () => void
     if (shown < n) {
-      wait = Math.max(70, Math.min(220, 5600 / n))
+      wait = Math.max(70, Math.min(p.pace ?? 220, 5600 / n))
       then = () => setAt({ j, shown: shown + 1 })
     } else if (!seen.has(j)) {
       wait = 0
@@ -136,6 +143,14 @@ export function Multiply(p: Props) {
     return () => clearTimeout(t)
   }, [playing, every, running, j, shown, n, seen, speed, p.tokens, p.guess])
 
+  // the training's own Play: when the first is worked out, go on to how all of them came out
+  const walked = useContext(PlayContext)
+  useEffect(() => {
+    if (!walked || playing || every || done) return
+    const t = setTimeout(finish, 1500 / speed)
+    return () => clearTimeout(t)
+  }, [walked, playing, every, done, speed])
+
   const total = p.cards[j].slice(0, shown).reduce((sum, v, d) => sum + v * p.pool[d], 0)
   const best = Array.from(seen).reduce((top, i) => (top < 0 || p.scores[i] > p.scores[top] ? i : top), -1)
   const order = p.tokens.map((_, i) => i).sort((a, b) => p.scores[b] - p.scores[a])
@@ -143,17 +158,15 @@ export function Multiply(p: Props) {
   const high = Math.max(...p.scores, low + 1e-9)
 
   const run = () => {
-    if (done) { setSeen(new Set()); setAt({ j: 0, shown: 0 }); setRunning(false); setPlaying(true); return }
+    if (done) { setSeen(new Set()); setAt({ j: p.first ?? 0, shown: 0 }); setRunning(false); setPlaying(true); return }
     if (seen.has(j)) setRunning(true)
     setPlaying(!playing)
   }
   const label = playing ? '❚❚ Stop here' : done ? '↻ From the start' : seen.size === 0 ? '▶ Play' : `▶ Try the other ${count - seen.size}`
 
-  return (
-    <div className={css.multiply}>
-      <p className={css.mulRule}>
-        The <b>pool stays the same</b>. Each {p.unit} brings its own <b className={css.mulTried}>answer card</b>. Multiply, add up, and that is the {p.unit}'s score. <b>The biggest score is the guess.</b>
-      </p>
+  const list = listOf(p)
+  const choose = (
+    <>
       <div className={css.actions}>
         <button type="button" className={`${css.btn} ${!playing && !done ? css.mulGo : ''}`} onClick={run}>{label}</button>
         {!done && <button type="button" className={css.btn} onClick={finish}>Skip to the winner</button>}
@@ -162,6 +175,7 @@ export function Multiply(p: Props) {
           <option value={0.5}>×0.5</option>
           <option value={1}>×1</option>
           <option value={2}>×2</option>
+          <option value={4}>×4</option>
         </select>
       </div>
 
@@ -169,7 +183,7 @@ export function Multiply(p: Props) {
         {done
           ? <>All {count} tried. <b>{show(p.tokens[p.guess])}</b> has the biggest score, so it is the guess.</>
           : best < 0
-            ? <>Press any {p.unit} to multiply its answer card with the pool.</>
+            ? <>Press any {p.unit} to multiply its answer card with the {list}.</>
             : <>Press any {p.unit} to see its sums. On top so far: <b>{show(p.tokens[best])}</b> with {num(p.scores[best])}.</>}
       </p>
       <div className={css.board} role="group" aria-label={`Scores. Press a ${p.unit} to look at it.`}>
@@ -180,6 +194,21 @@ export function Multiply(p: Props) {
           </button>
         ))}
       </div>
+
+    </>
+  )
+  // in training the sum comes first, so that it can be seen while it is worked out, on a phone too
+  const sumFirst = p.pace !== undefined
+  return (
+    <div className={css.multiply}>
+      {!sumFirst && (
+        <>
+          <p className={css.mulRule}>
+            The <b>{list} stays the same</b>. Each {p.unit} brings its own <b className={css.mulTried}>answer card</b>. Multiply, add up, and that is the {p.unit}'s score. <b>The biggest score is the guess.</b>
+          </p>
+          {choose}
+        </>
+      )}
 
       {!every && (
         <>
@@ -192,6 +221,7 @@ export function Multiply(p: Props) {
           {drawing}
         </>
       )}
+      {sumFirst && choose}
       {every && p.tokens.map((t, i) => (
         <section key={i} className={css.mulLetter}>
           <p className={css.mulTotal}>
@@ -201,7 +231,7 @@ export function Multiply(p: Props) {
           <Pairs p={p} j={i} shown={n} />
         </section>
       ))}
-      <p className={css.note}>Each column: the pool number times the card number under it.{p.onCard && ' Drag a number, or press it and type.'}</p>
+      <p className={css.note}>Each column: the {list} number times the card number under it.{p.onCard && ' Drag a number, or press it and type.'}</p>
 
       {done && (
         <>

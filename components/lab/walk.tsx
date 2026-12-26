@@ -5,7 +5,7 @@
 import { CSSProperties, ReactNode, useEffect, useRef, useState, useMemo } from 'react'
 import { flushSync } from 'react-dom'
 import { Flow, FlowSide, FlowStage, useNarrow } from './flow'
-import { SpeedContext, StillContext } from './stage'
+import { PlayContext, SpeedContext, StillContext } from './stage'
 import { GuessLines } from './guess-lines'
 import css from './lab.module.css'
 
@@ -134,6 +134,19 @@ export function missingLetters(tokens: string[], reason: (missing: string[]) => 
 /** a to z first, then the space, the full stop and the rest */
 const byName = (a: Guess, b: Guess) => Number(!/^[a-z]/i.test(a.name)) - Number(!/^[a-z]/i.test(b.name)) || a.name.localeCompare(b.name)
 
+/** the sliders that open the settings */
+export function SettingsButton({ onClick }: { onClick: () => void }) {
+  return (
+    <button type="button" className={css.back} aria-label="Settings" title="Settings" aria-haspopup="dialog" onClick={onClick}>
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
+        <path d="M4 7h9M19 7h1M4 17h3M13 17h7" />
+        <circle cx="16" cy="7" r="2.5" />
+        <circle cx="10" cy="17" r="2.5" />
+      </svg>
+    </button>
+  )
+}
+
 /** The top of both screens: the way back on the left, the machine in the middle, docs and settings on the right. */
 function Header({ shell, machine, children }: { shell: Shell; machine: ReactNode; children?: ReactNode }) {
   return (
@@ -143,13 +156,7 @@ function Header({ shell, machine, children }: { shell: Shell; machine: ReactNode
       <div className={css.headRight}>
         {/* a new tab, so that what was typed and changed here is not lost */}
         <a className={`${css.back} ${css.docsLink}`} href="/docs" target="_blank" rel="noreferrer" aria-label="docs (opens in a new tab)" title="Docs">docs</a>
-        <button type="button" className={css.back} aria-label="Settings" title="Settings" aria-haspopup="dialog" onClick={() => shell.setSetup(true)}>
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
-            <path d="M4 7h9M19 7h1M4 17h3M13 17h7" />
-            <circle cx="16" cy="7" r="2.5" />
-            <circle cx="10" cy="17" r="2.5" />
-          </svg>
-        </button>
+        <SettingsButton onClick={() => shell.setSetup(true)} />
       </div>
     </header>
   )
@@ -360,11 +367,22 @@ export function Walk({ shell, machine, setup, flow, parts, drawer, sheet, onShee
       setPlaying(false)
       return
     }
-    const t = setTimeout(() => {
-      if (!stage.current?.getClientRects().length) return setPlaying(false)
+    let page = 0
+    const next = () => {
+      const box = stage.current
+      if (!box?.getClientRects().length) return setPlaying(false)
+      // in training the sums at the top have been shown; now what is under them, a screen at a time
+      const left = box.scrollHeight - box.clientHeight - box.scrollTop
+      if (onEnd && parts.length > 1 && left > 24) {
+        page ||= Math.max(box.clientHeight * 0.7, left / 4)
+        box.scrollBy({ top: page, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
+        t = setTimeout(next, 2400 / speed)
+        return
+      }
       if (!end) go(at + 1)
       else if (!onEnd!()) setPlaying(false)
-    }, (part.wait ?? 4500) / speed)
+    }
+    let t = setTimeout(next, (part.wait ?? 4500) / speed)
     return () => clearTimeout(t)
   }, [playing, busy, hold, at, speed, parts.length, run])
 
@@ -389,7 +407,7 @@ export function Walk({ shell, machine, setup, flow, parts, drawer, sheet, onShee
   })
 
   return (
-    <div className={`${css.root} ${css.screen}`} data-pg-screen="">
+    <div className={`${css.root} ${css.screen} ${head ? css.clearFoot : ''}`} data-pg-screen="">
       {head ?? (
         <Header shell={shell} machine={machine}>
           <button type="button" className={css.back} aria-label="Back to typing" title="Back to typing" onClick={() => shell.setView('start')}>
@@ -399,7 +417,7 @@ export function Walk({ shell, machine, setup, flow, parts, drawer, sheet, onShee
       )}
       {top}
 
-      <Beside shell={shell} setup={
+      <Beside shell={shell} setup={head ? setup :
         <>
           <div className={css.openAs}>
             <button type="button" onClick={() => { shell.setSetup(false); shell.setFlow(true) }}>Flow</button>
@@ -419,6 +437,7 @@ export function Walk({ shell, machine, setup, flow, parts, drawer, sheet, onShee
       >
         <SpeedContext.Provider value={shared}>
           <StillContext.Provider value={whole}>
+          <PlayContext.Provider value={playing && !busy && !hold && !!onEnd}>
             {(whole ? parts : [part]).map((p) => (
               <section key={p.key} id={`pg-step-${p.key}`} className={`${css.part} ${whole ? css.stacked : ''}`} data-glided={!whole && glided}>
                 {whole ? <h2>{p.title}</h2> : <h1>{p.title}</h1>}
@@ -426,6 +445,7 @@ export function Walk({ shell, machine, setup, flow, parts, drawer, sheet, onShee
                 {p.body}
               </section>
             ))}
+          </PlayContext.Provider>
           </StillContext.Provider>
         </SpeedContext.Provider>
       </div>

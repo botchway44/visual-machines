@@ -3,13 +3,12 @@
 // One round of training a card machine, step by step: the question, the guess, how wrong, the blame back, the
 // change, and the guess again.
 
-import { ReactNode, useState } from 'react'
 import { engine } from '@/lib/engine'
 import { CardSetName, CardShow, fmt } from '@/lib/train-show'
 import { num, percent, show as mark, spoken } from '@/lib/util'
 import { Multiply } from './multiply'
 import { Numbers, Shares } from './parts'
-import { CalcView, Choose, places, Small } from './train-bits'
+import { CalcView, Choose, Each, places, Small, TURN } from './train-bits'
 import type { Part } from './walk'
 import css from './lab.module.css'
 
@@ -23,18 +22,6 @@ export type CardPicks = {
 }
 
 type Props = { show: CardShow; picks: CardPicks; open: (calc: ReturnType<CardShow['pool']>) => void; writes: (model: CardShow['before']) => string }
-
-/** choose a number, and see it written out */
-function Each({ label = 'number', items, start = 0, children }: { label?: string; items: ReactNode[]; start?: number; children: (i: number) => ReactNode }) {
-  const [chosen, setChosen] = useState(start)
-  const i = Math.min(chosen, items.length - 1)
-  return (
-    <>
-      <Choose label={label} items={items} value={i} onChange={setChosen} />
-      {children(i)}
-    </>
-  )
-}
 
 export function WeightChoice({ show, picks }: { show: CardShow; picks: CardPicks }) {
   const { set, row, col } = picks.weight
@@ -79,6 +66,9 @@ export function cardTrainParts({ show, picks, open, writes }: Props): Part[] {
   const { set, row, col } = picks.weight
   const ofLetters = letters.map(mark)
 
+  /** play shows the first few of a row of sums */
+  const few = (n: number) => Math.min(3, n)
+
   return [
     {
       key: 'question',
@@ -107,10 +97,11 @@ export function cardTrainParts({ show, picks, open, writes }: Props): Part[] {
     {
       key: 'cards',
       title: join ? 'Look up the cards, join them' : 'Look up the cards, average them',
+      wait: few(q.pool.length) * TURN,
       say: join ? 'Each letter brings its card, and the cards are put side by side. That is the pool.' : 'Each letter brings its card, and the cards are averaged, number by number. That is the pool.',
       body: (
         <>
-          <Each label="pool number" items={places(q.pool.length)}>{(d) => <CalcView calc={show.pool(g, d)} />}</Each>
+          <Each label="pool number" items={places(q.pool.length)} tour={3}>{(d) => <CalcView calc={show.pool(g, d)} />}</Each>
           <Numbers
             rows={[
               ...q.ids.map((id, p) => ({ name: <>{mark(letters[id])}<small>letter {p + 1}</small></>, said: `card of ${spoken(letters[id])}`, values: show.before.clue[id] })),
@@ -124,8 +115,8 @@ export function cardTrainParts({ show, picks, open, writes }: Props): Part[] {
     {
       key: 'scores',
       title: 'Multiply and add: the scores',
-      say: 'Every letter’s card meets the pool: multiply number by number, then add.',
-      wait: 9000,
+      say: 'The pool stays the same, and each letter brings its own card. Multiply number by number, then add: that is the letter’s score. The biggest score is the guess.',
+      wait: 11000,
       body: (
         <Multiply
           key={`${g}`}
@@ -136,6 +127,8 @@ export function cardTrainParts({ show, picks, open, writes }: Props): Part[] {
           scores={q.scores}
           shares={q.shares}
           guess={q.guess}
+          first={right[0]}
+          pace={600}
           unit="letter"
           poolName="Pool number"
         />
@@ -144,11 +137,12 @@ export function cardTrainParts({ show, picks, open, writes }: Props): Part[] {
     {
       key: 'shares',
       title: 'Scores become shares',
+      wait: 3 * TURN,
       say: 'Take e to every score and divide by the total, so that the shares add up to 100%.',
       body: (
         <>
-          <Each label="letter" items={ofLetters} start={right[0]}>{(j) => <CalcView calc={show.share(g, j)} />}</Each>
-          <Shares tokens={letters} scores={q.scores} shares={q.shares} guess={q.guess} answer={right[0]} openPower={(j) => open(show.share(g, j))} openShare={(j) => open(show.share(g, j))} openTotal={() => open(show.share(g, q.guess))} />
+          <Each label="letter" items={ofLetters} start={right[0]} tour={3}>{(j) => <CalcView calc={show.share(g, j)} />}</Each>
+          <Shares tokens={letters} scores={q.scores} shares={q.shares} guess={q.guess} answer={right[0]} openPower={(j) => open(show.share(g, j))} openShare={(j) => open(show.share(g, j))} openTotal={() => open(show.shareTotal(g))} />
         </>
       ),
     },
@@ -159,6 +153,7 @@ export function cardTrainParts({ show, picks, open, writes }: Props): Part[] {
       body: (
         <>
           <CalcView calc={show.questionLoss(g)} />
+          {q.times > 1 && <p className={css.lossLine}>This question comes {q.times} times in the practice, so that is {fmt(q.loss)} ÷ {q.times} = <b>{num(q.loss / q.times, 4)}</b> each time.</p>}
           <p className={css.lossLine}>Over all {show.total} questions, the average loss this round is <b>{num(show.loss, 4)}</b>. The biggest share was right for <b>{show.right}</b> of them.</p>
         </>
       ),
@@ -166,10 +161,11 @@ export function cardTrainParts({ show, picks, open, writes }: Props): Part[] {
     {
       key: 'letter-blame',
       title: 'Blame for each letter’s score',
-      say: 'Share times how often it was asked, take away how often the letter came next. Above zero: the score was too high.',
+      wait: 3 * TURN,
+      say: 'Share times how often the question was asked, less how often the letter came next. Above zero: the score was too high. Below zero: too low.',
       body: (
         <>
-          <Each label="letter" items={ofLetters} start={right[0]}>{(j) => <CalcView calc={show.letterBlame(g, j)} />}</Each>
+          <Each label="letter" items={ofLetters} start={right[0]} tour={3}>{(j) => <CalcView calc={show.letterBlame(g, j)} />}</Each>
           <Small
             label="Blame of every letter"
             head={['letter', 'share', '× times', '− came next', '= blame']}
@@ -181,6 +177,7 @@ export function cardTrainParts({ show, picks, open, writes }: Props): Part[] {
     {
       key: 'way1',
       title: one ? 'Blame for the cards, way 1: as the card that scores' : 'Blame for the answer cards',
+      wait: few(width) * TURN,
       say: 'A score came from card number times pool number, so the card gets the letter’s blame times the pool number.',
       body: (
         <Each label="letter" items={ofLetters} start={right[0]}>
@@ -190,7 +187,7 @@ export function cardTrainParts({ show, picks, open, writes }: Props): Part[] {
                 { name: 'pool', said: 'pool', values: q.pool },
                 { name: <>{mark(letters[j])}<small>blame × pool</small></>, said: `blame on the card of ${spoken(letters[j])}`, values: q.pool.map((v) => q.blame[j] * v), strong: true, open: (d) => open(show.way1(g, j, d)) },
               ]} />
-              <Each items={places(width)}>{(d) => <CalcView calc={show.way1(g, j, d)} />}</Each>
+              <Each items={places(width)} tour={3}>{(d) => <CalcView calc={show.way1(g, j, d)} />}</Each>
             </>
           )}
         </Each>
@@ -199,10 +196,11 @@ export function cardTrainParts({ show, picks, open, writes }: Props): Part[] {
     {
       key: 'way2',
       title: one ? 'Way 2: as a card in the question' : 'Blame for the clue cards',
+      wait: few(width) * TURN,
       say: 'First every letter’s blame is passed to the pool. Then the pool hands it back to the cards that made it.',
       body: (
         <>
-          <Each label="pool number" items={places(width)}>{(d) => <CalcView calc={show.poolBlame(g, d)} />}</Each>
+          <Each label="pool number" items={places(width)} tour={3}>{(d) => <CalcView calc={show.poolBlame(g, d)} />}</Each>
           <Numbers title="Pool blame" rows={[{ name: 'pool', said: 'pool blame', values: q.poolBlame, open: (d) => open(show.poolBlame(g, d)) }]} />
           <p className={css.note}>{join ? 'The pool is the cards side by side, so each card gets the blame at its own places.' : `The pool is the average of ${n} cards, so each card in the question gets the pool blame divided by ${n}.`}</p>
           <Numbers rows={Array.from(new Set(q.ids)).map((id) => ({
@@ -219,10 +217,12 @@ export function cardTrainParts({ show, picks, open, writes }: Props): Part[] {
     {
       key: 'average',
       title: 'Add up every question',
-      say: `Each of the ${many} different questions put its own blame on every number. Add them and divide by ${show.total}. Choose any number.`,
+      wait: 2 * TURN,
+      say: `${many === 1 ? 'The question' : `Each of the ${many} different questions`} puts its blame on the cards it used. For every number, add ${many === 1 ? 'it' : 'them'} and divide by ${show.total}. Choose any number.`,
       body: (
         <>
           <WeightChoice show={show} picks={picks} />
+          <CalcView calc={show.questionPart(g, set, row, col)} />
           <CalcView calc={show.average(set, row, col, g)} />
         </>
       ),
@@ -255,7 +255,7 @@ export function cardTrainParts({ show, picks, open, writes }: Props): Part[] {
           <p className={css.note}>“{show.nameOf(g)}” then {right.map((j) => mark(letters[j])).join(' or ')}</p>
           <BeforeAfter show={show} g={g} />
           <p className={css.lossLine}>
-            Loss on this question: <b>{num(q.loss / q.times, 4)}</b> before, <b>{num(lossAfter(show, g), 4)}</b> after. One change moves the numbers for every question at once, so a single question can get worse.
+            Loss each time this question is asked: <b>{num(q.loss / q.times, 4)}</b> before, <b>{num(lossAfter(show, g), 4)}</b> after. One change moves the numbers for every question at once, so a single question can get worse.
           </p>
           <p className={css.note}>What it writes now:</p>
           <p className={css.trainSaid}>{writes(show.after)}</p>
