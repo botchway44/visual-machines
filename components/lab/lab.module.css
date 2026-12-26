@@ -886,6 +886,9 @@
 .quickBig b { font-family: var(--pg-mono); font-weight: 400; font-size: 1.75rem; }
 @media (prefers-reduced-motion: reduce) { .calc li { transition: none; } }
 .root .sheet td.smallCell { padding: 0 0.6rem; white-space: nowrap; }
+/* a heading that is a rule ("− share it should have got") goes over two or three lines */
+.smallSheet thead th { max-width: 6.5rem; white-space: normal; vertical-align: bottom; line-height: 1.25; padding: 0 0.6rem 0.2rem; }
+@media (max-width: 640px) { .root .smallSheet td.smallCell, .root .smallSheet thead th { padding-inline: 0.3rem; } .smallSheet thead th { max-width: 5.2rem; } }
 .root [data-pg-screen] .trainSaid, .part .trainSaid { text-align: center; }
 
 /* read by search engines and screen readers, not seen */

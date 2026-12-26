@@ -308,7 +308,7 @@ export function Multiply(p: Props) {
             </div>
           )}
           <p className={css.mulGuess}>
-            The prediction is <b>{show(p.tokens[p.guess])}</b>, with {percent(p.shares[p.guess])}.
+            The guess is <b>{show(p.tokens[p.guess])}</b>, with {percent(p.shares[p.guess])}.
           </p>
         </>
       )}

@@ -40,13 +40,13 @@ export function sheets(model: TokenModel): Sheet[] {
     )
     block.norms?.forEach((norm, k) =>
       list.push({
-        key: `${b}-norm${k}`, name: `${pre}rescale before ${k ? 'thinking' : 'looking'}`, rows: [norm.scale, norm.shift], names: ['scale', 'shift'],
+        key: `${b}-norm${k}`, name: `${pre}normalise before ${k ? 'thinking' : 'looking'}`, rows: [norm.scale, norm.shift], names: ['scale', 'shift'],
         put: (m, [scale, shift]) => put(m, { norms: m.blocks[b].norms!.map((x, i) => (i === k ? { scale, shift } : x)) }),
       })
     )
   })
   if (model.lastNorm)
-    list.push({ key: 'lastNorm', name: 'Last rescale', rows: [model.lastNorm.scale, model.lastNorm.shift], names: ['scale', 'shift'], put: (m, [scale, shift]) => ({ ...m, lastNorm: { scale, shift } }) })
+    list.push({ key: 'lastNorm', name: 'Last normalise', rows: [model.lastNorm.scale, model.lastNorm.shift], names: ['scale', 'shift'], put: (m, [scale, shift]) => ({ ...m, lastNorm: { scale, shift } }) })
   list.push({ key: 'answers', name: 'Answer cards', rows: model.answers, names: tokens, put: (m, answers) => ({ ...m, answers }) })
   return list
 }

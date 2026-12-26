@@ -9,6 +9,9 @@ import css from './lab.module.css'
 
 export { step }
 
+/** After a rebuild, a page that was left open asks for a worker file that is gone. Only a reload brings it back. */
+export const Reload = () => <button type="button" className={css.btn} onClick={() => window.location.reload()}>Reload the page</button>
+
 export type Row = {
   name: ReactNode
   /** said by screen readers before each number */
@@ -247,7 +250,7 @@ export function Pick(p: Scored & {
         </div>
         {loss !== null && (
           <p className={css.lossLine} aria-live="polite">
-            The right {p.unit} got a share of <b>{percent(p.shares[p.answer])}</b>. The loss is −ln of that share: <b>{num(loss, 3)}</b>.{' '}
+            The right {p.unit} got a share of <b>{percent(p.shares[p.answer])}</b>. The loss (cross-entropy) is −ln(share of the right {p.unit}): <b>{num(loss, 3)}</b>.{' '}
             <button type="button" className={css.link} onClick={p.onLoss}>Show the calculation</button>
           </p>
         )}

@@ -8,7 +8,7 @@ import { HeadView } from './head-view'
 import { Select } from './select'
 import { Dial, step, Wires } from './stage'
 import { maxAbs } from '@/lib/util'
-import { Numbers, Row } from './parts'
+import { Numbers, Reload, Row } from './parts'
 import { Part, Shell, Start, View, Walk } from './walk'
 import { NUMBERED } from '@/lib/model-messages'
 import type { RealFiles } from '@/lib/real-store'
@@ -30,7 +30,7 @@ const shown = (piece: string) => {
 const count = (n: number) => n.toLocaleString('en-US')
 
 export function RealScreen({ files, onBack }: { files: RealFiles; onBack: () => void }) {
-  const { info: model, reading: seen, error, read } = useModel(files)
+  const { info: model, reading: seen, error, broken, read } = useModel(files)
   const [text, setText] = useState('Once upon a time')
   const [more, setMore] = useState(0) // pieces it still has to write
   const [extra, setExtra] = useState<number[]>([]) // pieces written after the typed text
@@ -93,7 +93,7 @@ export function RealScreen({ files, onBack }: { files: RealFiles; onBack: () => 
         <div className={css.walkStage}>
           <div className={css.part}>
             <h1>{say('real.title')}</h1>
-            {error ? <p className={css.say} role="alert">{error}</p> : <p className={css.say} role="status">{say('real.loading')}</p>}
+            {error ? <><p className={css.say} role="alert">{error}</p>{broken && <div className={css.actions} style={{ justifyContent: 'center' }}><Reload /></div>}</> : <p className={css.say} role="status">{say('real.loading')}</p>}
           </div>
         </div>
       </div>
@@ -351,7 +351,7 @@ export function RealScreen({ files, onBack }: { files: RealFiles; onBack: () => 
         guesses={guesses.slice(0, 5).map((g) => ({ name: shown(g.piece), share: g.share }))}
         scores={guesses.slice(0, 5).map((g) => g.score)}
         onPick={(i) => add(guesses[i].id)}
-        warn={error && <p className={css.warn}>{error}</p>}
+        warn={error && <p className={css.warn}>{error} {broken && <Reload />}</p>}
         missing={null}
         learn={writing}
         onGo={() => { setPart(0); setView('walk') }}

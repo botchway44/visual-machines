@@ -66,6 +66,7 @@ export function cardParts(props: Props): Part[] {
   const answerSize = answersOf[0].length
   const say = wording(defaults, model.wording, {
     card,
+    answerCard: model.answer ? 'answer card' : 'card',
     size,
     numberWord: size === 1 ? 'number' : 'numbers',
     count: many,

@@ -11,6 +11,8 @@ export function useModel(files: RealFiles) {
   const [info, setInfo] = useState<ModelInfo | null>(null)
   const [reading, setReading] = useState<Reading | null>(null)
   const [error, setError] = useState('')
+  /** the worker itself did not start, or broke: only a reload helps */
+  const [broken, setBroken] = useState(false)
 
   useEffect(() => {
     const made = new Worker(new URL('../../lib/model.worker.ts', import.meta.url))
@@ -26,7 +28,10 @@ export function useModel(files: RealFiles) {
       }
       else setError(data.message)
     }
-    made.onerror = () => setError('The model could not be started in this browser.')
+    made.onerror = () => {
+      setBroken(true)
+      setError('The model could not be started. The site may have been updated while this page was open. Reload the page and try again.')
+    }
     made.postMessage({ type: 'load', files } satisfies Ask)
     return () => {
       made.terminate()
@@ -34,9 +39,10 @@ export function useModel(files: RealFiles) {
       setInfo(null)
       setReading(null)
       setError('')
+      setBroken(false)
     }
   }, [files])
 
   const read = useCallback((text: string, extra: number[]) => worker.current?.postMessage({ type: 'read', text, extra } satisfies Ask), [])
-  return { info, reading, error, read }
+  return { info, reading, error, broken, read }
 }

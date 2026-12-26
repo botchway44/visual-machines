@@ -11,7 +11,7 @@ import { Calc, cardShow, tablesShown, tokenShow } from '@/lib/train-show'
 import type { Done, History, WalkAnswer, WalkAsk } from '@/lib/walk-messages'
 import type { Model, Pieces, TokenModel, Training } from '@/lib/types'
 import { num, percent, show as mark, spoken } from '@/lib/util'
-import { Numbers } from './parts'
+import { Numbers, Reload } from './parts'
 import { Select } from './select'
 import { Count } from './stage'
 import { Line } from './train'
@@ -60,6 +60,8 @@ function useRounds(model: Model | TokenModel, random: boolean, round: number) {
   const [got, setGot] = useState<{ data: Done; key: string } | null>(null)
   const [busy, setBusy] = useState<Busy | null>(null)
   const [wrong, setWrong] = useState('')
+  /** the worker itself did not start, or broke: only a reload helps */
+  const [broken, setBroken] = useState(false)
   const key = `${model.id} ${random}`
 
   useEffect(() => {
@@ -78,7 +80,11 @@ function useRounds(model: Model | TokenModel, random: boolean, round: number) {
         setGot({ data, key })
       }
     }
-    made.onerror = () => setWrong('Training could not be started in this browser.')
+    made.onerror = () => {
+      setBusy(null)
+      setBroken(true)
+    }
+    setBroken(false)
     setWrong('')
     setBusy(null)
     made.postMessage({ type: 'start', model, random } satisfies WalkAsk)
@@ -95,7 +101,8 @@ function useRounds(model: Model | TokenModel, random: boolean, round: number) {
 
   // what came for another start is not shown
   const data = got?.key === key ? got.data : null
-  return { data, busy, wrong, waiting: !wrong && data?.round !== round }
+  const problem = broken ? 'Training could not be started. The site may have been updated while this page was open. Reload the page and try again.' : wrong
+  return { data, busy, wrong: problem, broken, waiting: !problem && data?.round !== round }
 }
 
 export function TrainWalk({ model, text, onKeep, onClose }: {
@@ -132,7 +139,7 @@ export function TrainWalk({ model, text, onKeep, onClose }: {
   const [i, setI] = useState<number | null>(null)
   const [weight, setWeight] = useState<CardPicks['weight'] | TokenPicks['weight'] | null>(null)
 
-  const { data, busy, wrong, waiting } = useRounds(model, random, round)
+  const { data, busy, wrong, broken, waiting } = useRounds(model, random, round)
   const cards = useMemo(() => (data?.kind === 'card' ? cardShow(data.before, data.after) : null), [data])
   const tokens = useMemo(() => (data?.kind === 'token' ? tokenShow(data.shown) : null), [data])
   // the number followed stays the same from round to round: at first, the one with the most blame
@@ -210,7 +217,7 @@ export function TrainWalk({ model, text, onKeep, onClose }: {
           <Quick data={data!}>
             <p className={css.note}>What it writes now from “{text}”:</p>
             <p className={css.trainSaid}>{tokenWrites(tokens.after, ids)}</p>
-            <p className={css.note}>One guess of this round, piece {at.e + 1}, place {at.i + 1}. The right one is “{mark(tokens.before.tokens[tokens.examples[at.e].targets[at.i]])}”.</p>
+            <p className={css.note}>One guess of this round, piece {at.e + 1}, place {at.i + 1}. The right answer is “{mark(tokens.before.tokens[tokens.examples[at.e].targets[at.i]])}”.</p>
             <TokenBeforeAfter show={tokens} e={at.e} i={at.i} />
             <TokenWeightChoice show={tokens} picks={picks} />
             <CalcView quiet calc={tokens.change(w.key, w.row, w.col).at(-1)!} />
@@ -219,6 +226,12 @@ export function TrainWalk({ model, text, onKeep, onClose }: {
       }]
     }
   }
+  if (!parts.length && wrong) parts = [{
+    key: 'wait',
+    title: 'Training did not start',
+    say: wrong,
+    body: broken ? <div className={css.actions} style={{ justifyContent: 'center' }}><Reload /></div> : null,
+  }]
   if (!parts.length) parts = [{ key: 'wait', title: 'Getting ready', say: 'Working out the first round.', body: null }]
 
   const leave = () => onClose(data ? { trained: data.kind === 'card' ? data.after : data.shown.after, round: data.round, random } : undefined)
@@ -245,10 +258,10 @@ export function TrainWalk({ model, text, onKeep, onClose }: {
           <section>
             <h3>Start from</h3>
             <div className={css.seg} role="group" aria-label="Start from">
-              <button type="button" aria-pressed={random} onClick={() => restart(true)}>Random weights</button>
+              <button type="button" aria-pressed={random} onClick={() => restart(true)}>Random numbers</button>
               <button type="button" aria-pressed={!random} onClick={() => restart(false)}>The machine as it is</button>
             </div>
-            <p className={css.note}>{random ? 'The machine knows nothing yet, and learns from the first round.' : 'Training goes on from the weights the machine has now.'}</p>
+            <p className={css.note}>{random ? 'All the numbers (weights) start random. The machine knows nothing yet.' : 'Training goes on from the numbers (weights) the machine has now.'}</p>
           </section>
           <section>
             <h3>Round</h3>
@@ -317,14 +330,14 @@ export function TrainWalk({ model, text, onKeep, onClose }: {
       top={
         <div className={css.roundLine}>
           <button type="button" aria-haspopup="dialog" title="Choose the round and the start" onClick={() => setSetup(true)}>
-            Round {round.toLocaleString('en-US')} of {total.toLocaleString('en-US')}, from {random ? 'random weights' : 'the machine as it is'}
+            Round {round.toLocaleString('en-US')} of {total.toLocaleString('en-US')}, from {random ? 'random numbers' : 'the machine as it is'}
           </button>
           {round < total && <button type="button" className={css.toEnd} onClick={toEnd}>Jump to the end
             <svg viewBox="0 0 16 16" width="13" height="13" fill="currentColor" aria-hidden="true" style={{ display: 'inline-block', verticalAlign: '-2px', marginLeft: '0.4rem' }}>
               <path d="M2 3l6 5-6 5zM8 3l5 5-5 5zM13 3h1.6v10H13z" />
             </svg>
           </button>}
-          <p role="status">{note}</p>
+          <p role="status">{wrong && !show ? '' : <>{note} {broken && <Reload />}</>}</p>
         </div>
       }
     />
@@ -360,7 +373,7 @@ function Quick({ data, children }: { data: Done; children: React.ReactNode }) {
   return (
     <>
       <div className={css.quickBig}>
-        <p><span>loss (how wrong, lower is better)</span><b><Count value={data.loss} text={(v) => num(v, 4)} /></b></p>
+        <p><span>loss (cross-entropy), lower is better</span><b><Count value={data.loss} text={(v) => num(v, 4)} /></b></p>
         <p><span>right guesses</span><b><Count value={data.right / (data.total || 1)} text={percent} /></b></p>
       </div>
       {data.history.length > 1 && <Line values={data.history.map((h: History[number]) => h.loss)} label={`Loss, rounds 1 to ${data.round}`} format={(v) => num(v, 3)} />}
@@ -401,11 +414,11 @@ function Practice({ model, training }: { model: TokenModel; training: Training }
   const stages = useMemo(() => stagesOf(training), [training])
   return (
     <details onToggle={(e) => setOpen(e.currentTarget.open)}>
-      <summary className={css.note}>What it practises on</summary>
+      <summary className={css.note}>What it practises on (training data)</summary>
       {training.note && <p className={css.note}>{training.note}</p>}
       {open && stages.map((stage, i) => (
         <div key={i}>
-          {stages.length > 1 && <p className={css.note}><b>Stage {i + 1}{stage.name ? `: ${stage.name}` : ''}.</b> {stage.rounds.toLocaleString('en-US')} rounds, step size {stage.step}.</p>}
+          {stages.length > 1 && <p className={css.note}><b>Stage {i + 1}{stage.name ? `: ${stage.name}` : ''}.</b> {stage.rounds.toLocaleString('en-US')} rounds, step size (learning rate) {stage.step}.</p>}
           <Sample model={model} pieces={stage} />
         </div>
       ))}
@@ -426,7 +439,7 @@ function Overall({ model, data, text, writes, onKeep }: { model: Model | TokenMo
     <div className={css.trainRoom}>
       <p className={css.note}>After round <b className={css.mono}>{data.round.toLocaleString('en-US')}</b>.</p>
       <div className={css.trainCharts}>
-        <Line values={data.history.map((h) => h.loss)} label="Loss (how wrong, lower is better)" format={(v) => num(v, 3)} />
+        <Line values={data.history.map((h) => h.loss)} label="Loss (cross-entropy), lower is better" format={(v) => num(v, 3)} />
         <Line values={data.history.map((h) => h.right)} label="Right guesses" format={(v) => `${Math.round(v * 100)}%`} />
       </div>
       <p className={css.note}>From “{text}” it {isToken(after) && !after.everyAsks ? 'guesses' : 'writes'} now:</p>
@@ -440,7 +453,7 @@ function Overall({ model, data, text, writes, onKeep }: { model: Model | TokenMo
       </div>
       <Numbers rows={sheet.rows.map((row, r) => ({ name: sheet.names[r], said: `${sheet.name}, row ${spoken(sheet.names[r])}`, values: row }))} />
       <div className={css.trainBar}>
-        <button type="button" className={css.primary} onClick={() => onKeep(after)}>Use these weights on the screen</button>
+        <button type="button" className={css.primary} onClick={() => onKeep(after)}>Use these numbers on the screen</button>
       </div>
     </div>
   )

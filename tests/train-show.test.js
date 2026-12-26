@@ -53,6 +53,20 @@ test('card machines: every sum shown is the sum the engine does', async () => {
   }
 })
 
+test('a letter’s blame is the rule of the articles, used once for every time the question comes', async () => {
+  const model = (await library).cards.find((m) => m.id === 'final-8')
+  const show = cardShow(model, engine.trainRound(model).model)
+  const g = show.questions.findIndex((q) => q.clue === 'the ')
+  const c = show.letters.indexOf('c')
+  // "The clue appears 25 times, and 'c' follows it 7 times"
+  assert.deepStrictEqual(show.letterBlame(g, c).terms.map((t) => t.a), [7, 18])
+  const share = show.questions[g].shares[c]
+  assert.deepStrictEqual(show.letterBlame(g, c).terms.map((t) => t.b), [share - 1, share])
+  const once = show.questions.findIndex((q) => q.times === 1)
+  assert.ok(show.letterBlame(once, 0).line)
+  assert.ok(show.letterBlame(once, 0).title.endsWith('share it got − share it should have got'))
+})
+
 test('attention and transformer machines: every sum shown is the training’s own', async () => {
   for (const m of (await library).tokens) {
     const training = trainer(freshTokens(m, m.training.seed))

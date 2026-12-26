@@ -49,7 +49,7 @@ export function CalcView({ calc, quiet }: { calc: Calc; quiet?: boolean }) {
           {listed.map((t, i) => (
             <li key={i} data-in={i < shown}>
               <span>{t.name}</span>
-              <b>{t.b === undefined ? fmt(t.a) : <>{br(t.a)} × {br(t.b)} = {fmt(product(t))}</>}</b>
+              <b>{t.b === undefined ? fmt(t.a) : <>{t.count ? t.a : br(t.a)} × {br(t.b)} = {fmt(product(t))}</>}</b>
             </li>
           ))}
           {rest.length > 0 && (
@@ -158,7 +158,7 @@ export const places = (n: number) => Array.from({ length: n }, (_, i) => i + 1)
 export function Small({ label, head, rows }: { label: string; head: ReactNode[]; rows: { name: ReactNode; cells: ReactNode[]; strong?: boolean }[] }) {
   return (
     <div className={css.scrollX} tabIndex={0} data-scroll="" role="group" aria-label={label}>
-      <table className={css.sheet}>
+      <table className={`${css.sheet} ${css.smallSheet}`}>
         <thead>
           <tr>{head.map((h, i) => <th key={i} scope="col">{h}</th>)}</tr>
         </thead>

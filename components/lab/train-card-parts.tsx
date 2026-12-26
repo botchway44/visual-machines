@@ -4,7 +4,7 @@
 // change, and the guess again.
 
 import { engine } from '@/lib/engine'
-import { CardSetName, CardShow, fmt } from '@/lib/train-show'
+import { br, CardSetName, CardShow, fmt } from '@/lib/train-show'
 import { num, percent, show as mark, spoken } from '@/lib/util'
 import { wording } from '@/lib/wording'
 import defaults from '@/lib/wording/cards.json'
@@ -47,7 +47,7 @@ export function BeforeAfter({ show, g }: { show: CardShow; g: number }) {
   return (
     <Small
       label="Shares before and after this round"
-      head={['letter', 'came next', 'before', 'after']}
+      head={['letter', 'right letter', 'before', 'after']}
       rows={shown.slice(0, 8).map((j) => ({
         name: mark(show.letters[j]),
         strong: q.want[j] > 0,
@@ -68,7 +68,11 @@ export function cardTrainParts({ show, picks, open, writes }: Props): Part[] {
   const many = show.questions.length
   const { set, row, col } = picks.weight
   const ofLetters = letters.map(mark)
-  const say = wording(defaults, show.before.wording, {})
+  const say = wording(defaults, show.before.wording, {
+    card: one ? 'card' : 'clue card', answerCard: one ? 'card' : 'answer card', read: n, count: letters.length, times: q.times,
+    total: show.total, different: many, step: show.before.step,
+  })
+  const how = join ? 'join' : 'average'
 
   /** play shows the first few of a row of sums */
   const few = (n: number) => Math.min(3, n)
@@ -76,8 +80,8 @@ export function cardTrainParts({ show, picks, open, writes }: Props): Part[] {
   return [
     {
       key: 'question',
-      title: 'One practice question',
-      say: many === 1 ? 'There is one question in the practice.' : `A round reads all ${show.total} practice questions. ${many} of them have different letters. We follow one; every other is done the same way.`,
+      title: say('train.question.title'),
+      say: say(`train.question.say${show.total === 1 ? '.one' : many === show.total ? '.each' : ''}`),
       body: (
         <>
           <div className={css.choose}>
@@ -92,17 +96,17 @@ export function cardTrainParts({ show, picks, open, writes }: Props): Part[] {
             {names.map((name, p) => (
               <div key={p} className={css.tile} style={{ ['--i' as string]: p }}><b>{name}</b><span>letter {p + 1}</span></div>
             ))}
-            <div className={`${css.tile} ${css.tileRight}`} style={{ ['--i' as string]: n }}><b>?</b><span>came next</span></div>
+            <div className={`${css.tile} ${css.tileRight}`} style={{ ['--i' as string]: n }}><b>?</b><span>answer</span></div>
           </div>
-          <p className={css.note}>After these letters the practice had: {right.map((j) => `${mark(letters[j])} ${q.want[j]} ${q.want[j] === 1 ? 'time' : 'times'}`).join(', ')}.</p>
+          <p className={css.note}>{say(`train.question.answer${q.times > 1 ? '.many' : ''}`, { right: right.map((j) => (q.times > 1 ? `${mark(letters[j])} ${q.want[j]} ${q.want[j] === 1 ? 'time' : 'times'}` : mark(letters[j]))).join(', ') })}</p>
         </>
       ),
     },
     {
       key: 'cards',
-      title: join ? 'Look up the cards, join them' : 'Look up the cards, average them',
+      title: say(`train.cards.title.${how}`),
       wait: few(q.pool.length) * TURN,
-      say: join ? 'Each letter brings its card, and the cards are put side by side. That is the pool.' : 'Each letter brings its card, and the cards are averaged, number by number. That is the pool.',
+      say: say(`train.cards.say.${how}`),
       body: (
         <>
           <Each label="pool number" items={places(q.pool.length)} tour={3}>{(d) => <CalcView calc={show.pool(g, d)} />}</Each>
@@ -118,8 +122,8 @@ export function cardTrainParts({ show, picks, open, writes }: Props): Part[] {
     },
     {
       key: 'scores',
-      title: 'Multiply and add: the scores',
-      say: 'The pool stays the same, and each letter brings its own card. Multiply number by number, then add: that is the letter’s score. The biggest score is the guess.',
+      title: say('train.scores.title'),
+      say: say('train.scores.say'),
       wait: sweepMs(q.pool.length, letters.length, 600),
       paced: true,
       brief: 9000,
@@ -143,9 +147,9 @@ export function cardTrainParts({ show, picks, open, writes }: Props): Part[] {
     },
     {
       key: 'shares',
-      title: 'Scores become shares',
+      title: say('train.shares.title'),
       wait: 3 * TURN,
-      say: 'Take e to every score and divide by the total, so that the shares add up to 100%.',
+      say: say('train.shares.say'),
       body: (
         <>
           <Each label="letter" items={ofLetters} start={right[0]} tour={3}>{(j) => <CalcView calc={show.share(g, j)} />}</Each>
@@ -155,38 +159,50 @@ export function cardTrainParts({ show, picks, open, writes }: Props): Part[] {
     },
     {
       key: 'loss',
-      title: 'How wrong is it?',
-      say: 'The smaller the share of the letter that really came next, the bigger the loss.',
+      title: say('train.loss.title'),
+      say: say('train.loss.say'),
       body: (
         <>
           <CalcView calc={show.questionLoss(g)} />
-          {q.times > 1 && <p className={css.lossLine}>This question comes {q.times} times in the practice, so that is {fmt(q.loss)} ÷ {q.times} = <b>{num(q.loss / q.times, 4)}</b> each time.</p>}
-          <p className={css.lossLine}>Over all {show.total} questions, the average loss this round is <b>{num(show.loss, 4)}</b>. The biggest share was right for <b>{show.right}</b> of them.</p>
+          {q.times > 1 && <p className={css.lossLine}>{say('train.loss.many', { loss: fmt(q.loss) })} <b>{num(q.loss / q.times, 4)}</b>.</p>}
+          <p className={css.lossLine}>The average loss over all {show.total} questions is <b>{num(show.loss, 4)}</b>. The biggest share was right for <b>{show.right}</b> of them.</p>
         </>
       ),
     },
     {
       key: 'letter-blame',
-      title: 'Blame for each letter’s score',
+      title: say('train.blame.title'),
       wait: 3 * TURN,
-      say: 'Share times how often the question was asked, less how often the letter came next. Above zero: the score was too high. Below zero: too low.',
+      say: say('train.blame.say'),
       body: (
         <>
+          {q.times > 1 && <p className={css.note}>{say('train.blame.many')}</p>}
           <Each label="letter" items={ofLetters} start={right[0]} tour={3}>{(j) => <CalcView calc={show.letterBlame(g, j)} />}</Each>
+          <p className={css.note}>{say('train.blame.sign')}</p>
           <Small
             label="Blame of every letter"
-            head={['letter', 'share', '× times', '− came next', '= blame']}
-            rows={letters.map((ch, j) => ({ name: mark(ch), strong: q.want[j] > 0, cells: [fmt(q.shares[j]), q.times, q.want[j], fmt(q.blame[j])] }))}
+            head={q.times > 1 ? ['letter', 'right: share − 1', 'not right: share − 0', '= blame, added'] : ['letter', 'share it got', '− share it should have got', '= blame']}
+            rows={letters.map((ch, j) => {
+              const not = q.times - q.want[j]
+              return {
+                name: mark(ch), strong: q.want[j] > 0,
+                cells: q.times > 1
+                  ? [q.want[j] > 0 && `${q.want[j]} × ${br(q.shares[j] - 1)}`, not > 0 && `${not} × ${fmt(q.shares[j])}`, fmt(q.blame[j])]
+                  : [fmt(q.shares[j]), q.want[j], fmt(q.blame[j])],
+              }
+            })}
           />
         </>
       ),
     },
     {
       key: 'way1',
-      title: one ? 'Blame for the cards, way 1: as the card that scores' : 'Blame for the answer cards',
+      title: say(`train.way1.title${one ? '.one' : ''}`),
       wait: few(width) * TURN,
-      say: 'A score came from card number times pool number, so the card gets the letter’s blame times the pool number.',
+      say: say('train.way1.say'),
       body: (
+        <>
+        {q.times > 1 && <p className={css.note}>{say('train.way1.many')}</p>}
         <Each label="letter" items={ofLetters} start={right[0]}>
           {(j) => (
             <>
@@ -198,20 +214,21 @@ export function cardTrainParts({ show, picks, open, writes }: Props): Part[] {
             </>
           )}
         </Each>
+        </>
       ),
     },
     {
       key: 'way2',
-      title: one ? 'Way 2: as a card in the question' : 'Blame for the clue cards',
+      title: say(`train.way2.title${one ? '.one' : ''}`),
       wait: few(width) * TURN,
-      say: 'First every letter’s blame is passed to the pool. Then the pool hands it back to the cards that made it.',
+      say: say('train.way2.say'),
       body: (
         <>
           <Each label="pool number" items={places(width)} tour={3}>{(d) => <CalcView calc={show.poolBlame(g, d)} />}</Each>
-          <Numbers title="Pool blame" rows={[{ name: 'pool', said: 'pool blame', values: q.poolBlame, open: (d) => open(show.poolBlame(g, d)) }]} />
-          <p className={css.note}>{join ? 'The pool is the cards side by side, so each card gets the blame at its own places.' : `The pool is the average of ${n} cards, so each card in the question gets the pool blame divided by ${n}.`}</p>
+          <Numbers title={say('train.way2.pool')} rows={[{ name: 'pool', said: 'pool blame', values: q.poolBlame, open: (d) => open(show.poolBlame(g, d)) }]} />
+          <p className={css.note}>{say(`train.way2.${how}`)}</p>
           <Numbers rows={Array.from(new Set(q.ids)).map((id) => ({
-            name: mark(letters[id]), said: `blame on the clue card of ${spoken(letters[id])}`,
+            name: mark(letters[id]), said: `Way 2, blame on the card of ${spoken(letters[id])}`,
             values: places(size).map((_, d) => show.parts(g, 'clue', id, d).way2),
             open: (d: number) => open(show.way2(g, id, d)),
           }))} />
@@ -223,9 +240,9 @@ export function cardTrainParts({ show, picks, open, writes }: Props): Part[] {
     },
     {
       key: 'average',
-      title: 'Add up every question',
+      title: say('train.average.title'),
       wait: 2 * TURN,
-      say: `${many === 1 ? 'The question' : `Each of the ${many} different questions`} puts its blame on the cards it used. For every number, add ${many === 1 ? 'it' : 'them'} and divide by ${show.total}. Choose any number.`,
+      say: say(`train.average.say${show.total === 1 ? '.one' : ''}`),
       body: (
         <>
           <WeightChoice show={show} picks={picks} />
@@ -236,8 +253,8 @@ export function cardTrainParts({ show, picks, open, writes }: Props): Part[] {
     },
     {
       key: 'change',
-      title: 'Change every number',
-      say: `New = old − ${show.before.step} × blame. Every number of every card moves this way.`,
+      title: say('train.change.title'),
+      say: say('train.change.say'),
       body: (
         <>
           <WeightChoice show={show} picks={picks} />
@@ -245,9 +262,9 @@ export function cardTrainParts({ show, picks, open, writes }: Props): Part[] {
           <Numbers
             title={`${show.setName(set)} of ${spoken(letters[row])}: the whole card`}
             rows={[
-              { name: 'old', said: 'old', values: show.table(show.before, set)[row] },
-              { name: 'blame', said: 'blame', values: places(show.table(show.before, set)[0].length).map((_, d) => show.weightBlame(set, row, d)), open: (d) => open(show.average(set, row, d, g)) },
-              { name: 'new', said: 'new', values: show.table(show.after, set)[row], strong: true, open: (d) => open(show.change(set, row, d)) },
+              { name: 'old number', said: 'old number', values: show.table(show.before, set)[row] },
+              { name: 'average blame', said: 'average blame', values: places(show.table(show.before, set)[0].length).map((_, d) => show.weightBlame(set, row, d)), open: (d) => open(show.average(set, row, d, g)) },
+              { name: 'new number', said: 'new number', values: show.table(show.after, set)[row], strong: true, open: (d) => open(show.change(set, row, d)) },
             ]}
           />
         </>
@@ -255,15 +272,15 @@ export function cardTrainParts({ show, picks, open, writes }: Props): Part[] {
     },
     {
       key: 'again',
-      title: 'The guess again',
-      say: 'The same question, with the new numbers.',
+      title: say('train.again.title'),
+      say: say('train.again.say'),
       body: (
         <>
-          <p className={css.note}>“{show.nameOf(g)}” then {right.map((j) => mark(letters[j])).join(' or ')}</p>
+          <p className={css.note}>The clue “{show.nameOf(g)}”, and the right letter {right.map((j) => mark(letters[j])).join(' or ')}</p>
           <BeforeAfter show={show} g={g} />
           <p className={css.lossLine}>
             Loss for this question: <b>{num(q.loss / q.times, 4)}</b> → <b>{num(lossAfter(show, g), 4)}</b>
-            {lossAfter(show, g) > q.loss / q.times && '. It got worse, because one change serves every question.'}
+            {lossAfter(show, g) > q.loss / q.times && `. ${say('train.again.worse')}`}
           </p>
           <p className={css.note}>What it writes now:</p>
           <p className={css.trainSaid}>{writes(show.after)}</p>

@@ -78,7 +78,7 @@ export function TokenBeforeAfter({ show, e, i }: { show: TokenShow; e: number; i
         rows={shown.map((j) => ({ name: mark(show.before.tokens[j]), strong: j === y, cells: [percent(before[j]), percent(after[j])] }))}
       />
       <p className={css.lossLine}>
-        Loss for this guess: <b>{num(show.lossValue(e, i), 4)}</b> → <b>{num(-Math.log(after[y]), 4)}</b>{-Math.log(after[y]) > show.lossValue(e, i) && '. It got worse, because one change serves every guess.'}
+        Loss for this guess: <b>{num(show.lossValue(e, i), 4)}</b> → <b>{num(-Math.log(after[y]), 4)}</b>{-Math.log(after[y]) > show.lossValue(e, i) && '. It got worse, because we listen to all the guesses, not only to this one.'}
       </p>
     </>
   )
@@ -99,6 +99,7 @@ export function tokenTrainParts({ show, picks, open, writes }: Props): Part[] {
   const blame = show.pieces[e]
   const many = model.blocks.length > 1
   const { small } = show
+  const say = wording(defaults, model.wording, { word: unit, small, size: D, heads: model.heads, total: show.total, step: show.round.step, name: names[i] })
 
   const rows = (lists: number[][], what: string, who: number[], calc?: (p: number, d: number) => Calc): Row[] =>
     who.map((p) => ({
@@ -110,24 +111,24 @@ export function tokenTrainParts({ show, picks, open, writes }: Props): Part[] {
     }))
   const one = (lists: number[][], what: string, calc?: (p: number, d: number) => Calc) => rows(lists, what, [i], calc)
 
-  /** the three sums of a rescale */
+  /** the three sums of a normalise */
   const rescaleKinds = (kind: 'look' | 'think' | 'last', b: number): Kind[] => [
     { name: 'average', n: 1, calc: () => show.averageOf(e, kind, b, i) },
     { name: 'spread', n: 1, calc: () => show.spreadOf(e, kind, b, i) },
-    { name: 'rescaled', n: D, calc: (d) => show.rescaled(e, kind, b, i, d) },
+    { name: 'normalised', n: D, calc: (d) => show.rescaled(e, kind, b, i, d) },
   ]
   /** and the way back through it */
   const backKinds = (kind: 'look' | 'think' | 'last', b: number): Kind[] => [
     { name: 'average 1', n: 1, calc: () => show.backAverage(e, kind, b, i, 1) },
     { name: 'average 2', n: 1, calc: () => show.backAverage(e, kind, b, i, 2) },
-    { name: 'back through the rescale', n: D, calc: (d) => show.rescaleBlame(e, kind, b, i, d) },
+    { name: 'back through the normalise', n: D, calc: (d) => show.rescaleBlame(e, kind, b, i, d) },
   ]
 
   const parts: Part[] = [
     {
       key: 'piece',
-      title: 'One piece of practice',
-      say: `A round reads ${show.examples.length} ${show.examples.length === 1 ? 'piece' : 'pieces'} and makes ${show.total} guesses. ${show.examples.length === 1 ? 'We follow one guess.' : 'We follow one piece; every other is done the same way.'}`,
+      title: say('train.piece.title'),
+      say: `A round (iteration) reads ${show.examples.length} ${show.examples.length === 1 ? 'piece' : 'pieces'} and makes ${show.total} guesses. ${show.examples.length === 1 ? 'We follow one guess.' : 'We follow one piece; every other is done the same way.'}`,
       body: (
         <>
           <div className={css.choose}>
@@ -145,16 +146,16 @@ export function tokenTrainParts({ show, picks, open, writes }: Props): Part[] {
             ))}
           </div>
           <p className={css.note}>
-            We follow the guess made at place {i + 1}. What really came next: “<b>{mark(model.tokens[y])}</b>”.{asking.length > 1 && ' Tap another place to follow its guess.'}
+            We follow the guess made at place {i + 1}. The right answer: “<b>{mark(model.tokens[y])}</b>”.{asking.length > 1 && ' Tap another place to follow its guess.'}
           </p>
         </>
       ),
     },
     {
       key: 'cards',
-      title: model.places ? 'Card plus place card' : 'Look up the cards',
+      title: say(`train.cards.title.${model.places ? 'places' : 'no-places'}`),
       wait: Math.min(3, D) * TURN,
-      say: model.places ? `Each ${unit} brings its card, and the card of its place is added to it, number by number.` : `Each ${unit} brings its card.`,
+      say: say(`train.cards.say.${model.places ? 'places' : 'no-places'}`),
       body: (
         <>
           <Each items={places(D)} tour={3}>{(d) => <CalcView calc={show.input(e, i, d)} />}</Each>
@@ -174,13 +175,13 @@ export function tokenTrainParts({ show, picks, open, writes }: Props): Part[] {
     parts.push({
       key: `b${b}-asks`,
       wait: kindsWait(askKinds),
-      title: `Ask, label, content${of}`,
-      say: `${block.norms ? 'First every list is rescaled, so that its numbers stay a normal size. Then it' : 'Every list'} is multiplied by three grids. That gives what it asks for, the label it wears, and what it hands over.`,
+      title: say('train.asks.title', { of }),
+      say: say(`train.asks.say${block.norms ? '.rescaled' : ''}`),
       body: (
         <>
           <Kinds kinds={askKinds} />
           {block.norms && (
-            <Numbers title="The lists, rescaled" rows={rows(t.asked, 'rescaled list', all, (p, d) => show.rescaled(e, 'look', b, p, d))} />
+            <Numbers title="The lists, normalised" rows={rows(t.asked, 'normalised list', all, (p, d) => show.rescaled(e, 'look', b, p, d))} />
           )}
           <Numbers title="Ask" rows={rows(t.ask, 'ask', all, (p, d) => show.made(e, 'ask', b, p, d))} />
           <Numbers title="Label" rows={rows(t.label, 'label', all, (p, d) => show.made(e, 'label', b, p, d))} />
@@ -190,15 +191,15 @@ export function tokenTrainParts({ show, picks, open, writes }: Props): Part[] {
     })
     const looked = show.seen(e, i)
     const lookKinds = (h: number): Kind[] => [
-      { name: 'score', n: looked.length, of: 'looked at', items: looked.map((j) => names[j]), calc: (j) => show.lookScore(e, b, h, i, looked[j]) },
+      { name: 'look score', n: looked.length, of: 'looks at', items: looked.map((j) => names[j]), calc: (j) => show.lookScore(e, b, h, i, looked[j]) },
       { name: 'total', n: 1, calc: () => show.lookTotal(e, b, h, i) },
-      { name: 'share', n: looked.length, of: 'looked at', items: looked.map((j) => names[j]), calc: (j) => show.lookShare(e, b, h, i, looked[j]) },
+      { name: 'look share', n: looked.length, of: 'looks at', items: looked.map((j) => names[j]), calc: (j) => show.lookShare(e, b, h, i, looked[j]) },
     ]
     parts.push({
       key: `b${b}-look`,
       wait: kindsWait(lookKinds(0)),
-      title: `Who it looks at${of}`,
-      say: `The ask of “${names[i]}” is multiplied with every label it may see. The scores become shares.`,
+      title: say('train.look.title', { of }),
+      say: say(`train.look.say${model.divide ? '.divide' : ''}`),
       body: (
         <Each key={`${e} ${i}`} label="head" items={places(model.heads)}>
           {(h) => (
@@ -206,7 +207,7 @@ export function tokenTrainParts({ show, picks, open, writes }: Props): Part[] {
               <Kinds kinds={lookKinds(h)} />
               <Small
                 label="Look scores and shares"
-                head={['looks at', 'score', 'share']}
+                head={['looks at', 'look score', 'look share']}
                 rows={looked.map((j) => ({
                   name: <>{names[j]}<small>place {j + 1}</small></>,
                   cells: [
@@ -221,20 +222,20 @@ export function tokenTrainParts({ show, picks, open, writes }: Props): Part[] {
       ),
     })
     const mixKinds: Kind[] = [
-      { name: 'what it got', n: D, calc: (d) => show.mix(e, b, i, d) },
-      ...(block.add ? [{ name: 'added to what came in', n: D, calc: (d: number) => show.middle(e, b, i, d) }] : []),
+      { name: 'pool', n: D, calc: (d) => show.mix(e, b, i, d) },
+      ...(block.add ? [{ name: 'came in + pool', n: D, calc: (d: number) => show.middle(e, b, i, d) }] : []),
     ]
     parts.push({
       key: `b${b}-mix`,
       wait: kindsWait(mixKinds),
-      title: `Take the content${of}`,
-      say: `Each content is multiplied by its share and they are added.${block.add ? ' Then the list that came in is added back.' : ''}`,
+      title: say('train.mix.title', { of }),
+      say: say(`train.mix.say${block.add ? '.add' : ''}`),
       body: (
         <>
           <Kinds kinds={mixKinds} />
           <Numbers rows={[
-            ...looked.map((j) => ({ name: <>{names[j]}<small>{model.heads === 1 ? `share ${Math.round(t.looks[0][i][j] * 100)}%` : `place ${j + 1}`}</small></>, said: 'content', values: t.content[j] })),
-            ...one(t.looked, 'mix', (p, d) => show.mix(e, b, p, d)).map((r) => ({ ...r, name: <>got<small>added up</small></>, strong: true })),
+            ...looked.map((j) => ({ name: <>{names[j]}<small>{model.heads === 1 ? `look share ${Math.round(t.looks[0][i][j] * 100)}%` : `place ${j + 1}`}</small></>, said: 'content', values: t.content[j] })),
+            ...one(t.looked, 'pool', (p, d) => show.mix(e, b, p, d)).map((r) => ({ ...r, name: <>pool<small>added up</small></>, strong: true })),
           ]} />
         </>
       ),
@@ -245,21 +246,21 @@ export function tokenTrainParts({ show, picks, open, writes }: Props): Part[] {
         ...(block.norms ? rescaleKinds('think', b) : []),
         { name: 'middle numbers', n: H, calc: (k) => show.hidden(e, b, i, k) },
         { name: 'thought', n: D, calc: (d) => show.thought(e, b, i, d) },
-        ...(block.add ? [{ name: 'added back', n: D, calc: (d: number) => show.out(e, b, i, d) }] : []),
+        ...(block.add ? [{ name: 'came in + thought', n: D, calc: (d: number) => show.out(e, b, i, d) }] : []),
       ]
       parts.push({
         key: `b${b}-think`,
         wait: kindsWait(thinkKinds),
-        title: `Think${of}`,
-        say: `The list is ${block.norms ? 'rescaled, then ' : ''}made ${H} numbers long by a grid, everything below 0 becomes 0, and a second grid makes it ${D} long again.`,
+        title: say('train.think.title', { of }),
+        say: say(`train.think.say${block.norms ? '.rescaled' : ''}`, { hidden: H }),
         body: (
           <>
             <Kinds kinds={thinkKinds} />
             {block.norms && (
-              <Numbers title="The list, rescaled" rows={one(t.thinker, 'rescaled list', (p, d) => show.rescaled(e, 'think', b, p, d))} />
+              <Numbers title="The list, normalised" rows={one(t.thinker, 'normalised list', (p, d) => show.rescaled(e, 'think', b, p, d))} />
             )}
             <Numbers title="Middle numbers" rows={one(t.hidden, 'middle numbers', (p, d) => show.hidden(e, b, p, d))} />
-            <Numbers title="Below 0 becomes 0" rows={one(t.hidden.map((v) => v.map((x) => Math.max(0, x))), 'middle numbers')} />
+            <Numbers title="A negative number becomes 0" rows={one(t.hidden.map((v) => v.map((x) => Math.max(0, x))), 'middle numbers')} />
             <Numbers title="The thought" rows={one(t.thought, 'thought', (p, d) => show.thought(e, b, p, d))} />
           </>
         ),
@@ -271,12 +272,11 @@ export function tokenTrainParts({ show, picks, open, writes }: Props): Part[] {
   const shares = show.sharesAt(e, i)
   const guess = shares.indexOf(Math.max(...shares))
   const last = f.last[i]
-  const say = wording(defaults, model.wording, { word: unit })
   if (model.lastNorm)
     parts.push({
       key: 'rescale',
-      title: 'Rescale one last time',
-      say: 'Take away the average of the list, divide by its spread, then times a learned scale, plus a learned shift.',
+      title: say('train.rescale.title'),
+      say: say('train.rescale.say'),
       wait: kindsWait(rescaleKinds('last', 0)),
       body: (
         <>
@@ -293,8 +293,8 @@ export function tokenTrainParts({ show, picks, open, writes }: Props): Part[] {
   parts.push(
     {
       key: 'scores',
-      title: 'Multiply and add: the scores',
-      say: `The final list of “${names[i]}” stays the same, and each ${unit} brings its own answer card. Multiply number by number, then add: that is the ${unit}’s score. The biggest score is the guess.`,
+      title: say('train.scores.title'),
+      say: say('train.scores.say'),
       wait: sweepMs(D, model.tokens.length, 600),
       paced: true,
       brief: 9000,
@@ -318,8 +318,8 @@ export function tokenTrainParts({ show, picks, open, writes }: Props): Part[] {
     },
     {
       key: 'shares',
-      title: 'Scores become shares',
-      say: 'Take e to every score and divide by the total.',
+      title: say('train.shares.title'),
+      say: say('train.shares.say'),
       wait: 3 * TURN,
       body: (
         <>
@@ -330,8 +330,8 @@ export function tokenTrainParts({ show, picks, open, writes }: Props): Part[] {
     },
     {
       key: 'loss',
-      title: 'How wrong is it?',
-      say: `The smaller the share of the ${unit} that really came next, the bigger the loss.`,
+      title: say('train.loss.title'),
+      say: say('train.loss.say'),
       body: (
         <>
           <CalcView calc={show.pieceLoss(e, i)} />
@@ -341,21 +341,21 @@ export function tokenTrainParts({ show, picks, open, writes }: Props): Part[] {
     },
     {
       key: 'blame-letters',
-      title: 'Blame for every score',
+      title: say('train.blame.title'),
       wait: 3 * TURN,
-      say: `Now back again. The blame of a score is its share, less 1 for the ${unit} that really came next.`,
+      say: say('train.blame.say'),
       body: (
         <>
           <Each key={`${e} ${i}`} label={unit} items={tokenNames} start={y} tour={3}>{(j) => <CalcView calc={show.letterBlame(e, i, j)} />}</Each>
-          <Small label="Blame of every score" head={[unit, 'share', '− should be', '= blame']} rows={model.tokens.map((t, j) => ({ name: mark(t), strong: j === y, cells: [fmt(shares[j]), j === y ? 1 : 0, fmt(blame.letters[i]![j])] }))} />
+          <Small label={`Blame of every ${unit}`} head={[unit, 'share it got', '− share it should have got', '= blame']} rows={model.tokens.map((t, j) => ({ name: mark(t), strong: j === y, cells: [fmt(shares[j]), j === y ? 1 : 0, fmt(blame.letters[i]![j])] }))} />
         </>
       ),
     },
     {
       key: 'blame-final',
-      title: 'Blame for the answer cards and the final list',
+      title: say('train.final.title'),
       wait: kindsWait(finalKinds),
-      say: 'A score was card times list. So each side gets the blame times the other side.',
+      say: say('train.final.say'),
       body: (
         <>
           <Kinds key={`k${e} ${i}`} kinds={finalKinds} />
@@ -368,7 +368,7 @@ export function tokenTrainParts({ show, picks, open, writes }: Props): Part[] {
             )}
           </Each>
           {model.lastNorm && (
-            <Numbers title="Passed back through the last rescale" rows={one(blame.top, 'blame', (p, d) => show.topBlame(e, p, d))} />
+            <Numbers title="Passed back through the last normalise" rows={one(blame.top, 'blame', (p, d) => show.topBlame(e, p, d))} />
           )}
           {asking.length > 1 && <p className={css.note}>The other places that guess in this piece ({asking.length - 1} of them) send their blame back the same way, and it all comes together in the next steps.</p>}
         </>
@@ -392,8 +392,8 @@ export function tokenTrainParts({ show, picks, open, writes }: Props): Part[] {
       parts.push({
         key: `b${b}-think-back`,
         wait: kindsWait(kinds),
-        title: `Blame back through think${of}`,
-        say: 'The blame goes back through the second grid, stops at the numbers that became 0, then goes back through the first grid.',
+        title: say('train.think-back.title', { of }),
+        say: say('train.think-back.say'),
         body: (
           <>
             <Kinds kinds={kinds} />
@@ -409,14 +409,14 @@ export function tokenTrainParts({ show, picks, open, writes }: Props): Part[] {
     const mixBack = (h: number): Kind[] => [
       { name: 'content', n: small, items: places(small).map((k) => h * small + k), calc: (d) => show.contentBlame(e, b, i, h * small + d) },
       { name: 'pull', n: looked.length, of: 'looked at', items: looked.map((j) => names[j]), calc: (j) => show.pullCalc(e, b, h, i, looked[j]) },
-      { name: 'usual pull', n: 1, calc: () => show.usualPull(e, b, h, i) },
+      { name: 'average pull', n: 1, calc: () => show.usualPull(e, b, h, i) },
       { name: 'look score', n: looked.length, of: 'looked at', items: looked.map((j) => names[j]), calc: (j) => show.scoreBlame(e, b, h, i, looked[j]) },
     ]
     parts.push({
       key: `b${b}-mix-back`,
       wait: kindsWait(mixBack(0)),
-      title: `Blame back to the content and the shares${of}`,
-      say: 'What a place got was share times content. So the blame goes two ways: to the contents, and to the look scores that set the shares.',
+      title: say('train.mix-back.title', { of }),
+      say: say('train.mix-back.say'),
       body: (
         <>
           <Each key={`${e} ${i}`} label="head" items={places(model.heads)}>
@@ -425,7 +425,7 @@ export function tokenTrainParts({ show, picks, open, writes }: Props): Part[] {
                 <Kinds kinds={mixBack(h)} />
                 <Small
                   label="Blame of the look scores"
-                  head={[`${names[i]} looked at`, 'share', 'blame of the score']}
+                  head={[`${names[i]} looked at`, 'look share', 'look score blame']}
                   rows={looked.map((j) => ({ name: names[j], cells: [percent(t.looks[h][i][j]), <button key="b" type="button" className={css.num} onClick={() => open(show.scoreBlame(e, b, h, i, j))}>{fmt(back.score[h][i][j])}</button>] }))}
                 />
               </>
@@ -446,8 +446,8 @@ export function tokenTrainParts({ show, picks, open, writes }: Props): Part[] {
     parts.push({
       key: `b${b}-asks-back`,
       wait: kindsWait(asksBack),
-      title: `Blame back to ask, label and content grids${of}`,
-      say: 'The look scores were ask times label. Their blame goes to both, and from all three lists back to the list they were made from.',
+      title: say('train.asks-back.title', { of }),
+      say: `${say('train.asks-back.say')}${model.divide ? ` ${say('train.asks-back.divide')}` : ''}`,
       body: (
         <>
           <Kinds kinds={asksBack} />
@@ -464,9 +464,9 @@ export function tokenTrainParts({ show, picks, open, writes }: Props): Part[] {
   parts.push(
     {
       key: 'blame-cards',
-      title: 'Blame arrives at the cards',
+      title: say('train.blame-cards.title'),
       wait: 2 * TURN,
-      say: `What is left of the blame lands on the ${unit} cards${model.places ? ' and, the same, on the place cards' : ''}.`,
+      say: say(`train.blame-cards.say${model.places ? '.places' : ''}`),
       body: (
         <>
           <Each key={`${e} ${i}`} label="card of" items={names} start={i}>
@@ -478,9 +478,9 @@ export function tokenTrainParts({ show, picks, open, writes }: Props): Part[] {
     },
     {
       key: 'average',
-      title: 'Add up every piece',
+      title: say('train.average.title'),
       wait: 2 * TURN,
-      say: 'Every piece puts its blame on the weights it used. For each weight, add the pieces and divide by the number of guesses. Choose any weight.',
+      say: say('train.average.say'),
       body: (
         <>
           <TokenWeightChoice show={show} picks={picks} />
@@ -491,10 +491,8 @@ export function tokenTrainParts({ show, picks, open, writes }: Props): Part[] {
     },
     {
       key: 'change',
-      title: 'Change every number',
-      say: show.round.method === 'plain'
-        ? `New = old − ${show.round.step} × blame. Every weight moves this way.`
-        : 'This machine uses Adam: it remembers the recent blames of every weight, and moves it by a small step of about the same size, however big the blame is.',
+      title: say('train.change.title'),
+      say: say(`train.change.say${show.round.method === 'plain' ? '' : '.adam'}`),
       wait: show.round.method === 'plain' ? undefined : 9000,
       brief: show.round.method === 'plain' ? undefined : 7000,
       body: (
@@ -504,9 +502,9 @@ export function tokenTrainParts({ show, picks, open, writes }: Props): Part[] {
           <Numbers
             title={`${w.table.name}: the whole row`}
             rows={[
-              { name: 'old', said: 'old', values: w.table.rows(show.before)[w.row] },
-              { name: 'blame', said: 'blame', values: w.table.rows(show.blame)[w.row], open: (d) => open(show.averaged(e, w.key, w.row, d)) },
-              { name: 'new', said: 'new', values: w.table.rows(show.after)[w.row], strong: true },
+              { name: 'old number', said: 'old number', values: w.table.rows(show.before)[w.row] },
+              { name: 'average blame', said: 'average blame', values: w.table.rows(show.blame)[w.row], open: (d) => open(show.averaged(e, w.key, w.row, d)) },
+              { name: 'new number', said: 'new number', values: w.table.rows(show.after)[w.row], strong: true },
             ]}
           />
         </>
@@ -514,8 +512,8 @@ export function tokenTrainParts({ show, picks, open, writes }: Props): Part[] {
     },
     {
       key: 'again',
-      title: 'The guess again',
-      say: 'The same piece, the same place, with the new weights.',
+      title: say('train.again.title'),
+      say: say('train.again.say'),
       body: (
         <>
           <p className={css.note}>{names.slice(0, i + 1).join(unit === 'word' ? ' ' : '')} then “{mark(model.tokens[y])}”</p>

@@ -397,6 +397,10 @@ function pattern(a: string, b: string, width: number): string {
 
 // ---------- the explained trace ----------
 
+const BLAME_RULE = '\\begin{aligned} \\text{blame} = {} & \\text{share it got} \\\\ {} - {} & \\text{share it should have got} \\end{aligned}'
+
+const CHANGE_RULE = '\\text{new} = \\text{old} - \\text{step size} \\times \\text{blame}'
+
 function words(model: Model) {
   const abc = model.alphabet
   const one = !model.answer
@@ -432,13 +436,13 @@ function updateSteps(model: Model, clueBlame: number[][], answerBlame: number[][
     return {
       id, phase: 'update', title, letter: j,
       explain: say('calc.change.explain'),
-      formula: '\\text{new} = \\text{old} - \\text{step size} \\times \\text{blame}',
+      formula: CHANGE_RULE,
       result: numbered(next),
       refs: [{ table, row: j, cols: range(old.length) }],
       children: next.map((value, d): Step => ({
         id: `${id}/${d}`, phase: 'update', title: say('calc.change-number.title', { title, number: d + 1 }),
         explain: say(`calc.change-number.explain.${b[d] > 0 ? 'down' : b[d] < 0 ? 'up' : 'stay'}`),
-        formula: '\\text{new} = \\text{old} - \\text{step size} \\times \\text{blame}',
+        formula: CHANGE_RULE,
         numbers: `${br(old[d])} - ${num(step)} \\times ${br(b[d])} = ${num(value)}`,
         result: [{ label: `number ${d + 1}`, value }], letter: j,
         refs: [{ table, row: j, cols: [d] }, { table: 'blame', row: j, cols: [d] }],
@@ -705,12 +709,12 @@ function build(model: Model, typed: string, answer?: string) {
     {
       id: 'blame/letters', phase: 'blame', title: say('calc.blame-letters.title'),
       explain: say('calc.blame-letters.explain'),
-      formula: '\\text{blame} = \\text{share} - \\text{should have}',
+      formula: BLAME_RULE,
       result: perLetter(blame),
       children: [summary('blame/letter/all', 'blame', 'blame-letters-all', perLetter(blame))].concat(order.map((j): Step => ({
         id: `blame/letter/${key(j)}`, phase: 'blame', title: say('calc.blame-letter.title', { letter: name(j) }),
         explain: say(`calc.blame-letter.explain.${j === y ? 'right' : 'wrong'}`, { letter: name(j) }),
-        formula: '\\text{blame} = \\text{share} - \\text{should have}',
+        formula: BLAME_RULE,
         numbers: `${num(r.shares[j])} - ${j === y ? 1 : 0} = ${num(blame[j])}`,
         result: [{ label: name(j), value: blame[j] }], letter: j,
         refs: [{ table: 'share', row: j }, { table: 'blame', row: j }],
@@ -816,7 +820,7 @@ function trace(model: Model, clue: string, answer?: string): Step[] {
   return t.steps.concat({
     id: 'update', phase: 'update', title: say('calc.update.title'),
     explain: say('calc.update.explain'),
-    formula: '\\text{new} = \\text{old} - \\text{step size} \\times \\text{blame}',
+    formula: CHANGE_RULE,
     numbers: `\\text{step size} = ${num(model.step)}`,
     children: updates,
   })
