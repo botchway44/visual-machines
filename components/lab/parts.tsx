@@ -9,6 +9,9 @@ import css from './lab.module.css'
 
 export { step }
 
+/** After a rebuild, a page that was left open asks for a worker file that is gone. Only a reload brings it back. */
+export const Reload = () => <button type="button" className={css.btn} onClick={() => window.location.reload()}>Reload the page</button>
+
 export type Row = {
   name: ReactNode
   /** said by screen readers before each number */

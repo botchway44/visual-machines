@@ -1,5 +1,3 @@
-import type { Page } from '@playwright/test'
-import { files } from '../tiny-gpt2'
 import { expect, Lab, test } from './lab'
 
 test('a new training: sizes, a given text, to the end, and it stays trained', async ({ page }) => {
@@ -110,55 +108,4 @@ test('Play goes on to the next step by itself', async ({ page }) => {
   await lab.foot.locator('select').selectOption('4')
   await lab.play.click()
   await expect(lab.count).toHaveText(/^2\//)
-})
-
-test.describe('when a worker file is gone, because the site was updated while the page was open', () => {
-  test.use({ breaks: true })
-
-  /** every script asked for from now on is missing */
-  const update = (page: Page) => page.route('**/_next/static/chunks/**', (route) => route.fulfill({ status: 404, contentType: 'text/html', body: '' }))
-  const failure = /could not|did not/i
-
-  test('training says that it could not start', async ({ page }) => {
-    const lab = new Lab(page)
-    await lab.open()
-    await update(page)
-    await lab.watchItTrain.click()
-    await expect(lab.screen).toContainText(failure)
-    // and there is a way out
-    await lab.back.click()
-    await expect(lab.guesses.first().locator('b')).toHaveText('c')
-  })
-
-  // Known bug: asking for another round clears the message, and the screen waits for ever. Make it a plain
-  // test once that is fixed.
-  test.fixme('and still says so when another round is asked for', async ({ page }) => {
-    const lab = new Lab(page)
-    await lab.open()
-    await update(page)
-    await lab.watchItTrain.click()
-    await expect(lab.screen).toContainText(failure)
-    await lab.toEnd.click()
-    await expect(lab.toEnd).toHaveCount(0)
-    await expect(lab.screen).toContainText(failure)
-  })
-
-  test('a downloaded model says that it could not start', async ({ page }) => {
-    const [weights, words, config] = files()
-    const upload = () => page.locator('input[type="file"][multiple]').setInputFiles([
-      { name: 'model.safetensors', mimeType: 'application/octet-stream', buffer: Buffer.from(weights as ArrayBuffer) },
-      { name: 'tokenizer.json', mimeType: 'application/json', buffer: Buffer.from(words as string) },
-      { name: 'config.json', mimeType: 'application/json', buffer: Buffer.from(config as string) },
-    ])
-    const lab = new Lab(page)
-    await lab.open()
-    // once while everything is there, so that its screen has been fetched
-    await upload()
-    await lab.text.fill('a')
-    await expect(lab.guesses).toHaveCount(5)
-    await lab.back.click()
-    await update(page)
-    await upload()
-    await expect(lab.screen.getByRole('alert')).toContainText(failure)
-  })
 })

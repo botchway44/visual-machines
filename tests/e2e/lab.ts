@@ -50,6 +50,9 @@ export class Lab {
   get machine() { return this.screen.locator('button[aria-controls="pg-machines"], header button[aria-expanded]') }
   get list() { return this.page.locator('#pg-machines') }
 
+  /** the models to fetch from Hugging Face, each with a second button that says what it is made of */
+  get ready() { return this.list.locator('li:has(button + button) > [data-option]') }
+
   // the screen of a new training
   get form() { return this.screen.locator('form') }
   /** the choices of one numbered part: letters, numbers on a card, text, rounds */
