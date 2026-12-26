@@ -243,6 +243,8 @@
 .sheet thead th { font-size: 0.625rem; color: var(--color-muted); text-align: right; padding: 0 0.4rem; position: sticky; top: 0; background: var(--color-paper); z-index: 2; }
 .sheet tbody th, .sheet tfoot th { text-align: right; padding: 0 0.5rem; position: sticky; left: 0; background: var(--color-paper); z-index: 1; font-size: 1rem; }
 .sheet thead th:first-child { left: 0; z-index: 3; }
+/* a row named with a sentence leaves room for its numbers on a phone */
+@media (max-width: 640px) { .longName { display: inline-block; max-width: 8.5rem; white-space: normal; font-size: 0.8125rem; line-height: 1.25; } }
 .sheet th small { display: block; font-size: 0.5625rem; color: var(--color-muted); line-height: 1; }
 .sheet td { text-align: right; border-radius: 5px; padding: 0; min-width: 3.4rem; height: 2.1rem; }
 .num { display: block; width: 100%; text-align: right; padding: 0.35rem 0.4rem; }
