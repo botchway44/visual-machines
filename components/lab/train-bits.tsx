@@ -183,14 +183,19 @@ export const places = (n: number) => Array.from({ length: n }, (_, i) => i + 1)
 
 /** a table with a name on the left of every row */
 export function Small({ label, head, rows }: { label: string; head: ReactNode[]; rows: { name: ReactNode; cells: ReactNode[]; strong?: boolean }[] }) {
+  const [all, setAll] = useState(false)
+  // a long table: its first rows and the lit ones, the others on request
+  const long = rows.length > 10
+  const shown = long && !all ? rows.filter((r, i) => i < 6 || r.strong) : rows
   return (
+    <>
     <div className={css.scrollX} tabIndex={0} data-scroll="" role="group" aria-label={label}>
       <table className={`${css.sheet} ${css.smallSheet}`}>
         <thead>
           <tr>{head.map((h, i) => <th key={i} scope="col">{h}</th>)}</tr>
         </thead>
         <tbody>
-          {rows.map((r, i) => (
+          {shown.map((r, i) => (
             <tr key={i} className={r.strong ? css.strong : ''} style={{ ['--i' as string]: Math.min(i, 24) }}>
               <th scope="row">{r.name}</th>
               {r.cells.map((c, d) => <td key={d} className={css.smallCell}>{c}</td>)}
@@ -199,5 +204,7 @@ export function Small({ label, head, rows }: { label: string; head: ReactNode[];
         </tbody>
       </table>
     </div>
+    {long && <p className={css.note}><button type="button" className={css.link} aria-expanded={all} onClick={() => setAll(!all)}>{all ? 'Show fewer' : `Show all ${rows.length}`}</button></p>}
+    </>
   )
 }

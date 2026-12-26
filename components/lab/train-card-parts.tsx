@@ -77,16 +77,20 @@ function Across({ leftTitle, left, besideTitle, beside, sign, rightTitle, right,
 
 /** what was added, box by box, and what came out */
 function Sum({ terms, after }: { terms: number[]; after: ReactNode }) {
+  const [all, setAll] = useState(false)
+  const shown = terms.length > 10 && !all ? terms.slice(0, 6) : terms
+  const rest = terms.slice(shown.length)
   return (
     <p className={css.sumBoxes}>
-      {terms.map((v, i) => <span key={i}>{i > 0 && '+ '}<b>{fmt(v)}</b></span>)}
+      {shown.map((v, i) => <span key={i}>{i > 0 && '+ '}<b>{fmt(v)}</b></span>)}
+      {rest.length > 0 && <span>+ <b>{fmt(rest.reduce((s, v) => s + v, 0))}</b> <button type="button" className={css.link} onClick={() => setAll(true)}>the other {rest.length} (show them)</button></span>}
       {after}
     </p>
   )
 }
 
 /** how many places of a long card are shown before the rest are asked for */
-const COLS = 6
+const COLS = 6, ROWS = 6
 const upTo = (n: number) => Array.from({ length: n }, (_, i) => i)
 
 /** Way 2 drawn like the scores, the other way round: every letter's blame times a number on its card flows into
@@ -152,13 +156,19 @@ function Every({ show, title, chosen, values, beside, extra }: { show: CardShow;
   const width = values(0).length
   const long = width > COLS + 2
   const cols = upTo(long && !all ? COLS : width)
+  // a long alphabet: the first few letters and the one drawn above, the others on request
+  const many = show.letters.length > ROWS + 2
+  const listed = upTo(show.letters.length).filter((j) => !many || all || j < ROWS || j === chosen)
+  const rest = upTo(show.letters.length).filter((j) => !listed.includes(j))
   return (
     <>
       <Numbers title={title} rows={[
-        ...show.letters.map((ch, j) => ({ name: beside ? <>{mark(ch)}<small>{beside(j)}</small></> : mark(ch), said: `${title}, ${spoken(ch)}`, strong: j === chosen, values: cols.map((d) => values(j)[d]), format: fmt })),
+        ...listed.map((j) => ({ name: beside ? <>{mark(show.letters[j])}<small>{beside(j)}</small></> : mark(show.letters[j]), said: `${title}, ${spoken(show.letters[j])}`, strong: j === chosen, values: cols.map((d) => values(j)[d]), format: fmt })),
+        // where the columns are added, the letters not listed still count
+        ...(extra && rest.length ? [{ name: `other ${rest.length} letters`, said: 'the other letters, added', faded: true, values: cols.map((d) => rest.reduce((sum, j) => sum + values(j)[d], 0)), format: fmt }] : []),
         ...(extra ?? []).map((row) => ({ name: row.name, said: row.name, strong: true, values: cols.map((d) => row.values[d]), format: fmt })),
       ]} />
-      {long && <p className={css.note}><button type="button" className={css.link} aria-expanded={all} onClick={() => setAll(!all)}>{all ? `Show the first ${COLS} places` : `Show all ${width} places`}</button></p>}
+      {(long || many) && <p className={css.note}><button type="button" className={css.link} aria-expanded={all} onClick={() => setAll(!all)}>{all ? 'Show fewer' : many ? `Show all ${show.letters.length} letters${long ? ` and ${width} places` : ''}` : `Show all ${width} places`}</button></p>}
     </>
   )
 }
