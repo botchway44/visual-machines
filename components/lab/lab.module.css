@@ -188,6 +188,8 @@
   mask-image: radial-gradient(ellipse 60% 55% at 50% 45%, transparent 35%, #000 100%);
 }
 .middle { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; justify-content: safe center; width: min(40rem, 100%); margin: 0 auto; padding: 1.5rem 1.25rem; text-align: center; }
+/* lower than the middle, so that the writing line sits where the eye rests */
+@media (min-height: 700px) { .middle { padding-top: clamp(1.5rem, 18vh, 11rem); } }
 .middle .invite { font-size: 1rem; color: var(--color-muted); margin-bottom: 0.75rem; }
 .startBox { text-align: left; border: 0; border-bottom: 2px solid var(--color-line); border-radius: 0; }
 .startBox:focus-within { border-bottom-color: var(--pg-accent); box-shadow: none; }
