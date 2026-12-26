@@ -622,7 +622,8 @@
 .root .mulGo { border-color: var(--pg-accent); background: var(--pg-soft); font-weight: 600; }
 .mulLead { text-align: center; margin: 1.25rem 0 0.5rem; }
 .mulLead b { font-family: var(--pg-mono); font-size: 1.25rem; color: var(--pg-accent); }
-.board { display: grid; grid-template-columns: repeat(auto-fill, minmax(3.6rem, 1fr)); gap: 4px; margin-bottom: 1rem; }
+.board { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; margin-bottom: 1rem; }
+.board button { width: 3.6rem; }
 .board button { display: flex; flex-direction: column; align-items: center; padding: 0.25rem 0; border: 0; border-bottom: 2px solid color-mix(in srgb, var(--color-muted) 55%, transparent); border-radius: 0; background: none; font-family: var(--pg-mono); color: var(--color-ink); cursor: pointer; }
 .board button span { font-size: 0.6875rem; font-variant-numeric: tabular-nums; color: var(--color-muted); }
 .board button[data-on='true'] { border-bottom-color: var(--color-ink); background: var(--pg-soft); }
@@ -941,3 +942,6 @@
 .makeSum b { font-family: var(--pg-mono); font-weight: 400; font-variant-numeric: tabular-nums; }
 .makeTotal b { font-weight: 600; }
 .root .makeGo { width: 100%; min-height: 2.75rem; font-size: 0.9375rem; margin-top: 0.4rem; }
+
+/* a short pool keeps its boxes a readable size, in the middle, and is not stretched across the screen */
+.root .long table { width: min(100%, calc(5rem + var(--n, 32) * 6.5rem)); margin: 0 auto; }
