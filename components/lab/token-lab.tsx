@@ -210,12 +210,11 @@ export function TokenLab({ initial, onCards, shell, lesson, onLesson }: Props) {
       <Start
         {...sides}
         learn={<>
-        <ArchitectureButton model={model} />
+        <ArchitectureButton model={model}>
+          {model.training && <button type="button" onClick={() => setRoom(true)}>Watch it train</button>}
+        </ArchitectureButton>
         {model.training && (
           <>
-            <div className={css.openAs} style={{ justifyContent: 'center' }}>
-              <button type="button" onClick={() => setRoom(true)}>Watch it train</button>
-            </div>
             {room && (
               <TokenTrainingRoom
                 model={model}
