@@ -2,6 +2,7 @@
 
 import { checkScores, Machine, RECIPES, Recipe, run, Tensor, validateRecipe } from './recipe'
 import { tokenizer } from './tokenizer'
+import { isZip, readTorch } from './torch-file'
 
 export type Real = Machine & {
   weights: number
@@ -32,6 +33,29 @@ function readTensors(buffer: ArrayBuffer, drop: string, wanted: (name: string) =
   return out
 }
 
+/** A grid stored as out by in, turned to in by out, the way the engine multiplies. */
+function turn({ shape: [rows, cols], data }: Tensor): Tensor {
+  const out = new Float32Array(data.length)
+  for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) out[c * rows + r] = data[r * cols + c]
+  return { shape: [cols, rows], data: out }
+}
+
+/** How far each block looks, from the list of kinds in config.json. */
+function reaches(recipe: Recipe, config: Record<string, unknown>, blocks: number) {
+  const reach = recipe.block.find((s) => s.reach)?.reach
+  if (!reach) return undefined
+  const kinds = config[reach.each]
+  if (!Array.isArray(kinds) || kinds.length !== blocks) throw new Error(`config.json needs a list called “${reach.each}”, one for each of the ${blocks} blocks.`)
+  return kinds.map((kind) => {
+    if (!Object.hasOwn(reach.of, String(kind))) throw new Error(`This model has a block that looks in a way called “${kind}”, which the recipe does not know.`)
+    const setting = reach.of[String(kind)]
+    if (setting === null) return Infinity
+    const many = config[setting]
+    if (!Number.isInteger(many) || (many as number) < 1) throw new Error(`config.json needs a whole number called “${setting}”.`)
+    return many as number
+  })
+}
+
 /** A recipe handed over with the files wins; otherwise the one whose "match" fits config.json. */
 export function readReal(weights: ArrayBuffer, tokenizerJson: string, configJson: string, recipeJson?: string): Real {
   const config = JSON.parse(configJson)
@@ -60,7 +84,15 @@ export function readReal(weights: ArrayBuffer, tokenizerJson: string, configJson
     for (let b = 0; b <= (named.includes('{b}') ? blocks : 0); b++) for (const part of ['weight', 'bias']) names.add(`${named.replace('{b}', String(b))}.${part}`)
   }
   for (const answers of recipe.score.with) names.add(`${answers}.weight`)
-  const tensors = readTensors(weights, recipe.drop, (name) => names.has(name))
+  const tensors = (isZip(weights) ? readTorch : readTensors)(weights, recipe.drop, (name) => names.has(name))
+  for (const step of recipe.block.concat(recipe.start, recipe.end)) {
+    if (!step.turned || !step.with) continue
+    for (let b = 0; b < (step.with.includes('{b}') ? blocks : 1); b++) {
+      const name = `${step.with.replace('{b}', String(b))}.weight`
+      const grid = tensors.get(name)
+      if (grid?.shape.length === 2) tensors.set(name, turn(grid))
+    }
+  }
   const rows = (name: string, many?: number) => {
     const table = tensors.get(`${name}.weight`)
     if (!table) throw new Error(`The table “${name}” this recipe asks for is not in this file.`)
@@ -76,7 +108,8 @@ export function readReal(weights: ArrayBuffer, tokenizerJson: string, configJson
   if (beyond) throw new Error(`This file has more than the ${blocks} blocks config.json says.`)
   const real: Real = {
     recipe, blocks, heads, size, window, vocab, tensors,
-    divide: config.scale_attn_weights !== false,
+    divide: recipe.divide !== false && config.scale_attn_weights !== false,
+    reach: reaches(recipe, config, blocks),
     eps: typeof config.layer_norm_epsilon === 'number' ? config.layer_norm_epsilon : 1e-5,
     weights: Array.from(tensors.values()).reduce((sum, t) => sum + t.data.length, 0),
     ...tokenizer(JSON.parse(tokenizerJson)),

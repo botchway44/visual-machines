@@ -2,6 +2,7 @@
 // only knows the sums, so a new architecture built from them is a new recipe and no new code.
 
 import averaged from './recipes/cards-average.json'
+import gptNeo from './recipes/gpt-neo.json'
 import gpt2 from './recipes/gpt2.json'
 import lesson from './recipes/lesson.json'
 import joined from './recipes/cards-joined.json'
@@ -23,6 +24,11 @@ export type Do = {
   /** "add": add only when the machine has this, otherwise the second list takes the place of the first */
   keep?: string
   say?: string
+  /** "grid": the file stores this grid as out by in (PyTorch's Linear), so it is turned round on reading */
+  turned?: boolean
+  /** "look": how far back each block looks. `each` is a list in config.json with a kind for every block;
+   *  `of` gives for each kind the setting holding how many pieces it sees, or null for all of them. */
+  reach?: { each: string; of: Record<string, string | null> }
 }
 export type Recipe = {
   name: string
@@ -36,6 +42,8 @@ export type Recipe = {
   block: Do[]
   end: Do[]
   score: { in: string; with: string[] }
+  /** false: look scores are not divided by the square root of the size of a head */
+  divide?: boolean
 }
 
 const SUMS = ['card', 'place', 'join', 'average', 'rescale', 'grid', 'cut', 'look', 'add', 'bend', 'copy']
@@ -61,6 +69,7 @@ export function validateRecipe(json: unknown): string | null {
       if ((step.do === 'card' || step.do === 'place') && !text(step.table)) return `${at} needs "table".`
       if (step.do === 'look' && !(text(step.ask) && text(step.label) && text(step.content))) return `${at} needs "ask", "label" and "content".`
       if (step.do === 'bend' && !text(step.kind)) return `${at} needs "kind".`
+      if (step.reach !== undefined && !(text(step.reach?.each) && step.reach.of && typeof step.reach.of === 'object')) return `${at} needs "reach.each" and "reach.of".`
     }
   }
   if (r.start![0]?.do !== 'card' || !r.start![0].table) return 'The first step of "start" must be "card", with a "table".'
@@ -75,7 +84,7 @@ export function checkScores(scores: Float64Array) {
 }
 
 /** the recipes that come with the lab */
-export const RECIPES: Recipe[] = [gpt2 as Recipe, lesson as Recipe, joined as Recipe, averaged as Recipe]
+export const RECIPES: Recipe[] = [gpt2 as Recipe, gptNeo as Recipe, lesson as Recipe, joined as Recipe, averaged as Recipe]
 
 export type Nums = Float32Array | Float64Array
 export type Tensor = { shape: number[]; data: Nums }
@@ -94,6 +103,8 @@ export type Machine = {
   causal?: boolean
   /** false: look scores are not divided by the square root of the size of a head */
   divide?: boolean
+  /** for each block, how many pieces a look sees, counting the newest; all of them when missing */
+  reach?: number[]
   /** the tiny number that keeps a rescale from dividing by nothing */
   eps?: number
 }
@@ -237,6 +248,7 @@ export function run(machine: Machine, ids: number[], memory: Memory = emptyMemor
           if (!Number.isInteger(size / heads) || [asks[0], seen.labels[0], seen.contents[0]].some((v) => v.length !== size))
             throw new Error(`Looking needs lists of ${size} numbers that ${heads} heads can share equally.`)
           const small = size / heads
+          const reach = step.reach ? (machine.reach?.[block] ?? Infinity) : Infinity
           const root = machine.divide === false ? 1 : Math.sqrt(small)
           const found = asks.map((ask) => sameKind(ask, size))
           for (let head = 0; head < heads; head++) {
@@ -244,8 +256,9 @@ export function run(machine: Machine, ids: number[], memory: Memory = emptyMemor
             looks.push(asks.map((ask, i) => {
               // a piece sees itself and the ones before it, or everything
               const many = causal ? seen.labels.length - asks.length + i + 1 : seen.labels.length
+              const first = Math.max(0, many - reach)
               const scores: number[] = []
-              for (let j = 0; j < many; j++) {
+              for (let j = first; j < many; j++) {
                 let sum = 0
                 for (let d = from; d < from + small; d++) sum += ask[d] * seen.labels[j][d]
                 scores.push(sum / root)
@@ -256,9 +269,10 @@ export function run(machine: Machine, ids: number[], memory: Memory = emptyMemor
               const total = e.reduce((a, s) => a + s, 0)
               const shares = e.map((s) => s / total)
               shares.forEach((share, j) => {
-                for (let d = from; d < from + small; d++) found[i][d] += share * seen.contents[j][d]
+                for (let d = from; d < from + small; d++) found[i][d] += share * seen.contents[first + j][d]
               })
-              return shares
+              // pieces out of reach get nothing, and keep their place in the list
+              return first ? new Array<number>(first).fill(0).concat(shares) : shares
             }))
           }
           return put(found)

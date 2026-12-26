@@ -5,6 +5,7 @@
 import { KeyboardEvent, useEffect, useRef, useState } from 'react'
 import { AnyModel, Files, GuideLink, readWeights, uploads, useGuide } from './files'
 import { useLibrary } from './library-context'
+import { megabytes, openReady, ReadyModel, readyModels } from '@/lib/ready'
 import { forgetReal, keptReals, openReal, RealFiles } from '@/lib/real-store'
 import css from './lab.module.css'
 
@@ -43,7 +44,7 @@ const TOKEN_SHAPE = `{
   "lastNorm": {scale, shift} or null
 }`
 
-const ONLY_THESE = 'For now only our own .json machines and safetensors models with a recipe can be used here.'
+const ONLY_THESE = 'For now only our own .json machines and safetensors or pytorch_model.bin models with a recipe can be used here.'
 
 /** The dropdown in the header: the reader's own files first, then each lesson's machines. */
 export function MachinePicker({ model, base, onChoose, onLoad }: Pick<Props, 'model' | 'base' | 'onChoose' | 'onLoad'>) {
@@ -56,14 +57,17 @@ export function MachinePicker({ model, base, onChoose, onLoad }: Pick<Props, 'mo
   const look = () => keptReals().then(setReals, () => setReals([]))
   // known before the list is opened, so it opens in the right place
   useEffect(() => { look() }, [open])
+  const [ready, setReady] = useState<ReadyModel[]>([])
+  useEffect(() => { readyModels().then(setReady, () => {}) }, [])
   const upload = async (files: File[]) => {
     const file = files[0]
     if (!file) return
     // a real model comes as three files, and has its own screen
-    if (files.some((f) => f.name.endsWith('.safetensors'))) {
+    const isWeights = (f: File) => f.name.endsWith('.safetensors') || f.name.endsWith('.bin')
+    if (files.some(isWeights)) {
       const named = (name: string) => files.find((f) => f.name === name)
-      const [weights, words, config, recipe] = [files.find((f) => f.name.endsWith('.safetensors')), named('tokenizer.json'), named('config.json'), named('recipe.json')]
-      if (!weights || !words || !config) return setWrong('Choose all three files together: the .safetensors file, tokenizer.json and config.json.')
+      const [weights, words, config, recipe] = [files.find(isWeights), named('tokenizer.json'), named('config.json'), named('recipe.json')]
+      if (!weights || !words || !config) return setWrong('Choose all three files together: the weights (.safetensors or .bin), tokenizer.json and config.json.')
       setWrong('')
       setOpen(false)
       // named after its size, since these files are all called model.safetensors
@@ -162,7 +166,7 @@ export function MachinePicker({ model, base, onChoose, onLoad }: Pick<Props, 'mo
           <GuideLink read={guide} onOpen={openedGuide} className={css.pickerHelp} />
           <button type="button" data-option="" className={css.pickerUpload} aria-disabled={!guide} onClick={() => guide && chooser.current?.click()}>
             <b>Upload your own weights</b>
-            <span>Our own .json machines, or a model’s three files (a recipe for GPT-2 is built in). They stay in your browser.</span>
+            <span>Our own .json machines, or a model’s three files (recipes for GPT-2 and GPT-Neo are built in). They stay in your browser.</span>
           </button>
           {wrong && <p className={css.note} role="alert">{wrong}</p>}
           {(uploads.length > 0 || reals.length > 0) && (
@@ -179,6 +183,18 @@ export function MachinePicker({ model, base, onChoose, onLoad }: Pick<Props, 'mo
                   </li>
                 ))}
                 {uploads.map((m) => option(m.id, m.name, m.about, () => onLoad(m)))}
+              </ul>
+            </section>
+          )}
+          {ready.length > 0 && (
+            <section>
+              <h3>Ready to try, from Hugging Face</h3>
+              <ul>
+                {ready.map((r) => {
+                  // one fetched before is still in this browser, and is not fetched again
+                  const kept = reals.find((k) => k.name === r.name)
+                  return option(r.name, r.name, `${r.licence} · ${kept ? 'in this browser' : megabytes(r.size)}${r.untested ? ' · untested' : ''}`, () => (kept ? openReal(kept) : openReady(r)))
+                })}
               </ul>
             </section>
           )}
