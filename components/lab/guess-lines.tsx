@@ -27,11 +27,9 @@ export function Moving({ path, text, delay }: { path: string; text: string; dela
  * On the start screen: a line from every letter or word the machine reads, into one point where the
  * sums happen, and out to each top guess. A thicker line out is a bigger share.
  */
-export function GuessLines({ area, shares, carried, scores }: {
+export function GuessLines({ area, shares, scores }: {
   area: RefObject<HTMLDivElement | null>
   shares: number[]
-  /** the numbers of each read letter's card, in the order of the boxes */
-  carried: number[][]
   /** the score of each guess, in the order of the buttons */
   scores: number[]
 }) {
@@ -65,10 +63,7 @@ export function GuessLines({ area, shares, carried, scores }: {
           {drawn.to.map((p, i) => (
             <path key={`out${i}`} d={curve(drawn.meet, p)} className={css.guessOut} style={{ strokeWidth: 0.8 + (shares[i] ?? 0) * 8, opacity: 0.25 + (shares[i] ?? 0) * 0.75 }} />
           ))}
-          {/* the card numbers travel in, the scores travel out */}
-          {drawn.from.map((p, i) => (carried[i] ?? []).slice(0, 2).map((v, k, some) => (
-            <Moving key={`a${i}-${k}`} path={curve(p, drawn.meet)} text={num(v)} delay={(k + i / drawn.from.length) / some.length} />
-          )))}
+          {/* only the answers carry numbers: the scores travel from the meeting point to their guesses */}
           {drawn.to.map((p, i) => scores[i] !== undefined && <Moving key={`b${i}`} path={curve(drawn.meet, p)} text={num(scores[i])} delay={i / 7} />)}
           <circle cx={drawn.meet[0]} cy={drawn.meet[1]} r="4" className={css.guessMeet} />
         </svg>
