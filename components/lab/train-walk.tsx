@@ -152,6 +152,13 @@ export function TrainWalk({ model, text, onKeep, onClose }: {
     setQuick(whole)
     setBrief(one)
   }
+  const toEnd = () => {
+    setPlaying(false)
+    setQuick(true)
+    setPart(0)
+    goRound(total)
+    setSetup(false)
+  }
   const restart = (to: boolean) => {
     if (to === random) return
     setPlaying(false)
@@ -254,7 +261,7 @@ export function TrainWalk({ model, text, onKeep, onClose }: {
                 <NumberBox label="Last round" value={total} onChange={(n) => { const to = Math.max(1, Math.min(100000, n)); setLast(to); if (round > to) goRound(to) }} />
               </label>
             </div>
-            <button type="button" className={css.btn} disabled={round >= total && quick} onClick={() => { setPlaying(false); setQuick(true); setPart(0); goRound(total); setSetup(false) }}>Jump to the end</button>
+            <button type="button" className={css.btn} disabled={round >= total && quick} onClick={toEnd}>Jump to the end</button>
             {stage && data?.kind === 'token' && <p className={css.note}>Practice stage {data.stage + 1} of {stages.length}: {stage.name ?? 'practice'}.</p>}
             {note && <p className={css.note}>{note}</p>}
           </section>
@@ -312,6 +319,7 @@ export function TrainWalk({ model, text, onKeep, onClose }: {
           <button type="button" aria-haspopup="dialog" title="Choose the round and the start" onClick={() => setSetup(true)}>
             Round {round.toLocaleString('en-US')} of {total.toLocaleString('en-US')}, from {random ? 'random weights' : 'the machine as it is'}
           </button>
+          {round < total && <button type="button" className={css.toEnd} onClick={toEnd}>Jump to the end</button>}
           <p role="status">{note}</p>
         </div>
       }

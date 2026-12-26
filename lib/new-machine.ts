@@ -12,10 +12,10 @@ export const ROUNDS = [50, 100, 200, 400, 1000]
 export const TEXT = { least: 30, most: 1500, letters: 32 }
 /** the seed everyone's random start is drawn from */
 const SEED = 7
-/** The step the lessons' machine learns with is 1.5. On very repetitive text that is too big: the numbers grow
- *  without end, the sooner the longer the window. A reader may write such a text, so their own gets a smaller step
- *  at every size, and longer windows get a smaller one still. */
-export const stepOf = ({ window, own }: Pick<Choices, 'window' | 'own'>) => (window > 4 ? 0.5 : own ? 1 : 1.5)
+/** The given texts take the step of the lessons' machine, 1.5, at every size. On very repetitive text that is too
+ *  big: the numbers grow without end, the sooner the longer the window. A reader may write such a text, so their
+ *  own gets a smaller step, and with a longer window a smaller one still. */
+export const stepOf = ({ window, own }: Pick<Choices, 'window' | 'own'>) => (!own ? 1.5 : window > 4 ? 0.5 : 1)
 
 /** `order` is the order of the cards, for a text that comes with one; `own` is a text the reader wrote */
 export type Choices = { window: number; size: number; text: string; order?: string; own?: boolean; rounds: number }

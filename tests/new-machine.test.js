@@ -49,6 +49,13 @@ test('the smallest and the largest machines learn without the numbers running aw
     }
 })
 
+test('the given texts take the lesson machine’s step at every size, and the reader’s own takes smaller ones', async () => {
+  const { start, practice } = await library
+  const step = (window, text, own) => newMachine({ window, size: 2, text, own, rounds: 50 }, 1).step
+  for (const { text } of practice) assert.deepStrictEqual(WINDOWS.map((w) => step(w, text)), WINDOWS.map(() => start.step))
+  assert.deepStrictEqual(WINDOWS.map((w) => step(w, practice[0].text, true)), [1, 1, 1, 1, 0.5, 0.5, 0.5, 0.5])
+})
+
 test('very repetitive text does not make the numbers run away', () => {
   // each of these ran away with step 1.5: the first above 4 letters, the others at 4 letters too
   for (const typed of ['hmmmmmmmmmmmmmmm ok hmmmmmmmmmmmmmmmmmmmmm ok hmmmmmmmmm', `${'a'.repeat(29)}b ${'a'.repeat(28)}c`, `${'a'.repeat(200)}b c`, `${'ha'.repeat(40)}! ${'ho'.repeat(20)}`]) {
