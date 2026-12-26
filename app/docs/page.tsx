@@ -57,7 +57,7 @@ export default function Page() {
         <ul>
           {SECTIONS.map((s) => (
             <li key={s.id}>
-              <a href={`#${s.id}`}><b>{s.title}</b><span>{s.line}</span></a>
+              <a className={css.entry} href={`#${s.id}`}><b>{s.title}</b><span>{s.line}</span></a>
             </li>
           ))}
         </ul>

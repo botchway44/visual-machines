@@ -27,10 +27,10 @@
 .toc { margin-top: 1.5rem; }
 .toc h2 { font-size: 0.75rem; font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase; color: var(--soft); margin-bottom: 0.5rem; }
 .toc ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr)); gap: 0.5rem; list-style: none; padding: 0; }
-.toc a { display: block; height: 100%; padding: 0.65rem 0.8rem; border: 1px solid var(--color-line); border-radius: 10px; }
-.toc a:hover { border-color: var(--accent); }
-.toc b { display: block; font-weight: 500; }
-.toc span { display: block; font-size: 0.8125rem; color: var(--soft); line-height: 1.4; }
+.entry { display: block; height: 100%; padding: 0.65rem 0.8rem; border: 1px solid var(--color-line); border-radius: 10px; }
+.entry:hover { border-color: var(--accent); }
+.entry b { display: block; font-weight: 500; }
+.entry span { display: block; font-size: 0.8125rem; color: var(--soft); line-height: 1.4; }
 
 /* ---------- sections ---------- */
 .section { margin-top: 3.5rem; scroll-margin-top: 1rem; }
