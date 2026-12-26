@@ -26,7 +26,7 @@ export type Row = {
 }
 
 /** Rows of numbers with a name on the left and a column for every place on a card. */
-export function Numbers({ title, note, rows, from = 1, max }: { title?: string; note?: ReactNode; rows: Row[]; from?: number; max?: number }) {
+export function Numbers({ title, note, rows, from = 1, max, heads }: { title?: string; note?: ReactNode; rows: Row[]; from?: number; max?: number; heads?: ReactNode[] }) {
   if (!rows.length) return null
   const top = max ?? maxAbs(rows.map((r) => r.values))
   return (
@@ -38,7 +38,7 @@ export function Numbers({ title, note, rows, from = 1, max }: { title?: string; 
           <thead>
             <tr>
               <th scope="col"><span className={css.srOnly}>row</span></th>
-              {rows[0].values.map((_, d) => <th key={d} scope="col">{from + d}</th>)}
+              {rows[0].values.map((_, d) => <th key={d} scope="col">{heads?.[d] ?? from + d}</th>)}
             </tr>
           </thead>
           <tbody>

@@ -109,6 +109,52 @@ function WayTwo({ show, g, open, say }: { show: CardShow; g: number; open: Props
   )
 }
 
+/** every question's blame for one number, multiplied out side by side, then added and divided */
+function Average({ show, g, set, row, col }: { show: CardShow; g: number } & CardPicks['weight']) {
+  const many = show.total
+  const listed = upTo(many > 8 ? 5 : many).map((k) => (g + k) % many)
+  const parts = upTo(many).map((k) => show.parts((g + k) % many, set, row, col))
+  const values = parts.map((p) => p.way1 + p.way2)
+  const rest = values.slice(listed.length)
+  const terms = [...values.slice(0, listed.length), ...(rest.length ? [rest.reduce((s, v) => s + v, 0)] : [])]
+  const total = values.reduce((s, v) => s + v, 0)
+  const one = show.one || set === 'answer'
+  const two = show.one || set === 'clue'
+  const letter = mark(show.letters[row])
+  const last = (v: number) => (rest.length ? [v] : [])
+  const restOf = (of: (p: { way1: number; way2: number }) => number) => last(parts.slice(listed.length).reduce((s, p) => s + of(p), 0))
+  // the other questions come as one column, which has no single multiplication
+  const each = (of: (k: number) => number) => listed.map(of)
+  const blank = (v: number) => (Number.isNaN(v) ? '' : fmt(v))
+  return (
+    <>
+      <p className={css.note}>We walked through question {g + 1}. Every other question is worked out the same way, with the same numbers on the cards: nothing changes until all are added.</p>
+      <Numbers
+        title={`1. Each question's blame for number ${col + 1} on the ${show.setName(set)} of ${spoken(show.letters[row])}`}
+        heads={[...listed.map((k) => `question ${k + 1}`), `other ${rest.length}`]}
+        rows={[
+          ...(one ? [
+            { name: <>blame of {letter}</>, said: 'blame of the letter', values: [...each((k) => show.question(k).blame[row]), ...last(NaN)], format: blank },
+            { name: <>× pool number {col + 1}</>, said: 'pool number', values: [...each((k) => show.question(k).pool[col]), ...last(NaN)], format: blank },
+            { name: '= Way 1', said: 'Way 1 blame', values: [...listed.map((_, i) => parts[i].way1), ...restOf((p) => p.way1)], format: fmt, strong: !two },
+          ] : []),
+          ...(two ? [{ name: one ? '+ Way 2' : 'Way 2', said: 'Way 2 blame', values: [...listed.map((_, i) => parts[i].way2), ...restOf((p) => p.way2)], format: fmt, strong: !one }] : []),
+          ...(one && two ? [{ name: '= blame', said: 'blame', values: terms, format: fmt, strong: true }] : []),
+        ]}
+      />
+      <section className={css.block}>
+        <h2>2. Add them, then divide by the {many} {many === 1 ? 'question' : 'questions'}</h2>
+        <p className={css.sumBoxes}>
+          {terms.map((v, i) => <span key={i}>{i > 0 && '+ '}<b>{fmt(v)}</b></span>)}
+          <span>= <b>{fmt(total)}</b></span>
+          <span>÷ <b>{many}</b></span>
+          <span>= <b data-result="true">{fmt(show.weightBlame(set, row, col))}</b> average blame</span>
+        </p>
+      </section>
+    </>
+  )
+}
+
 /** a long list would make the page slow, so it holds the questions around the one that is followed */
 const LISTED = 3000
 
@@ -265,8 +311,7 @@ export function cardTrainParts({ show, picks, open, writes }: Props): Part[] {
       body: (
         <>
           <WeightChoice show={show} picks={picks} />
-          <CalcView calc={show.questionPart(g, set, row, col)} />
-          <CalcView calc={show.average(set, row, col, g)} />
+          <Average show={show} g={g} set={set} row={row} col={col} />
         </>
       ),
     },
