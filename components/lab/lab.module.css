@@ -207,6 +207,15 @@
 .guessMeet { fill: var(--pg-accent); }
 .guessNumber { font-family: var(--pg-mono); font-size: 0.6875rem; fill: var(--color-ink); paint-order: stroke; stroke: var(--color-paper); stroke-width: 4px; }
 .guessGap + .guesses { margin-top: 0; }
+.guessScore { font-variant-numeric: tabular-nums; }
+.guessDot { fill: var(--pg-accent); }
+.guessPatch { fill: var(--color-paper); }
+/* on a phone the five guesses fit in one row, each under its own line */
+@media (max-width: 640px) {
+  .guessGap + .guesses { gap: 0.35rem; }
+  .root .guessGap + .guesses button { min-width: 3.25rem; padding-inline: 0.4rem; }
+  .guessGap + .guesses b { font-size: 1.1rem; }
+}
 .lineTools { display: flex; justify-content: flex-end; gap: 1rem; min-height: 1.5rem; }
 .lineTools button { border: 0; background: none; padding: 0.25rem 0; font-size: 0.75rem; color: var(--color-muted); cursor: pointer; }
 .lineTools button:hover { color: var(--color-ink); text-decoration: underline; }
@@ -357,7 +366,7 @@
 /* For people who ask for less movement: the end state, at once. */
 @media (prefers-reduced-motion: reduce) {
   .part, .tile, .dropIn, .flip, .wireNode, .line, .columns i, .fly, .ruler, .marker b, .sheet tbody tr, .grow, .down svg, .drawer[open], .winnerCh, .alphabet li.used, .guessIn, .guessOut, .headLine { animation: none !important; }
-  .guessNumber { display: none; }
+  .guessNumber:not(.guessScore), .guessDot { display: none; }
   .columns i.vanish { transform: scaleY(0); }
   .lane, .marker, .ruler button, .line, .columns i, .track > span { transition: none !important; }
 }
@@ -720,6 +729,13 @@
 .root .walkHead .headRight .back svg { width: 1.0625rem; }
 .root .walkHead .pickerButton { min-height: 2rem; font-size: 0.875rem; border-bottom-width: 1px; }
 .root .walkHead .pickerButton > span { font-size: 0.75rem; }
+.root .walkHead .docsLink { font-size: 0.875rem; }
+/* a long machine name is cut short and never runs under the controls beside it */
+.root .walkHead .pickerButton { max-width: min(18rem, 100%); }
+.walkHead .docsLink:hover { color: var(--pg-accent); }
+/* two controls on the right: both sides keep room for them, so the machine stays in the middle */
+.walkHead, .root .walkHead { grid-template-columns: minmax(5.5rem, 1fr) minmax(0, auto) minmax(5.5rem, 1fr); }
+@media (max-width: 640px) { .walkHead, .root .walkHead { grid-template-columns: minmax(5.5rem, 1fr) minmax(0, auto) minmax(5.5rem, 1fr); } }
 .pickerList .pickerUpload { border-bottom: 1px solid var(--color-line); padding-block: 0.7rem; }
 .pickerList .pickerUpload b { color: var(--pg-accent); }
 .pickerList [role='alert'] { margin: 0.5rem 1rem; color: var(--color-ink); }

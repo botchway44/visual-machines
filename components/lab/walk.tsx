@@ -132,13 +132,15 @@ export function missingLetters(tokens: string[], reason: (missing: string[]) => 
 /** a to z first, then the space, the full stop and the rest */
 const byName = (a: Guess, b: Guess) => Number(!/^[a-z]/i.test(a.name)) - Number(!/^[a-z]/i.test(b.name)) || a.name.localeCompare(b.name)
 
-/** The top of both screens: the way back on the left, the machine in the middle, settings on the right. */
+/** The top of both screens: the way back on the left, the machine in the middle, docs and settings on the right. */
 function Header({ shell, machine, children }: { shell: Shell; machine: ReactNode; children?: ReactNode }) {
   return (
     <header className={css.walkHead}>
       <div className={css.headLeft}>{children}</div>
       {machine}
       <div className={css.headRight}>
+        {/* a new tab, so that what was typed and changed here is not lost */}
+        <a className={`${css.back} ${css.docsLink}`} href="/docs" target="_blank" rel="noreferrer" aria-label="docs (opens in a new tab)" title="Docs">docs</a>
         <button type="button" className={css.back} aria-label="Settings" title="Settings" aria-haspopup="dialog" onClick={() => shell.setSetup(true)}>
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
             <path d="M4 7h9M19 7h1M4 17h3M13 17h7" />
