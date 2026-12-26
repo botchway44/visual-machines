@@ -218,7 +218,6 @@ export function TokenLab({ initial, onCards, families, shell, lesson, onLesson }
         onChange={(t) => { setText(tidy(model, t)) }}
         onEnter={() => accept(forward.guess)}
         mirror={boxed(model, text)}
-        carried={clue.ids.map((id) => model.cards[id])}
         scores={forward.scores}
         ghost={model.unit === 'word' ? `${text && !/\s$/.test(text) ? ' ' : ''}${next}` : show(next)}
         guesses={forward.shares.map((share, i) => ({ name: show(model.tokens[i]), share }))}
