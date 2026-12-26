@@ -3,6 +3,7 @@
 // One round of training a card machine, step by step: the question, the guess, how wrong, the blame back, the
 // change, and the guess again.
 
+import { useState } from 'react'
 import { engine } from '@/lib/engine'
 import { CardSetName, CardShow, fmt } from '@/lib/train-show'
 import { num, percent, show as mark, spoken } from '@/lib/util'
@@ -53,6 +54,56 @@ export function BeforeAfter({ show, g }: { show: CardShow; g: number }) {
   )
 }
 
+/** how many letters and places are shown before the rest are asked for */
+const ROWS = 6, COLS = 6
+const upTo = (n: number) => Array.from({ length: n }, (_, i) => i)
+
+/** Way 2 as rows of boxes: every letter's blame times its answer card, added downwards into the pool blame,
+ *  which is then cut back into the cards the pool was made of. */
+function WayTwo({ show, g, open, say }: { show: CardShow; g: number; open: Props['open']; say: ReturnType<typeof wording> }) {
+  const [all, setAll] = useState(false)
+  const q = show.question(g)
+  const { letters, size, join } = show
+  const width = q.poolBlame.length
+  const fewRows = !all && letters.length > ROWS + 2
+  const fewCols = !all && width > COLS + 2
+  const cols = upTo(fewCols ? COLS : width)
+  // the right letter and those with the most blame lead
+  const order = upTo(letters.length).sort((a, b) => Math.abs(q.blame[b]) - Math.abs(q.blame[a]))
+  const listed = fewRows ? order.slice(0, ROWS) : upTo(letters.length)
+  const rest = fewRows ? order.slice(ROWS) : []
+  const product = (j: number, d: number) => q.blame[j] * show.answers[j][d]
+  const own = upTo(fewCols || (!all && size > COLS + 2) ? COLS : size)
+  const ids = Array.from(new Set(q.ids))
+  const repeated = ids.filter((id) => q.ids.filter((other) => other === id).length > 1)
+  const n = q.ids.length
+  return (
+    <>
+      <Numbers title="1. Add each column downwards" rows={[
+        ...listed.map((j) => ({ name: <>{mark(letters[j])}<small>blame × its card</small></>, said: `blame of ${spoken(letters[j])} times its answer card`, values: cols.map((d) => product(j, d)) })),
+        ...(rest.length ? [{ name: `other ${rest.length} letters`, said: 'the other letters, added', values: cols.map((d) => rest.reduce((sum, j) => sum + product(j, d), 0)), faded: true }] : []),
+        { name: '= pool blame', said: 'pool blame', values: cols.map((d) => q.poolBlame[d]), strong: true, open: (d: number) => open(show.poolBlame(g, d)) },
+      ]} />
+      <p className={css.note}>{say(`train.way2.${join ? 'join' : 'average'}`)}</p>
+      <Numbers title={join ? '2. Cut it back into the clue cards' : `2. Share it between the ${n} clue cards`} rows={
+        join
+          ? q.ids.map((id, p) => ({ name: <>{mark(letters[id])}<small>pool {p * size + 1} to {(p + 1) * size}</small></>, said: `blame for the card of ${spoken(letters[id])}, letter ${p + 1}`, values: own.map((d) => q.poolBlame[p * size + d]) }))
+          : [
+              { name: 'pool blame', said: 'pool blame', values: own.map((d) => q.poolBlame[d]) },
+              { name: `÷ ${n}, to each`, said: 'blame for each clue card', values: own.map((d) => q.poolBlame[d] / n), strong: true },
+            ]
+      } />
+      {repeated.length > 0 && (
+        <Numbers title="A letter that is in the clue twice gets both, added" rows={repeated.map((id) => ({
+          name: mark(letters[id]), said: `Way 2, blame on the card of ${spoken(letters[id])}`, strong: true,
+          values: own.map((d) => show.parts(g, 'clue', id, d).way2), open: (d: number) => open(show.way2(g, id, d)),
+        }))} />
+      )}
+      {(letters.length > ROWS + 2 || width > COLS + 2) && <p className={css.note}><button type="button" className={css.link} aria-expanded={all} onClick={() => setAll(!all)}>{all ? 'Show fewer' : 'Show all'}</button></p>}
+    </>
+  )
+}
+
 /** a long list would make the page slow, so it holds the questions around the one that is followed */
 const LISTED = 3000
 
@@ -61,7 +112,6 @@ export function cardTrainParts({ show, picks, open, writes }: Props): Part[] {
   const q = show.question(g)
   const { letters, size, join, one } = show
   const n = q.ids.length
-  const width = show.answers[0].length
   const names = q.ids.map((id) => mark(letters[id]))
   const many = show.questions.length
   const from = many > LISTED ? Math.max(0, Math.min(g - LISTED / 2, many - LISTED)) : 0
@@ -198,23 +248,9 @@ export function cardTrainParts({ show, picks, open, writes }: Props): Part[] {
     {
       key: 'way2',
       title: say(`train.way2.title${one ? '.one' : ''}`),
-      wait: few(width) * TURN,
+      wait: 2 * TURN,
       say: say('train.way2.say'),
-      body: (
-        <>
-          <Each label="pool number" items={places(width)} tour={3}>{(d) => <CalcView calc={show.poolBlame(g, d)} />}</Each>
-          <Numbers title={say('train.way2.pool')} rows={[{ name: 'pool', said: 'pool blame', values: q.poolBlame, open: (d) => open(show.poolBlame(g, d)) }]} />
-          <p className={css.note}>{say(`train.way2.${how}`)}</p>
-          <Numbers rows={Array.from(new Set(q.ids)).map((id) => ({
-            name: mark(letters[id]), said: `Way 2, blame on the card of ${spoken(letters[id])}`,
-            values: places(size).map((_, d) => show.parts(g, 'clue', id, d).way2),
-            open: (d: number) => open(show.way2(g, id, d)),
-          }))} />
-          <Each label="letter" items={Array.from(new Set(q.ids)).map((id) => mark(letters[id]))}>
-            {(a) => <Each items={places(size)}>{(d) => <CalcView calc={show.way2(g, Array.from(new Set(q.ids))[a], d)} />}</Each>}
-          </Each>
-        </>
-      ),
+      body: <WayTwo key={g} show={show} g={g} open={open} say={say} />,
     },
     {
       key: 'average',
