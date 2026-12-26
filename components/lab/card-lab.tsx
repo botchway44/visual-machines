@@ -6,7 +6,8 @@ import { cardParts } from './card-parts'
 import { ArchitectureButton } from './diagram-button'
 import { cardFlow } from './flow'
 import { NewTrainingButton } from './new-training'
-import { firstWords } from '@/lib/new-machine'
+import { firstWords, madeHere } from '@/lib/new-machine'
+import { uploads } from './files'
 import { MachinePicker, Setup } from './setup'
 import { Editor } from './stage'
 import { Change, Debugger } from './debugger'
@@ -22,6 +23,9 @@ import { WeightEditor, Weights } from './weights'
 import css from './lab.module.css'
 
 // Start with the trained 8-number machine, and invite the reader to a 2-number one later.
+
+/** the round each machine of the reader's own has been trained to */
+const learned = new Map<string, number>()
 
 type Props = {
   /** a file that was loaded while the other family was on screen */
@@ -161,6 +165,12 @@ export function CardLab({ initial, fresh, onOther, shell, onLesson }: Props) {
   }
 
 
+  /** the list has the reader's own machine as it was last trained */
+  const keepMade = (trained: Model) => {
+    const at = uploads.findIndex((m) => m.id === trained.id)
+    if (at >= 0 && madeHere(trained.id)) uploads[at] = trained
+  }
+
   const reset = () => {
     setTraining(false)
     setModel(base)
@@ -295,8 +305,17 @@ export function CardLab({ initial, fresh, onOther, shell, onLesson }: Props) {
       <TrainWalk
         model={model}
         text={clue.letters}
-        onKeep={(trained) => { if (!('kind' in trained)) setModel(trained); setRoom(false) }}
-        onClose={() => setRoom(false)}
+        onKeep={(trained) => { if (!('kind' in trained)) { setModel(trained); keepMade(trained) } setRoom(false) }}
+        onClose={(left) => {
+          // a machine the reader made comes back as they left it, not as random as it began; an earlier round
+          // that was only looked at again does not undo a later one
+          if (left && !('kind' in left.trained) && madeHere(left.trained.id) && (!left.random || left.round >= (learned.get(left.trained.id) ?? 0))) {
+            if (left.random) learned.set(left.trained.id, left.round)
+            setModel(left.trained)
+            keepMade(left.trained)
+          }
+          setRoom(false)
+        }}
       />
     )
   }

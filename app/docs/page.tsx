@@ -102,6 +102,9 @@ export default async function Page() {
       </nav>
 
       <Section id="what">
+        <p>
+          Sankofa-8 and the other lesson machines are <b>tiny models, made to teach how large language models work</b>. They are not real models and cannot do anything powerful.
+        </p>
         <ol className={css.steps}>
           <li><b>Type a few letters.</b> The machine shows its guesses for what comes next, each with its score and its share. Tap a guess to add it.</li>
           <li><b>Look inside.</b> Press <b>See how it guesses</b> and walk through the machine one part at a time.</li>
@@ -127,7 +130,7 @@ export default async function Page() {
         </ul>
         <p>
           To make a machine of your own, press <b>Start a new training</b>. You choose how many letters it reads, how many numbers go on a clue
-          card, the text it practises on and the number of rounds. The page works out the size of the answer cards. Then you watch it learn from random numbers.
+          card, the text it practises on and the number of rounds. The page works out the size of the answer cards. Then you watch it learn from random numbers. When you go back, the machine is as trained as you left it.
         </p>
         <p>A machine you upload can be trained too, if its file has text to practise on.</p>
       </Section>

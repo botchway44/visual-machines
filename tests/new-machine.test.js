@@ -50,14 +50,17 @@ test('the smallest and the largest machines learn without the numbers running aw
 })
 
 test('very repetitive text does not make the numbers run away', () => {
-  const { text } = practiceText('hmmmmmmmmmmmmmmm ok hmmmmmmmmmmmmmmmmmmmmm ok hmmmmmmmmm')
-  for (const window of WINDOWS)
-    for (const size of [2, 16]) {
-      let m = newMachine({ window, size, text, rounds: 1000 }, 1)
-      let loss = 0
-      for (let i = 0; i < 1000; i++) ({ model: m, loss } = engine.trainRound(m))
-      assert.ok(loss < 1, `${window}×${size}: ${loss}`)
-    }
+  // each of these ran away with step 1.5: the first above 4 letters, the others at 4 letters too
+  for (const typed of ['hmmmmmmmmmmmmmmm ok hmmmmmmmmmmmmmmmmmmmmm ok hmmmmmmmmm', `${'a'.repeat(29)}b ${'a'.repeat(28)}c`, `${'a'.repeat(200)}b c`, `${'ha'.repeat(40)}! ${'ho'.repeat(20)}`]) {
+    const { text } = practiceText(typed)
+    for (const window of WINDOWS)
+      for (const size of [2, 8, 16]) {
+        let m = newMachine({ window, size, text, own: true, rounds: 1000 }, 1)
+        let loss = 0
+        for (let i = 0; i < 400; i++) ({ model: m, loss } = engine.trainRound(m))
+        assert.ok(loss < 1, `${text.slice(0, 20)} ${window}×${size}: ${loss}`)
+      }
+  }
 })
 
 test('with other sizes, the training walk-through shows the engine’s own numbers', async () => {

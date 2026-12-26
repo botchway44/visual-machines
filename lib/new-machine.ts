@@ -12,12 +12,13 @@ export const ROUNDS = [50, 100, 200, 400, 1000]
 export const TEXT = { least: 30, most: 1500, letters: 32 }
 /** the seed everyone's random start is drawn from */
 const SEED = 7
-/** The step the lessons' machine learns with. With a longer window and very repetitive text it is too big: the
- *  numbers grow without end, so those machines take smaller steps. */
-export const stepOf = (window: number) => (window <= 4 ? 1.5 : 0.5)
+/** The step the lessons' machine learns with is 1.5. On very repetitive text that is too big: the numbers grow
+ *  without end, the sooner the longer the window. A reader may write such a text, so their own gets a smaller step
+ *  at every size, and longer windows get a smaller one still. */
+export const stepOf = ({ window, own }: Pick<Choices, 'window' | 'own'>) => (window > 4 ? 0.5 : own ? 1 : 1.5)
 
-/** `order` is the order of the cards, for a text that comes with one */
-export type Choices = { window: number; size: number; text: string; order?: string; rounds: number }
+/** `order` is the order of the cards, for a text that comes with one; `own` is a text the reader wrote */
+export type Choices = { window: number; size: number; text: string; order?: string; own?: boolean; rounds: number }
 
 /** the kind of machine that is made: clue cards joined in order, and answer cards of their own */
 export const sameKind = (m: Model) => m.pooling === 'join' && m.answer !== null
@@ -77,21 +78,25 @@ export function isSlow({ window, size, text, rounds }: Choices) {
   return questions * letters * answer * rounds > 1.3e9
 }
 
-export function newMachine({ window, size, text, order, rounds }: Choices, n: number): Model {
+/** the names of the machines made on this page */
+export const madeId = (n: number) => `my-machine-${n}`
+export const madeHere = (id: string) => /^my-machine-\d+$/.test(id)
+
+export function newMachine({ window, size, text, order, own: written, rounds }: Choices, n: number): Model {
   const own = alphabetOf(text)
   const alphabet = order && order.length === own.length && Array.from(own).every((ch) => order.includes(ch)) ? order : own
   const card = (width: number) => Array.from(alphabet, () => Array.from({ length: width }, () => 0))
   const letters = window === 1 ? '1 letter' : `${window} letters`
   return freshCards({
-    id: `my-machine-${n}`,
+    id: madeId(n),
     name: `My machine ${n}`,
-    about: `You made this one. It reads ${letters}, with ${size} numbers on every clue card and ${window * size} on every answer card, and it starts from random numbers.`,
+    about: `You made this one. It reads ${letters}, with ${size} numbers on every clue card and ${window * size} on every answer card. Its training starts from random numbers.`,
     alphabet,
     context: window,
     pooling: 'join',
     clue: card(size),
     answer: card(window * size),
-    step: stepOf(window),
+    step: stepOf({ window, own: written }),
     text,
     training: { rounds, seed: SEED },
   }, SEED)

@@ -6,7 +6,7 @@ import { Library, loadLibrary } from '@/lib/library'
 import { CardLab } from './card-lab'
 import { uploads } from './files'
 import { NEW_TRAINING, NewTraining, usualDraft } from './new-training'
-import { newMachine } from '@/lib/new-machine'
+import { madeId, newMachine } from '@/lib/new-machine'
 import type { RealFiles } from '@/lib/real-store'
 import type { ReadyModel } from '@/lib/ready'
 import { LibraryContext } from './library-context'
@@ -112,7 +112,7 @@ function Screens({ library }: { library: Library }) {
   const start: Parameters<typeof NewTraining>[0]['onStart'] = (choices) => {
     // a number that is not taken by a machine already in the list
     let n = made.current + 1
-    while (uploads.some((m) => m.id === `my-machine-${n}`)) n++
+    while (uploads.some((m) => m.id === madeId(n))) n++
     made.current = n
     const machine = newMachine(choices, n)
     uploads.push(machine)

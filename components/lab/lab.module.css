@@ -888,7 +888,7 @@
   .make { grid-template-columns: minmax(0, 1fr) 21rem; align-items: start; }
   .make > aside { position: sticky; top: 0; }
 }
-.part > h1:focus { outline: none; }
+.root .part > h1:focus { outline: none; }
 .make > div { min-width: 0; }
 .walkStage .make :is(.note, .warn) { text-align: left; margin-inline: 0; max-width: none; }
 .part > .say .link { font-size: inherit; padding: 0; }
@@ -900,13 +900,15 @@
 .root .makePick button:hover { border-color: var(--color-muted); }
 .root .makePick button[aria-pressed='true'] { border-color: var(--pg-accent); background: var(--pg-soft); color: var(--pg-accent); box-shadow: inset 0 0 0 1px var(--pg-accent); }
 .root .makeText { display: block; width: 100%; height: 8rem; overflow-y: auto; margin-top: 0.6rem; padding: 0.6rem 0.75rem; border: 1px solid var(--color-line); border-radius: 10px; background: none; color: var(--color-ink); font-family: var(--pg-mono); font-size: 0.8125rem; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+/* what these machines are not */
+.makeTiny { max-width: 40rem; margin: 0 auto 1.5rem; padding: 0.6rem 0.9rem; border: 1px solid var(--color-line); border-radius: 10px; background: var(--pg-soft); font-size: 0.875rem; text-align: center; }
 /* 16px, or a phone zooms in when it is touched */
 .root textarea.makeText { resize: vertical; min-height: 8rem; font-size: 1rem; }
 .makeDrawing { margin-bottom: 0.75rem; }
 .makeDrawing > p { font-size: 0.75rem; color: var(--color-muted); margin: 0.6rem 0 0.3rem; }
 .makeClues, .makeAnswer { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 2.6rem); }
 .makeClues { gap: 0.3rem; }
-.makeClues b { display: block; text-align: center; font-family: var(--pg-mono); font-weight: 500; }
+.makeClues b { display: block; text-align: center; font-family: var(--pg-mono); font-weight: 500; line-height: 1.7; }
 .makeClues .makeCells, .makeAnswer { border: 1px solid var(--color-line); border-radius: 5px; }
 .makeAnswer { width: fit-content; max-width: 100%; border-color: var(--pg-accent); }
 .makeCells { display: grid; grid-template-columns: repeat(4, 1fr); gap: 2px; padding: 3px; }

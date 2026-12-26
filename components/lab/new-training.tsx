@@ -55,8 +55,9 @@ export function NewTraining({ draft, onDraft, onStart, onBack }: { draft: Draft;
   const text = given?.text ?? own.text
   const problem = given ? null : textProblem(text)
   const { window, size, rounds } = draft
-  const choices: Choices = { window, size, rounds, text, order: given?.order }
+  const choices: Choices = { window, size, rounds, text, order: given?.order, own: !given }
   const sizes = sizesOf(choices)
+  const step = stepOf(choices)
   // the drawing has letters even before there is a text of their own
   const drawn = (text.length >= window ? text : practice[0]?.text ?? '').replace(/\n/g, ' ')
   const letters = Array.from({ length: window }, (_, p) => drawn[p] ?? ' ')
@@ -80,6 +81,9 @@ export function NewTraining({ draft, onDraft, onStart, onBack }: { draft: Draft;
           <h1 ref={title} tabIndex={-1}>Start a new training</h1>
           <p className={css.say}>
             Your machine uses the {like.name} architecture{series && ` from the ${series.name} series`}{lesson?.href ? <> (article: <a className={css.link} href={lesson.href} target="_blank" rel="noreferrer">{lesson.lesson}<span className={css.srOnly}> (opens in a new tab)</span></a>)</> : ''}: a clue card and an answer card for every letter, with the clue cards joined in order. You choose its sizes, its text and its rounds. Then you watch it train from random numbers.
+          </p>
+          <p className={css.makeTiny}>
+            {like.name} and the other lesson machines are tiny models, made to teach how large language models work. They are not real models and cannot do anything powerful. Yours will be the same.
           </p>
           <div className={css.make}>
             <div>
@@ -148,10 +152,10 @@ export function NewTraining({ draft, onDraft, onStart, onBack }: { draft: Draft;
                 {same
                   ? `These are the sizes of ${like.name}.`
                   : `${like.name} reads ${like.context} letters, with ${likeSize} numbers on a clue card. Yours works the same way, with other sizes.`}
-                {stepOf(window) !== like.step && ` It takes smaller steps (${stepOf(window)}, not ${like.step}), so that with this many letters its numbers do not grow too large.`}
+                {step !== like.step && ` In every round it changes its numbers by smaller steps (step size ${step}, not ${like.step}). With big steps the numbers can grow too large.`}
               </p>
               <button type="submit" className={`${css.primary} ${css.makeGo}`} disabled={!!problem}>Start training</button>
-              <p className={css.note}>{problem ? 'It needs a text to practise on first.' : `All ${many(sizes.total)} numbers start random, so at first it only guesses. Try “${show(firstWords(text).trim())}” in it when it has learned.`}</p>
+              <p className={css.note}>{problem ? 'It needs a text to practise on first.' : `All ${many(sizes.total)} numbers start random, so at first its guesses are random. When it has learned, press the arrow at the top to go back, and type “${show(firstWords(text).trim())}” to try it.`}</p>
             </aside>
           </div>
         </form>

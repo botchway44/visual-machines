@@ -103,7 +103,8 @@ export function TrainWalk({ model, text, onKeep, onClose }: {
   /** the text its writing begins with */
   text: string
   onKeep: (trained: Model | TokenModel) => void
-  onClose: () => void
+  /** with the machine as it was after the round on the screen, if there is one */
+  onClose: (left?: { trained: Model | TokenModel; round: number; random: boolean }) => void
 }) {
   const training = isToken(model) ? model.training! : null
   const stages = useMemo(() => (training ? stagesOf(training) : []), [training])
@@ -213,9 +214,10 @@ export function TrainWalk({ model, text, onKeep, onClose }: {
   }
   if (!parts.length) parts = [{ key: 'wait', title: 'Getting ready', say: 'Working out the first round.', body: null }]
 
+  const leave = () => onClose(data ? { trained: data.kind === 'card' ? data.after : data.shown.after, round: data.round, random } : undefined)
   const at = Math.min(part, parts.length - 1)
   const shell: Shell = {
-    view: 'walk', setView: () => onClose(), part: at, setPart, drawer, setDrawer, setup, setSetup,
+    view: 'walk', setView: leave, part: at, setPart, drawer, setDrawer, setup, setSetup,
     flow, setFlow, flowWidth, setFlowWidth,
   }
   const stage = data?.kind === 'token' && stages.length > 1 && random ? stages[data.stage] : null
@@ -298,7 +300,7 @@ export function TrainWalk({ model, text, onKeep, onClose }: {
       }}
       head={
         <header className={css.trainHead}>
-          <button type="button" className={css.back} aria-label="Back to typing" title="Back to typing" onClick={onClose}>
+          <button type="button" className={css.back} aria-label="Back to typing" title="Back to typing" onClick={leave}>
             <svg width="10" height="16" viewBox="0 0 10 16" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M8 2 2 8l6 6" /></svg>
           </button>
           <p>Watch {model.name} train</p>
