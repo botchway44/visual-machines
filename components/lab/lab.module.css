@@ -820,3 +820,6 @@
 .trainPractice { text-align: left; font-family: var(--pg-mono); font-size: 0.8125rem; white-space: pre-wrap; overflow-wrap: anywhere; margin-bottom: 0.75rem; }
 .trainSum { font-size: 0.875rem; }
 .trainSum b { font-family: var(--pg-mono); font-weight: 500; }
+
+/* read by search engines and screen readers, not seen */
+.unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
