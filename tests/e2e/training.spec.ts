@@ -64,7 +64,7 @@ test('a new training on the reader’s own text', async ({ page }) => {
   await lab.choose(4, 200)
   await lab.part(3).getByRole('button').last().click()
   const own = lab.part(3).locator('textarea')
-  await own.fill('Too short')
+  await own.fill('Kofi')
   await expect(lab.start).toBeDisabled()
   await own.fill('Kofi has a red kite. Ama has a blue kite. Kofi has a red kite. Ama has a blue kite.')
   await lab.start.click()
