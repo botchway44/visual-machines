@@ -78,7 +78,7 @@ export function TokenBeforeAfter({ show, e, i }: { show: TokenShow; e: number; i
         rows={shown.map((j) => ({ name: mark(show.before.tokens[j]), strong: j === y, cells: [percent(before[j]), percent(after[j])] }))}
       />
       <p className={css.lossLine}>
-        Loss at this place: <b>{num(show.lossValue(e, i), 4)}</b> before, <b>{num(-Math.log(after[y]), 4)}</b> after.{-Math.log(after[y]) > show.lossValue(e, i) && ' One change moves the numbers for every guess at once, so a single guess can get worse.'}
+        Loss for this guess: <b>{num(show.lossValue(e, i), 4)}</b> → <b>{num(-Math.log(after[y]), 4)}</b>{-Math.log(after[y]) > show.lossValue(e, i) && '. It got worse, because one change serves every guess.'}
       </p>
     </>
   )

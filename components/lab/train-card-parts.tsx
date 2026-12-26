@@ -262,7 +262,8 @@ export function cardTrainParts({ show, picks, open, writes }: Props): Part[] {
           <p className={css.note}>“{show.nameOf(g)}” then {right.map((j) => mark(letters[j])).join(' or ')}</p>
           <BeforeAfter show={show} g={g} />
           <p className={css.lossLine}>
-            Loss each time this question is asked: <b>{num(q.loss / q.times, 4)}</b> before, <b>{num(lossAfter(show, g), 4)}</b> after. One change moves the numbers for every question at once, so a single question can get worse.
+            Loss for this question: <b>{num(q.loss / q.times, 4)}</b> → <b>{num(lossAfter(show, g), 4)}</b>
+            {lossAfter(show, g) > q.loss / q.times && '. It got worse, because one change serves every question.'}
           </p>
           <p className={css.note}>What it writes now:</p>
           <p className={css.trainSaid}>{writes(show.after)}</p>

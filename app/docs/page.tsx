@@ -125,6 +125,10 @@ export default async function Page() {
           <li><b>How much it shows:</b> every sum, one sum a step, or only whole rounds.</li>
           <li><b>Which round:</b> go to any round, or jump to the end.</li>
         </ul>
+        <p>
+          To make a machine of your own, press <b>Start a new training</b>. You choose how many letters it reads, how many numbers go on a clue
+          card, the text it practises on and the number of rounds. The page works out the size of the answer cards. Then you watch it learn from random numbers.
+        </p>
         <p>A machine you upload can be trained too, if its file has text to practise on.</p>
       </Section>
 

@@ -19,7 +19,9 @@ export type CardMachine = Model & Extra
 export type TokenMachine = TokenModel & Extra
 
 export type Series = { name: string; href: string }
-export type Index = { series?: Series; start: string; startAttention?: string; lessons: string[] }
+/** a text to practise on, for a machine the reader makes: written out, or the text of one of the machines */
+export type PracticeText = { name: string; text: string; /** the order of that machine's cards */ order?: string }
+export type Index = { series?: Series; start: string; startAttention?: string; practice?: { name: string; text?: string; machine?: string }[]; lessons: string[] }
 export type LessonFile = {
   lesson: string
   article?: string
@@ -36,6 +38,7 @@ export type Library = {
   series?: Series
   cards: CardMachine[]
   tokens: TokenMachine[]
+  practice: PracticeText[]
   /** the machine on screen first */
   start: CardMachine
 }
@@ -70,5 +73,11 @@ export async function loadLibrary(read: (file: string) => Promise<unknown>): Pro
   if (!start) throw new Error(`The first machine, “${index.start}”, is not in any lesson.`)
   // the attention side opens on the first of this list
   tokens.sort((a, b) => Number(b.id === index.startAttention) - Number(a.id === index.startAttention))
-  return { lessons, series: index.series, cards, tokens, start }
+  const practice = (index.practice ?? []).map(({ name, text, machine }) => {
+    const from = cards.find((m) => m.id === machine)
+    const found = text ?? from?.text
+    if (!found) throw new Error(`The practice text “${name}” is not there.`)
+    return { name, text: found, order: from?.alphabet }
+  })
+  return { lessons, series: index.series, cards, tokens, practice, start }
 }

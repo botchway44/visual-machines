@@ -5,6 +5,8 @@ import { CardMap } from './card-map'
 import { cardParts } from './card-parts'
 import { ArchitectureButton } from './diagram-button'
 import { cardFlow } from './flow'
+import { NewTrainingButton } from './new-training'
+import { firstWords } from '@/lib/new-machine'
 import { MachinePicker, Setup } from './setup'
 import { Editor } from './stage'
 import { Change, Debugger } from './debugger'
@@ -24,17 +26,19 @@ import css from './lab.module.css'
 type Props = {
   /** a file that was loaded while the other family was on screen */
   initial: Model | null
+  /** `initial` was just made by the reader: open its training at once */
+  fresh?: boolean
   onOther: (model: TokenModel) => void
   shell: Shell
   /** a lesson's machine of the other family was chosen */
   onLesson: (id: string) => void
 }
 
-export function CardLab({ initial, onOther, shell, onLesson }: Props) {
+export function CardLab({ initial, fresh, onOther, shell, onLesson }: Props) {
   const { cards, lessons, series, start: first } = useLibrary()
   const [model, setModel] = useState<Model>(initial ?? first)
   const [base, setBase] = useState<Model>(initial ?? first) // what "reset" goes back to
-  const [text, setText] = useState('the ')
+  const [text, setText] = useState(fresh && initial?.text ? firstWords(initial.text) : 'the ')
   const [hover, setHover] = useState<number | null>(null)
   const [selected, setSelected] = useState<Cell | null>(null)
   const [debugging, setDebugging] = useState(false)
@@ -44,7 +48,7 @@ export function CardLab({ initial, onOther, shell, onLesson }: Props) {
   const [training, setTraining] = useState(false)
   const [rounds, setRounds] = useState<Round[]>([])
   const [trainError, setTrainError] = useState('')
-  const [room, setRoom] = useState(false) // the training room is open
+  const [room, setRoom] = useState(!!fresh) // the training room is open
   const [ready, setReady] = useState(false)
 
   const clue = useMemo(() => makeClue(model, text), [model, text])
@@ -276,6 +280,7 @@ export function CardLab({ initial, onOther, shell, onLesson }: Props) {
     <>
       <ArchitectureButton model={model}>
         {trainable && <button type="button" onClick={() => setRoom(true)}>Watch it train</button>}
+        <NewTrainingButton />
       </ArchitectureButton>
       {lesson?.href && series && (
         <p className={css.note}>
