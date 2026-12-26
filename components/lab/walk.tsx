@@ -2,10 +2,10 @@
 
 // The calm way in: one box to type in, then a walk through the machine, one part at a time.
 
-import { CSSProperties, ReactNode, useEffect, useRef, useState, useMemo } from 'react'
+import { CSSProperties, ReactNode, useEffect, useLayoutEffect, useRef, useState, useMemo } from 'react'
 import { flushSync } from 'react-dom'
 import { Flow, FlowSide, FlowStage, useNarrow } from './flow'
-import { SpeedContext, StillContext } from './stage'
+import { Clock, PlayContext, SpeedContext, StillContext } from './stage'
 import { GuessLines } from './guess-lines'
 import css from './lab.module.css'
 
@@ -66,6 +66,12 @@ export type Part = {
   /** one or two plain sentences */
   say: ReactNode
   body: ReactNode
+  /** how long play stays here, when the usual time is too short or too long (milliseconds at ×1) */
+  wait?: number
+  /** the same, when play shows one sum of every step */
+  brief?: number
+  /** the step says itself when it is done (data-pg-busy); `wait` is then only the guess of how long that takes */
+  paced?: boolean
 }
 
 type TypeProps = {
@@ -132,27 +138,38 @@ export function missingLetters(tokens: string[], reason: (missing: string[]) => 
 /** a to z first, then the space, the full stop and the rest */
 const byName = (a: Guess, b: Guess) => Number(!/^[a-z]/i.test(a.name)) - Number(!/^[a-z]/i.test(b.name)) || a.name.localeCompare(b.name)
 
-/** The top of both screens: the way back on the left, the machine in the middle, settings on the right. */
+/** the sliders that open the settings */
+export function SettingsButton({ onClick }: { onClick: () => void }) {
+  return (
+    <button type="button" className={css.back} aria-label="Settings" title="Settings" aria-haspopup="dialog" onClick={onClick}>
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
+        <path d="M4 7h9M19 7h1M4 17h3M13 17h7" />
+        <circle cx="16" cy="7" r="2.5" />
+        <circle cx="10" cy="17" r="2.5" />
+      </svg>
+    </button>
+  )
+}
+
+/** The top of both screens: the way back on the left, the machine in the middle, docs and settings on the right. */
 function Header({ shell, machine, children }: { shell: Shell; machine: ReactNode; children?: ReactNode }) {
   return (
     <header className={css.walkHead}>
       <div className={css.headLeft}>{children}</div>
       {machine}
       <div className={css.headRight}>
-        <button type="button" className={css.back} aria-label="Settings" title="Settings" aria-haspopup="dialog" onClick={() => shell.setSetup(true)}>
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
-            <path d="M4 7h9M19 7h1M4 17h3M13 17h7" />
-            <circle cx="16" cy="7" r="2.5" />
-            <circle cx="10" cy="17" r="2.5" />
-          </svg>
-        </button>
+        {/* a new tab, so that what was typed and changed here is not lost */}
+        <a className={`${css.back} ${css.docsLink}`} href="/docs" target="_blank" rel="noreferrer" aria-label="docs (opens in a new tab)" title="Docs">docs</a>
+        <SettingsButton onClick={() => shell.setSetup(true)} />
       </div>
     </header>
   )
 }
 
-export function Start({ learn, scores, guesses, onPick, warn, missing, onGo, shell, machine, setup, flow, onJump, ...type }: TypeProps & Sides & {
+export function Start({ back, learn, scores, guesses, onPick, warn, missing, onGo, shell, machine, setup, flow, onJump, ...type }: TypeProps & Sides & {
   guesses: Guess[]
+  /** a way out, for a screen that lies over another one */
+  back?: ReactNode
   /** where to read about this machine */
   learn?: ReactNode
   /** what rides along the lines out: each guess's score */
@@ -179,7 +196,8 @@ export function Start({ learn, scores, guesses, onPick, warn, missing, onGo, she
       <h1 className={css.srOnly}>Visual Machines: see how a tiny language model guesses</h1>
       <Beside shell={shell} setup={setup} flow={flow} current={null} onGo={onJump}>
       <div className={css.startMain}>
-      <Header shell={shell} machine={machine} />
+      <Header shell={shell} machine={machine}>{back}</Header>
+      <p className={css.phoneNote}>For the best experience, use a desktop.</p>
       <div className={css.middle}>
         <div ref={area}>
         <TypeBox {...type} />
@@ -288,20 +306,52 @@ type WalkProps = Sides & {
   /** the open calculation, if any */
   sheet: ReactNode
   onSheetClose: () => void
+  drawerTitle?: string
+  /** in place of the usual header */
+  head?: ReactNode
+  /** controls that stay above the step */
+  top?: ReactNode
+  /** play is held by whoever is above, who is also told when it starts and stops */
+  playing?: boolean
+  onPlaying?: (playing: boolean) => void
+  /** still working: play waits */
+  hold?: boolean
+  /** play has reached the last part. True when there is more after it, so play goes on. */
+  onEnd?: () => boolean
+  /** by hand past the last part or before the first: where that leads, or nothing when there is no more */
+  beyond?: { back?: () => void; next?: () => void }
+  /** changes when the same parts are about new numbers, so that play times them afresh */
+  run?: number
+  /** play shows one sum of every step, and does not go down the page */
+  brief?: boolean
 }
 
-export function Walk({ shell, machine, setup, flow, parts, drawer, sheet, onSheetClose }: WalkProps) {
+/** how long play stays on the sums of one step, in milliseconds at ×1 */
+export const waitOf = (part: Part, brief?: boolean) => (brief ? part.brief ?? Math.min(part.wait ?? 4500, 4500) : part.wait ?? 4500)
+
+export function Walk({ shell, machine, setup, flow, parts, drawer, sheet, onSheetClose, drawerTitle = 'Weights', head, top, playing: held, onPlaying, hold, onEnd, beyond, run, brief = false }: WalkProps) {
   const at = Math.min(shell.part, parts.length - 1)
   const part = parts[at]
   // "Show everything" is the same steps, one under another
   const whole = shell.view === 'all'
   const stage = useRef<HTMLDivElement>(null)
-  const [playing, setPlaying] = useState(false)
+  const [own, setOwn] = useState(false)
+  const playing = held ?? own
+  const setPlaying = onPlaying ?? setOwn
   const [speed, setSpeed] = useState(1)
   const shared = useMemo<[number, (n: number) => void]>(() => [speed, setSpeed], [speed])
   const busy = shell.drawer || shell.setup || !!sheet
   // Between the letters, the cards and the pool, the same letters and numbers glide to their new places.
   const [glided, setGlided] = useState(false)
+  // how far play has come in this step: a pause, the settings or another speed do not start the step again
+  const clock = useRef<Clock>({ key: '', ms: 0 })
+  const now = `${part.key} ${run}`
+  if (clock.current.key !== now) clock.current = { key: now, ms: 0 }
+  // the pause button holds a sum where it is; touching the page lets it be finished
+  const [paused, setPaused] = useState(false)
+  const on = playing && !hold
+  const mode = !onEnd ? 'off' : on && !busy ? 'on' : (on && busy) || paused ? 'paused' : 'off'
+  const tour = useMemo(() => ({ mode, clock: clock.current, brief }) as const, [mode, now, brief])
   const go = (to: number) => {
     const next = Math.max(0, Math.min(parts.length - 1, to))
     const same = (i: number) => ['letters', 'cards', 'pool'].includes(parts[i]?.key)
@@ -322,28 +372,64 @@ export function Walk({ shell, machine, setup, flow, parts, drawer, sheet, onShee
   /** the reader moved by hand */
   const move = (to: number) => {
     setPlaying(false)
+    setPaused(false)
     if (whole) {
       document.getElementById(`pg-step-${parts[to]?.key}`)?.scrollIntoView({ block: 'start' })
       return
     }
-    go(to)
+    const past = to < 0 ? beyond?.back : to >= parts.length ? beyond?.next : undefined
+    if (past) past()
+    else go(to)
   }
+  const first = at === 0 && !beyond?.back
+  const last = at === parts.length - 1 && !beyond?.next
 
   // Play runs the whole journey, one part after another, and stops at the pick.
   useEffect(() => {
-    if (!playing || busy) return
-    if (at === parts.length - 1) {
+    if (!playing || busy || hold) return
+    const end = at === parts.length - 1
+    if (end && !onEnd) {
       setPlaying(false)
       return
     }
-    const t = setTimeout(() => {
-      if (!stage.current?.getClientRects().length) return setPlaying(false)
-      go(at + 1)
-    }, 4500 / speed)
-    return () => clearTimeout(t)
-  }, [playing, busy, at, speed, parts.length])
+    let page = 0
+    let waited = false
+    const next = () => {
+      const box = stage.current
+      if (!box?.getClientRects().length) return setPlaying(false)
+      // a step that is still working through its sums says so; once it is done, leave a moment to read it
+      if (onEnd && box.querySelector('[data-pg-busy]')) {
+        waited = true
+        t = setTimeout(next, 500 / speed)
+        return
+      }
+      if (waited) {
+        waited = false
+        t = setTimeout(next, 1500 / speed)
+        return
+      }
+      // in training the sums at the top have been shown; now what is under them, a screen at a time
+      const left = box.scrollHeight - box.clientHeight - box.scrollTop
+      if (onEnd && !brief && parts.length > 1 && left > 24) {
+        page ||= Math.max(box.clientHeight * 0.7, left / 4)
+        box.scrollBy({ top: page, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
+        t = setTimeout(next, 2400 / speed)
+        return
+      }
+      if (!end) go(at + 1)
+      else if (!onEnd!()) setPlaying(false)
+    }
+    const time = clock.current
+    const began = performance.now()
+    let t = setTimeout(next, Math.max(400, waitOf(part, brief || part.paced) - time.ms) / speed)
+    return () => {
+      clearTimeout(t)
+      time.ms += (performance.now() - began) * speed
+    }
+  }, [playing, busy, hold, at, speed, parts.length, run, brief])
 
-  useEffect(() => {
+  // before the new part is drawn, so that its bottom is never seen for a moment
+  useLayoutEffect(() => {
     if (stage.current) stage.current.scrollTop = 0
   }, [at])
 
@@ -364,14 +450,17 @@ export function Walk({ shell, machine, setup, flow, parts, drawer, sheet, onShee
   })
 
   return (
-    <div className={`${css.root} ${css.screen}`} data-pg-screen="">
-      <Header shell={shell} machine={machine}>
-        <button type="button" className={css.back} aria-label="Back to typing" title="Back to typing" onClick={() => shell.setView('start')}>
-          <svg width="10" height="16" viewBox="0 0 10 16" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M8 2 2 8l6 6" /></svg>
-        </button>
-      </Header>
+    <div className={`${css.root} ${css.screen} ${head ? css.clearFoot : ''}`} data-pg-screen="">
+      {head ?? (
+        <Header shell={shell} machine={machine}>
+          <button type="button" className={css.back} aria-label="Back to typing" title="Back to typing" onClick={() => shell.setView('start')}>
+            <svg width="10" height="16" viewBox="0 0 10 16" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M8 2 2 8l6 6" /></svg>
+          </button>
+        </Header>
+      )}
+      {top}
 
-      <Beside shell={shell} setup={
+      <Beside shell={shell} setup={head ? setup :
         <>
           <div className={css.openAs}>
             <button type="button" onClick={() => { shell.setSetup(false); shell.setFlow(true) }}>Flow</button>
@@ -386,11 +475,14 @@ export function Walk({ shell, machine, setup, flow, parts, drawer, sheet, onShee
         ref={stage}
         style={{ '--speed': speed } as CSSProperties}
         // touching the picture hands it to the reader
-        onPointerDown={() => setPlaying(false)}
-        onWheel={() => setPlaying(false)}
+        onPointerDown={() => { setPlaying(false); setPaused(false) }}
+        // and so does a button in it that is pressed with the keyboard
+        onClickCapture={() => { setPlaying(false); setPaused(false) }}
+        onWheel={() => { setPlaying(false); setPaused(false) }}
       >
         <SpeedContext.Provider value={shared}>
           <StillContext.Provider value={whole}>
+          <PlayContext.Provider value={tour}>
             {(whole ? parts : [part]).map((p) => (
               <section key={p.key} id={`pg-step-${p.key}`} className={`${css.part} ${whole ? css.stacked : ''}`} data-glided={!whole && glided}>
                 {whole ? <h2>{p.title}</h2> : <h1>{p.title}</h1>}
@@ -398,6 +490,7 @@ export function Walk({ shell, machine, setup, flow, parts, drawer, sheet, onShee
                 {p.body}
               </section>
             ))}
+          </PlayContext.Provider>
           </StillContext.Provider>
         </SpeedContext.Provider>
       </div>
@@ -406,14 +499,16 @@ export function Walk({ shell, machine, setup, flow, parts, drawer, sheet, onShee
       {/* A small floating pill, so the machine gets the whole screen. */}
       {!whole && (
         <nav className={css.walkFoot} aria-label="Parts of the walk-through">
-          <button type="button" className={css.pillBtn} aria-label="Back" title="Back" onClick={() => move(at - 1)} aria-disabled={at === 0}>←</button>
+          <button type="button" className={css.pillBtn} aria-label="Back" title="Back" onClick={() => move(at - 1)} aria-disabled={first}>←</button>
           <button
             type="button"
             className={css.pillBtn}
             aria-label={playing ? 'Pause' : 'Play'}
             title={playing ? 'Pause' : 'Play'}
             onClick={() => {
-              if (!playing && at === parts.length - 1) go(0)
+              // at the very end it starts over; anywhere else it goes on from here
+              if (!playing && at === parts.length - 1 && !beyond?.next) go(0)
+              setPaused(playing)
               setPlaying(!playing)
             }}
           >
@@ -427,18 +522,19 @@ export function Walk({ shell, machine, setup, flow, parts, drawer, sheet, onShee
             <span className={css.pillCount}>{at + 1}/{parts.length}</span>
             <span className={css.pillTitle}>{part.title}</span>
           </button>
-          <button type="button" className={`${css.pillBtn} ${css.pillNext}`} aria-label="Next" title="Next" onClick={() => move(at + 1)} aria-disabled={at === parts.length - 1}>→</button>
+          <button type="button" className={`${css.pillBtn} ${css.pillNext}`} aria-label="Next" title="Next" onClick={() => move(at + 1)} aria-disabled={last}>→</button>
           <select className={css.pillSpeed} aria-label="Speed" value={speed} onChange={(e) => setSpeed(Number(e.target.value))}>
             <option value={0.5}>×0.5</option>
             <option value={1}>×1</option>
             <option value={2}>×2</option>
+            <option value={4}>×4</option>
           </select>
           <p className={css.srOnly} aria-live="polite">Part {at + 1} of {parts.length}: {part.title}</p>
         </nav>
       )}
 
       {shell.drawer && (
-        <Modal title="Weights" side onClose={() => shell.setDrawer(false)}>{drawer}</Modal>
+        <Modal title={drawerTitle} side onClose={() => shell.setDrawer(false)}>{drawer}</Modal>
       )}
       {sheet && <Modal title="The calculation" side onClose={onSheetClose}>{sheet}</Modal>}
     </div>

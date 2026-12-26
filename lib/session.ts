@@ -1,6 +1,6 @@
 // One loaded model and what it has read so far. No page and no worker in here, so it can be tested.
 
-import type { ModelInfo, Reading } from './model-messages'
+import { ModelInfo, NUMBERED, Reading } from './model-messages'
 import type { Real } from './model-files'
 import { checkScores, reader, topGuesses } from './recipe'
 
@@ -8,6 +8,10 @@ export function session(model: Real) {
   const machine = reader(model)
   let read: number[] = []
   let last: ReturnType<typeof machine.read> | null = null
+  let steps: ReturnType<typeof machine.read>[] = [] // one for every piece in `read`
+  const name = model.recipe.score.with.find((n) => model.tensors.has(`${n}.weight`))
+  const answers = model.tensors.get(`${name}.weight`)!.data
+  const list = (v?: ArrayLike<number>) => Array.from(v ?? [])
 
   const info: ModelInfo = {
     recipe: model.recipe,
@@ -33,11 +37,13 @@ export function session(model: Real) {
       machine.rewind(same)
       last = null
       read = ids.slice(0, same)
+      steps = steps.slice(0, same)
       while (read.length < ids.length) {
         if (!(await pause())) return undefined // newer text has arrived
         last = machine.read(ids[read.length])
         checkScores(last.scores)
         read.push(ids[read.length])
+        steps.push({ ...last, inside: [] }) // only the newest piece's steps are shown, so the rest are let go
       }
     }
     return {
@@ -46,7 +52,12 @@ export function session(model: Real) {
       written: model.decode(extra).replace(/\uFFFD+$/, ''),
       ids,
       pieces: ids.map((id) => model.decode([id]) || (model.name?.(id) ?? '')),
-      guesses: topGuesses(last!.scores, 8).map((g) => ({ ...g, piece: model.decode([g.id]) })),
+      guesses: topGuesses(last!.scores, 8).map((g) => ({ ...g, score: last!.scores[g.id], piece: model.decode([g.id]) })),
+      cards: steps.slice(-NUMBERED).map((s) => list(s.first)),
+      contents: last!.contents.map((_, b) => steps.slice(-NUMBERED).map((s) => list(s.contents[b]))),
+      states: [list(last!.first), ...last!.states.map(list), list(last!.last)],
+      inside: last!.inside.map((block) => block.map((m) => ({ part: m.part, say: m.say ?? '', list: list(m.list), from: m.from?.map(list) }))),
+      answers: topGuesses(last!.scores, 8).map((g) => list(answers.slice(g.id * last!.last.length, (g.id + 1) * last!.last.length))),
       looks: last!.looks,
       full: all.length >= model.window,
     }

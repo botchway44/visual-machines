@@ -15,14 +15,15 @@ function byteChars() {
 
 type Added = { id: number; content: string; special?: boolean; normalized?: boolean }
 type Json = {
-  model: { type: string; vocab: Record<string, number>; merges: (string | [string, string])[]; byte_fallback?: boolean; unk_token?: string }
+  model: { type?: string; vocab: Record<string, number>; merges: (string | [string, string])[]; byte_fallback?: boolean; unk_token?: string }
   added_tokens?: Added[]
   normalizer?: { type: string; pattern?: { String?: string }; content?: string } | null
   post_processor?: { type: string; single?: { SpecialToken?: { id: string }; Sequence?: unknown }[]; special_tokens?: Record<string, { ids: number[] }> } | null
 }
 
 export function tokenizer(json: Json, words = 'byte-bpe') {
-  if (json.model?.type !== 'BPE') throw new Error('Only BPE word pieces are read for now.')
+  // older files, GPT-2's among them, do not say which kind they are: a list of pairs to glue means BPE
+  if ((json.model?.type ?? (json.model?.merges ? 'BPE' : '')) !== 'BPE') throw new Error('Only BPE word pieces are read for now.')
   const { vocab, merges } = json.model
   const rank = new Map(merges.map((m, i) => [typeof m === 'string' ? m : m.join(' '), i]))
   const pieces = new Map<number, string>(Object.entries(vocab).map(([p, id]) => [id, p]))

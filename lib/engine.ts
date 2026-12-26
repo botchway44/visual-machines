@@ -180,7 +180,26 @@ export function evaluate(model: Model): Measure {
 const zeros = (rows: number, cols: number) =>
   Array.from({ length: rows }, () => Array.from({ length: cols }, () => 0))
 
-function trainRound(model: Model) {
+/** What one practice question (one clue, with everything that followed it) asks of the weights. */
+export type QuestionBlame = {
+  clue: string
+  ids: number[]
+  /** how often each letter followed this clue */
+  want: number[]
+  times: number
+  pool: number[]
+  scores: number[]
+  shares: number[]
+  guess: number
+  loss: number
+  /** share × times − want, for every letter */
+  blame: number[]
+  poolBlame: number[]
+}
+
+/** The blame of a whole round, not yet divided by the number of questions. Nothing is changed.
+ *  With `keep`, what every question did is kept too, so that it can be shown. */
+export function cardBlame(model: Model, keep?: QuestionBlame[]) {
   const letters = model.alphabet.length
   const size = model.clue[0].length
   const answers = answerCards(model)
@@ -194,12 +213,15 @@ function trainRound(model: Model) {
   groupQuestions(model).forEach((g) => {
     const r = run(model, idsOf(model, g.clue))
     let n = 0
+    let own = 0
     const want = Array.from({ length: letters }, () => 0)
     g.answers.forEach((y, k) => {
       const times = g.counts[k]
+      const lost = times * lossOf(r, y)
       n += times
       want[y] = times
-      loss += times * lossOf(r, y)
+      own += lost
+      loss += lost
       if (y === r.guess) right += times
     })
     total += n
@@ -213,9 +235,15 @@ function trainRound(model: Model) {
       for (let d = 0; d < size; d++)
         clueBlame[id][d] += model.pooling === 'join' ? poolBlame[p * size + d] : poolBlame[d] / r.ids.length
     })
+    keep?.push({ clue: g.clue, ids: r.ids, want, times: n, pool: r.pool, scores: r.scores, shares: r.shares, guess: r.guess, loss: own, blame, poolBlame })
   })
 
   if (!total) throw new Error('There is nothing to practise on: the model needs text or questions.')
+  return { clueBlame, answerBlame, loss, right, total }
+}
+
+function trainRound(model: Model) {
+  const { clueBlame, answerBlame, loss, right, total } = cardBlame(model)
   const move = (cards: number[][], blame: number[][]) =>
     cards.map((card, i) => card.map((x, d) => x - (model.step * blame[i][d]) / total))
   const next: Model = {
@@ -293,6 +321,12 @@ function validate(json: unknown): string | null {
       if (bad !== null) return `A question has the letter ${letterName(bad)}, which has no card.`
     }
     practice = m.questions.length
+  }
+  if (m.training !== undefined) {
+    const { rounds, seed } = m.training ?? {}
+    if (!m.training || typeof m.training !== 'object') return '"training" must be an object.'
+    if (rounds !== undefined && !(Number.isInteger(rounds) && rounds >= 1 && rounds <= 100000)) return '"training.rounds" must be a whole number from 1 to 100000.'
+    if (seed !== undefined && !Number.isInteger(seed)) return '"training.seed" must be a whole number.'
   }
   if (practice * letters * width > LIMITS.work) return 'This model and its practice text are too large to train on this page.'
   return null

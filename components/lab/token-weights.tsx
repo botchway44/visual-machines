@@ -20,7 +20,7 @@ type Props = {
 type Sheet = { key: string; name: string; rows: number[][]; names: string[]; put: (m: TokenModel, rows: number[][]) => TokenModel }
 
 /** Every table of weights in the machine, with a way to put a changed one back. */
-function sheets(model: TokenModel): Sheet[] {
+export function sheets(model: TokenModel): Sheet[] {
   const tokens = model.tokens.map(show)
   const size = model.cards[0].length
   const counted = (n: number) => Array.from({ length: n }, (_, i) => String(i + 1))

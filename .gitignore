@@ -11,3 +11,7 @@ next-env.d.ts
 # downloaded models never go in the repository
 *.safetensors
 *.gguf
+
+# trained weights on their way into a lesson file
+training/christmas-*.json
+__pycache__/

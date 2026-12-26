@@ -4,7 +4,8 @@
 
 import { ReactNode, useState } from 'react'
 import { Num, Numbers, OnRequest, Pick, Row, Scores, Shares, step } from './parts'
-import { Multiply } from './multiply'
+import { finalGroups, Multiply } from './multiply'
+import { ScoreFan } from './score-fan'
 import { Columns, Dial, Ruler, Wires } from './stage'
 import type { TokenForward } from '@/lib/tokens'
 import type { TokenModel } from '@/lib/types'
@@ -54,7 +55,6 @@ export function tokenParts(props: Props): Part[] {
   // A letter that may not look ahead works out the same as the last letter of a shorter clue.
   const can = (i: number) => i === last || model.mask
   const cardMax = maxAbs(model.cards)
-  const top = model.tokens.map((_, j) => j).sort((a, b) => f.shares[b] - f.shares[a]).slice(0, 5)
 
   const rows = (lists: number[][], what: string, who: number[], openAt?: (i: number, d: number) => void): Row[] =>
     who.map((i) => ({
@@ -265,11 +265,7 @@ export function tokenParts(props: Props): Part[] {
           <Multiply
             key={`${model.id} ${f.ids.join()}`}
             tokens={model.tokens}
-            groups={Array.from({ length: Math.ceil(f.final.length / 8) }, (_, g) => ({
-              name: `final list, numbers ${g * 8 + 1} to ${Math.min(f.final.length, g * 8 + 8)}`,
-              from: g * 8,
-              size: Math.min(8, f.final.length - g * 8),
-            }))}
+            groups={finalGroups(f.final.length)}
             pool={f.final}
             cards={model.answers}
             scores={f.scores}
@@ -280,15 +276,7 @@ export function tokenParts(props: Props): Part[] {
             onPool={onFinal}
             onCard={onAnswerCard}
           />
-          <Wires
-            leftTitle={say('walk.scores.wires.left')}
-            rightTitle={say('walk.scores.wires.right')}
-            left={f.final.map((v, d) => ({ name: `${d + 1}`, value: v, onChange: (x: number) => onFinal(d, x) }))}
-            right={top.map((j) => ({ name: show(model.tokens[j]), value: f.scores[j], text: num(f.scores[j]) }))}
-            wires={top.flatMap((j, at) =>
-              f.final.map((v, d) => ({ from: d, to: at, weight: model.answers[j][d] * v, said: say('walk.scores.wire', { number: d + 1, value: num(v), letter: spoken(model.tokens[j]), weight: num(model.answers[j][d]), added: num(model.answers[j][d] * v) }) }))
-            )}
-          />
+          <ScoreFan tokens={model.tokens} values={f.final} cards={model.answers} scores={f.scores} shares={f.shares} say={say} leftTitle={say('walk.scores.wires.left')} rightTitle={say('walk.scores.wires.right')} onValue={onFinal} />
           <OnRequest label="the table of every score">
             <Numbers title={say('walk.scores.list')} rows={[{ name: names[last], said: 'final list', values: f.final, strong: true, open: () => open('final', 'Final list') }]} />
             <Scores {...scored} cards={model.answers} cardName="Answer card" openScore={(j) => open(`score/${j}`, 'scores')} openCell={(j) => open(`score/${j}`, 'scores')} />

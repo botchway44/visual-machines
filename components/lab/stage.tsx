@@ -45,6 +45,12 @@ const clamp = (v: number) => Math.round(Math.max(-10, Math.min(10, v)) * 100) / 
 export const StillContext = createContext(false)
 export const SpeedContext = createContext<[number, (speed: number) => void]>([1, () => {}])
 
+/** How far Play has come in the step on the screen, in milliseconds at ×1. A pause keeps it. */
+export type Clock = { key: string; ms: number }
+/** Play in the training walk-through. "on": the sums go on by themselves. "paused": they stand still where they
+ *  are. "off": the reader goes by hand, and a sum is written out once. `brief`: one sum of every step is enough. */
+export const PlayContext = createContext<{ mode: 'on' | 'paused' | 'off'; clock: Clock; brief: boolean }>({ mode: 'off', clock: { key: '', ms: 0 }, brief: false })
+
 /** A number you can change: drag it left or right, press it to type, or use the arrow keys. */
 export function Dial({ value, max, label, onChange, under }: { value: number; max: number; label: string; onChange?: (v: number) => void; under?: ReactNode }) {
   const drag = useRef<{ x: number; value: number; moved: boolean } | null>(null)
@@ -172,19 +178,22 @@ const own = (i: number) => `hsl(${(212 + i * 137.5) % 360} 68% 60%)`
 
 /** Two columns of boxes and the lines between them. A thick, strongly coloured line is a big number; blue or grey is its sign.
  *  Point at a box to see only its lines. */
-export function Wires({ left, right, wires, leftTitle, rightTitle, beside, besideTitle, focus, byRow }: {
+export function Wires({ left, right, wires, leftTitle, rightTitle, beside: second, besideTitle, focus, byRow, longest }: {
   left: Node[]
   right: Node[]
   wires: Wire[]
   leftTitle: ReactNode
   rightTitle: string
-  /** a second column next to the left one: what each left number is multiplied with */
+  /** a second column next to the left one: what each left number is multiplied with. Left out where the lines
+   *  would have no room beside it, as with long words on a phone */
   beside?: Node[]
   besideTitle?: ReactNode
   /** the right box whose lines are lit while nothing is pointed at */
   focus?: number
   /** colour each line by the left box it starts at, so that it can be followed */
   byRow?: boolean
+  /** letters in the longest name the right side can come to show, so that the columns stay where they are */
+  longest?: number
 }) {
   const box = useRef<HTMLDivElement>(null)
   const [width, setWidth] = useState(0)
@@ -206,12 +215,15 @@ export function Wires({ left, right, wires, leftTitle, rightTitle, beside, besid
   const height = rows * gap
   const y = (n: number, i: number) => ((i + 0.5) * height) / n
   const node = Math.min(120, Math.max(84, width * 0.24))
+  // words on the right are given the room to be read whole
+  const end = Math.max(node, Math.min(width * 0.48, 64 + 11 * (longest ?? Math.max(0, ...rights.map((n) => n.name.length)))))
   const top = maxAbs([wires.map((w) => w.weight)])
   const lit = (w: Wire) => (hot ? w[hot.side] === hot.i : focus === undefined || w.to === focus)
   const said = hot ? wires.filter(lit).sort((a, b) => Math.abs(b.weight) - Math.abs(a.weight))[0]?.said : undefined
 
-  const extra = beside ? Math.min(74, node) : 0
-  const column = (list: Node[], side: 'from' | 'to', wide = node) => {
+  const beside = width && width - node - end - 74 < 60 ? undefined : second
+  const extra = beside ? 74 : 0
+  const column = (list: Node[], side: 'from' | 'to', wide = side === 'to' ? end : node) => {
     const max = maxAbs([list.map((n) => n.value)])
     return (
       <div className={css.wireCol} style={{ width: wide, height }}>
@@ -248,7 +260,7 @@ export function Wires({ left, right, wires, leftTitle, rightTitle, beside, besid
         <div className={css.wireTitles}>
           <span className={css.wireHead} style={{ width: node }}><span>{leftTitle}</span></span>
           <span className={css.wireHead} style={{ width: extra }}><span>{besideTitle}</span></span>
-          <span className={`${css.wireHead} ${css.wireHeadEnd}`} style={{ width: node }}><span>{rightTitle}</span></span>
+          <span className={`${css.wireHead} ${css.wireHeadEnd}`} style={{ width: end }}><span>{rightTitle}</span></span>
         </div>
       ) : (
         <div className={css.wireTitles}>
@@ -259,9 +271,9 @@ export function Wires({ left, right, wires, leftTitle, rightTitle, beside, besid
       <div className={css.wireBox} ref={box}>
         {column(lefts, 'from')}
         {beside && column(beside.slice(0, limit), 'from', extra)}
-        <svg width={Math.max(0, width - 2 * node - extra)} height={height} aria-hidden="true">
+        <svg width={Math.max(0, width - node - end - extra)} height={height} aria-hidden="true">
           {width > 0 && wires.filter((w) => w.from < lefts.length && w.to < rights.length).map((w, i) => {
-            const span = width - 2 * node - extra
+            const span = width - node - end - extra
             const a = y(lefts.length, w.from)
             const b = y(rights.length, w.to)
             const size = Math.abs(w.weight) / top

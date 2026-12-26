@@ -2,13 +2,17 @@
 
 **[visualmachines.app](https://visualmachines.app)**: see inside a language model. Type a few letters, follow every number that leads to the next guess, change the weights, train it, or bring a model of your own. Everything runs in your browser.
 
+[![Watch the demo: a Christmas message machine writes a greeting, then shows step by step how it guesses](docs/demo-poster.png)](docs/demo.mp4)
+
+Watch the demo (1 minute): [docs/demo.mp4](docs/demo.mp4)
+
 The small machines are the ones built step by step in [LLM from scratch](https://ebotwe.dev/writing/series/llm-from-scratch), up to **Sankofa-8** and a small transformer.
 
 ## What you can do
 
 - Watch each step: cards, places, who looks at whom, heads, scores, shares and the pick.
-- Drag any weight and see the guesses change. Train the card machines in the page.
-- Upload one of our `.json` machines, or a downloaded model (GPT-2, GPT-Neo and Gemma 3 text styles). See [Bring your own model](https://visualmachines.app/docs).
+- Drag any weight and see the guesses change. Press **Watch it train** to follow the training of any lesson machine, step by step.
+- Upload one of our `.json` machines, or a downloaded model (GPT-2, GPT-Neo and Gemma 3 text styles). See [Bring your own model](https://visualmachines.app/docs#your-own).
 - Fetch a small ready-to-try model. Its files come straight from Hugging Face to your browser.
 
 ## Run it
@@ -38,6 +42,7 @@ pnpm build           # static site in out/
 | `app/` | The pages (`/` and `/docs`) |
 | `public/lessons/` | The lessons: one JSON file each, and `index.json` listing them |
 | `public/models.json` | The models that are ready to try |
+| `training/` | The scripts that train the machine that writes and answers, and the two Christmas message machines |
 | `tests/` | Tests, and the articles' numbers to compare against |
 
 ## Lessons

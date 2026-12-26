@@ -49,7 +49,7 @@ export function useGuide() {
 
 export function GuideLink({ read, onOpen, className }: { read: boolean; onOpen: () => void; className: string }) {
   return (
-    <a className={className} data-first={!read} href="/docs" target="_blank" rel="noreferrer" onClick={onOpen} onAuxClick={onOpen}>
+    <a className={className} data-first={!read} href="/docs#your-own" target="_blank" rel="noreferrer" onClick={onOpen} onAuxClick={onOpen}>
       {read ? 'How to bring your own model' : 'First, read how to bring your own model'}<span className={css.srOnly}> (opens in a new tab)</span>
       {!read && <small>Only some files can be used. Uploading opens up once you have looked.</small>}
     </a>

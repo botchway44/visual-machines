@@ -39,7 +39,7 @@ export function Numbers({ title, note, rows, from = 1, max }: { title?: string; 
           <tbody>
             {rows.map((row, i) => (
               <tr key={i} className={`${row.strong ? css.strong : ''} ${row.faded ? css.faded : ''}`} style={step(i)}>
-                <th scope="row">{row.name}</th>
+                <th scope="row">{typeof row.name === 'string' && row.name.length > 8 ? <span className={css.longName}>{row.name}</span> : row.name}</th>
                 {row.values.map((v, d) => (
                   <td key={d} style={{ background: heat(v, top) }}>
                     <Num value={v} label={`${row.said}, number ${from + d}: ${num(v)}`} open={row.open && (() => row.open!(d))} />

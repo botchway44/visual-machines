@@ -1,0 +1,119 @@
+/* The docs page. One colour, the lab's accent blue; everything else is the site's ink and grey. */
+.page {
+  --accent: #2d5e9d;
+  /* the grey of the site, a little stronger, because it is used small and on tints here */
+  --soft: color-mix(in srgb, var(--color-muted) 82%, var(--color-ink));
+  line-height: 1.6;
+  overflow-wrap: break-word;
+}
+@media (prefers-color-scheme: dark) {
+  .page { --accent: #6fa8f0; }
+}
+/* the contents glide to their section; globals.css turns this off for readers who ask for less motion */
+html:has(.page) { scroll-behavior: smooth; }
+
+.unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.out { color: var(--accent); text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--accent) 45%, transparent); text-underline-offset: 3px; transition: text-decoration-color 0.15s; }
+.out:hover { text-decoration-color: var(--accent); }
+.arrow { display: inline-block; font-size: 0.85em; transition: translate 0.15s; }
+.out:hover .arrow { translate: 1px -1px; }
+.page p { margin: 0.75rem 0; }
+.page code { font-family: var(--font-geist-mono), ui-monospace, monospace; font-size: 0.875em; }
+.page :not(pre) > code { background: color-mix(in srgb, var(--color-ink) 7%, transparent); border-radius: 4px; padding: 0.05em 0.3em; overflow-wrap: anywhere; }
+
+/* the back link stays above the title and scrolls away with the page */
+.back { display: inline-flex; align-items: center; gap: 0.5rem; min-height: 2.75rem; padding-right: 0.6rem; color: var(--color-muted); transition: color 0.15s; }
+.back svg { transition: translate 0.15s; }
+.back:hover { color: var(--accent); }
+.back:hover svg { translate: -2px 0; }
+
+/* ---------- the top ---------- */
+.hero { padding: 0.5rem 0 0.25rem; }
+.hero h1 { font-size: clamp(1.6rem, 6vw, 2.4rem); line-height: 1.15; font-weight: 600; letter-spacing: -0.025em; text-wrap: balance; }
+.hero p { font-size: 1.05rem; max-width: 36rem; color: var(--soft); }
+.actions { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-top: 1.25rem; }
+.actions a { display: inline-flex; align-items: center; min-height: 2.75rem; padding: 0 1.1rem; border-radius: 10px; border: 1px solid var(--color-line); font-weight: 500; transition: border-color 0.15s, opacity 0.15s; }
+.actions a:hover { border-color: var(--color-ink); }
+.actions a:first-child { background: var(--color-ink); color: var(--color-paper); border-color: var(--color-ink); }
+.actions a:first-child:hover { opacity: 0.85; }
+
+/* ---------- contents ---------- */
+.toc { margin-top: 2.5rem; }
+.toc h2 { font-size: 0.8125rem; font-weight: 500; color: var(--soft); margin-bottom: 0.4rem; }
+.toc ul, .lessons { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 2rem; list-style: none; padding: 0; }
+.toc li, .lessons li { border-top: 1px solid var(--color-line); }
+.toc a { display: block; padding: 0.6rem 0; }
+.toc b { display: block; font-weight: 500; transition: color 0.15s; }
+.toc a:hover b { color: var(--accent); }
+.toc span { display: block; font-size: 0.8125rem; color: var(--soft); line-height: 1.4; }
+@media (max-width: 640px) {
+  .toc ul, .lessons { grid-template-columns: minmax(0, 1fr); }
+  /* on a phone the titles say enough, and the page starts sooner */
+  .toc span { display: none; }
+  .toc a { padding: 0.65rem 0; }
+}
+
+/* ---------- sections ---------- */
+.section { margin-top: 4rem; scroll-margin-top: 1.5rem; }
+.section > h2 { font-size: 1.5rem; font-weight: 600; letter-spacing: -0.02em; line-height: 1.25; margin-bottom: 0.75rem; }
+.page h3 { scroll-margin-top: 1rem; font-size: 1.0625rem; font-weight: 600; margin: 2.25rem 0 0.5rem; }
+
+.steps { list-style: none; padding: 0; counter-reset: step; }
+.steps > li { counter-increment: step; position: relative; padding: 0.1rem 0 0.1rem 2.75rem; margin: 0.9rem 0; min-height: 2rem; }
+.steps > li::before { content: counter(step); position: absolute; left: 0; top: 0; display: grid; place-items: center; width: 1.75rem; height: 1.75rem; border-radius: 50%; border: 1px solid var(--color-line); color: var(--accent); font-weight: 600; font-size: 0.8125rem; }
+.steps b { font-weight: 600; }
+
+.list { padding-left: 1.25rem; list-style: disc; }
+.list li { margin: 0.3rem 0; }
+.list li::marker { color: var(--soft); }
+
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: 0.75rem; margin: 1rem 0; }
+.card { display: block; border: 1px solid var(--color-line); border-radius: 12px; padding: 0.75rem 1rem 0.9rem; }
+.card { transition: border-color 0.15s; }
+.card:hover { border-color: var(--accent); }
+.card b { display: block; font-weight: 600; }
+.card > span { display: block; font-size: 0.875rem; line-height: 1.5; color: var(--soft); }
+
+.lessons { counter-reset: lesson; margin-top: 1rem; }
+.lessons li { counter-increment: lesson; display: flex; align-items: baseline; }
+.lessons li::before { content: counter(lesson); flex: none; width: 1.9rem; font-family: var(--font-geist-mono), ui-monospace, monospace; font-size: 0.8125rem; color: var(--soft); }
+.lessons a { padding: 0.6rem 0; }
+.lessons li > a:first-of-type { flex: 1; min-width: 0; font-weight: 500; text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--color-muted) 55%, transparent); text-underline-offset: 4px; transition: color 0.15s, text-decoration-color 0.15s; }
+.lessons li > a:first-of-type:hover { color: var(--accent); text-decoration-color: var(--accent); }
+.lessons li > :is(.out, small) { flex: none; padding-left: 0.75rem; font-size: 0.8125rem; }
+.lessons small { color: var(--soft); }
+
+/* ---------- a box that opens: the architecture pictures and the long recipe ---------- */
+.fold { border: 1px solid var(--color-line); border-radius: 12px; margin: 0.6rem 0; overflow: hidden; transition: border-color 0.15s; interpolate-size: allow-keywords; }
+.fold:hover { border-color: color-mix(in srgb, var(--color-ink) 35%, var(--color-line)); }
+.fold summary { display: flex; align-items: center; justify-content: space-between; gap: 1rem; cursor: pointer; list-style: none; padding: 0.7rem 1rem; -webkit-tap-highlight-color: transparent; }
+.fold summary::-webkit-details-marker { display: none; }
+.fold summary:focus-visible { outline: 2px solid var(--color-ink); outline-offset: -2px; border-radius: 12px; }
+.fold summary b { display: block; font-weight: 600; }
+.fold summary small { display: block; font-size: 0.8125rem; color: var(--soft); line-height: 1.4; }
+.fold summary svg { flex: none; color: var(--color-muted); transition: rotate 0.2s; }
+.fold[open] summary svg { rotate: 180deg; }
+/* where the browser can, the box opens smoothly; elsewhere it opens at once */
+.fold::details-content { height: 0; overflow: hidden; transition: height 0.25s ease, content-visibility 0.25s; transition-behavior: allow-discrete; }
+.fold[open]::details-content { height: auto; }
+.fold > div { padding: 0.5rem 0.6rem 1.1rem; }
+.fold > div:has(> .code) { padding: 0; }
+.fold .code { margin: 0; border-width: 1px 0 0; border-radius: 0; }
+@media (prefers-reduced-motion: reduce) {
+  .fold::details-content, .fold summary svg, .back svg, .arrow { transition: none; }
+}
+
+.note { border-left: 2px solid var(--accent); padding: 0.1rem 0 0.1rem 1rem; color: var(--soft); }
+.note b { color: var(--color-ink); }
+
+/* ---------- code ---------- */
+.code { margin: 1rem 0; border: 1px solid var(--color-line); border-radius: 12px; overflow: hidden; background: color-mix(in srgb, var(--color-ink) 4%, transparent); }
+.code figcaption { padding: 0.35rem 0.9rem; border-bottom: 1px solid var(--color-line); font-size: 0.75rem; color: var(--soft); }
+.code pre { margin: 0; padding: 0.8rem 0.9rem; overflow: auto; max-height: 44rem; font-size: 0.8125rem; line-height: 1.55; letter-spacing: 0; }
+.code pre:focus-visible { outline: 2px solid var(--color-ink); outline-offset: -2px; }
+.code pre code { font-size: 1em; font-variant-ligatures: none; }
+.key { color: var(--accent); }
+.string { color: var(--color-ink); }
+.number { color: var(--color-ink); }
+.word { color: var(--color-ink); }
+.comment { color: var(--soft); font-style: italic; }

@@ -31,6 +31,8 @@ export type Do = {
   /** "add": add only when the machine has this, otherwise the second list takes the place of the first */
   keep?: string
   say?: string
+  /** a step inside a block: which of the recipe's "parts" shows its numbers */
+  part?: string
   /** "grid": the file stores this grid as out by in (PyTorch's Linear), so it is turned round on reading */
   turned?: boolean
   /** "look": how far back each block looks. `each` is a list in config.json with a kind for every block;
@@ -47,6 +49,8 @@ export type Recipe = {
   words: string
   /** titles and sentences for the screen of a downloaded model, in place of the ones in lib/wording/real.json */
   wording?: Record<string, string>
+  /** the pages of the walk that look inside a block, in order */
+  parts?: { key: string; title: string; note?: string }[]
   start: Do[]
   block: Do[]
   end: Do[]
@@ -95,6 +99,8 @@ export function validateRecipe(json: unknown): string | null {
       if (step.do === 'turn' && !Array.isArray(r.turnBase)) return `${at} needs "turnBase" in the recipe.`
     }
   }
+  if (r.parts !== undefined && !(Array.isArray(r.parts) && r.parts.every((p) => typeof p?.key === 'string' && typeof p.title === 'string')))
+    return 'Every entry of "parts" needs "key" and "title" as text.'
   if (r.start![0]?.do !== 'card' || !r.start![0].table) return 'The first step of "start" must be "card", with a "table".'
   if (typeof r.score?.in !== 'string' || !Array.isArray(r.score.with)) return 'The recipe needs "score": { "in": a list, "with": the grids of answer cards }.'
   return null
@@ -151,7 +157,7 @@ export type Pass = {
   /** every list after the start steps, one per piece */
   start: Lists
   /** for each block: what came in, and every list it made */
-  blocks: { lists: Lists; looks: number[][][] }[]
+  blocks: { lists: Lists; looks: number[][][]; trace: Made[] }[]
   /** the list the scores were made from */
   last: Nums
   scores: Float64Array
@@ -259,7 +265,7 @@ export function run(machine: Machine, ids: number[], memory: Memory = emptyMemor
   }
   const has = (name: string) => machine.tensors.has(`${name}.weight`) || !!machine.flags?.has(name)
 
-  const steps = (list: Do[], lists: Lists, block: number, looks: number[][][]) => {
+  const steps = (list: Do[], lists: Lists, block: number, looks: number[][][], trace?: Made[]) => {
     list.forEach((step, at) => {
       const name = (n: string) => n.replace('{b}', String(block))
       if (step.if && !has(name(step.if))) return
@@ -270,7 +276,11 @@ export function run(machine: Machine, ids: number[], memory: Memory = emptyMemor
       }
       const input = () => read(step.in as string)
       const named = step.with ? name(step.with) : ''
-      const put = (value: Nums[]) => { lists[step.out as string] = value }
+      const put = (value: Nums[]) => {
+        // what the newest piece got from this step, and for an addition, the two lists that went in
+        if (trace) trace.push({ part: step.part, say: step.say, list: value[value.length - 1], from: step.do === 'add' ? (step.in as string[]).map((n) => lists[n][lists[n].length - 1]) : undefined })
+        lists[step.out as string] = value
+      }
       switch (step.do) {
         case 'card':
         case 'place': {
@@ -396,9 +406,10 @@ export function run(machine: Machine, ids: number[], memory: Memory = emptyMemor
     const input = lists.x
     const made: Lists = { x: input }
     const looks: number[][][] = []
-    steps(recipe.block, made, b, looks)
+    const trace: Made[] = []
+    steps(recipe.block, made, b, looks, trace)
     lists.x = made.x
-    return { lists: { ...made, input }, looks }
+    return { lists: { ...made, input }, looks, trace }
   })
   steps(recipe.end, lists, 0, [])
   memory.length += ids.length
@@ -418,7 +429,18 @@ export function run(machine: Machine, ids: number[], memory: Memory = emptyMemor
   return { start, blocks, last, scores }
 }
 
+/** One step inside a block, for one piece: what it did and the list it made. */
+export type Made = { part?: string; say?: string; list: Nums; from?: Nums[] }
+
 export type Step = {
+  /** [block]: every step inside it, for this piece */
+  inside: Made[][]
+  /** the list this piece started with: its card */
+  first?: Nums
+  /** this piece's list as it leaves each block */
+  states: Nums[]
+  /** [block]: what this piece hands to the ones that look at it */
+  contents: (Nums | undefined)[]
   last: Nums
   scores: Float64Array
   /** [block][head]: how much the newest piece looks at each piece so far */
@@ -430,7 +452,10 @@ export function reader(machine: Machine) {
   let memory = emptyMemory()
   const read = (id: number): Step => {
     const pass = run(machine, [id], memory)
-    return { last: pass.last, scores: pass.scores, looks: pass.blocks.flatMap((b) => (b.looks.length ? [b.looks.map((head) => head[0])] : [])) }
+    const seen = Array.from(memory.seen)
+    const states = pass.blocks.map((b) => b.lists.x[0])
+    const contents = pass.blocks.map((_, b) => seen.find(([key]) => key.startsWith(`${b}:`))?.[1].contents.at(-1))
+    return { inside: pass.blocks.map((b) => b.trace), states, contents, first: pass.start.x?.[0], last: pass.last, scores: pass.scores, looks: pass.blocks.flatMap((b) => (b.looks.length ? [b.looks.map((head) => head[0])] : [])) }
   }
   /** forget every piece after the first `keep`, so only what changed is read again */
   const rewind = (keep: number) => {

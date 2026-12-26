@@ -13,7 +13,7 @@ type Props = {
   onOne: () => void
 }
 
-function Line({ values, label, format }: { values: number[]; label: string; format: (v: number) => string }) {
+export function Line({ values, label, format }: { values: number[]; label: string; format: (v: number) => string }) {
   const max = Math.max(...values, 1e-9)
   const points = values.map((v, i) => `${(i / Math.max(1, values.length - 1)) * 100},${38 - (v / max) * 36}`).join(' ')
   return (

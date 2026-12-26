@@ -1,0 +1,631 @@
+What the machine "Transformer that writes and answers" read.
+Made by training/write_and_answer.py, start 4. Words: sam ann tom cat dog hen pig rat ant . ? has a the sat ran on to mat bed box
+
+1. SENTENCES: 8,000 steps of 32, drawn from 12,000 like these. The first 300:
+
+ann has a cat . tom has a dog . tom has a dog .
+the cat ran to the mat . the rat sat on the box .
+sam has a dog . tom has a pig . sam has a dog .
+tom has a hen . sam has a cat . tom has a hen .
+sam has a hen . ann has a ant . the ant sat on the bed .
+sam has a ant . ann has a rat . ann has a rat .
+tom has a pig . ann has a cat . tom has a pig .
+sam has a ant . ann has a pig . ann has a pig .
+tom has a pig . sam has a dog . tom has a pig .
+ann has a cat . sam has a hen . sam has a hen .
+ann has a rat . tom has a dog . ann has a rat .
+ann has a dog . sam has a ant . sam has a ant .
+the ant sat on the bed . the cat ran to the mat .
+ann has a pig . tom has a ant . tom has a ant .
+sam has a dog . tom has a ant . the dog sat on the mat .
+tom has a hen . ann has a pig . ann has a pig .
+tom has a cat . sam has a hen . tom has a cat .
+ann has a cat . sam has a rat . ann has a cat .
+sam has a cat . ann has a hen . ann has a hen .
+tom has a ant . sam has a rat . the rat ran to the bed .
+tom has a cat . ann has a dog . ann has a dog .
+sam has a ant . ann has a rat . sam has a ant .
+sam has a hen . ann has a pig . ann has a pig .
+tom has a dog . sam has a pig . tom has a dog .
+sam has a ant . ann has a rat . sam has a ant .
+ann has a ant . sam has a hen . ann has a ant .
+the dog ran to the bed . the ant sat on the bed .
+tom has a rat . sam has a hen . sam has a hen .
+tom has a pig . ann has a hen . the pig sat on the box .
+tom has a cat . sam has a rat . tom has a cat .
+tom has a pig . ann has a ant . ann has a ant .
+tom has a ant . ann has a rat . the rat ran to the mat .
+tom has a pig . ann has a hen . ann has a hen .
+ann has a pig . tom has a hen . the hen sat on the bed .
+ann has a rat . tom has a pig . the rat ran to the mat .
+ann has a dog . sam has a pig . sam has a pig .
+tom has a rat . ann has a hen . ann has a hen .
+ann has a rat . tom has a pig . tom has a pig .
+tom has a dog . sam has a cat . the cat ran to the mat .
+the hen ran to the box . the ant sat on the bed .
+the rat sat on the bed . the hen ran to the box .
+tom has a rat . ann has a hen . ann has a hen .
+tom has a pig . ann has a cat . tom has a pig .
+sam has a hen . ann has a pig . sam has a hen .
+ann has a hen . sam has a cat . the cat ran to the bed .
+the dog sat on the bed . the ant ran to the bed .
+sam has a dog . tom has a hen . tom has a hen .
+the rat sat on the mat . the pig ran to the bed .
+ann has a cat . tom has a rat . ann has a cat .
+sam has a ant . ann has a cat . sam has a ant .
+tom has a cat . ann has a dog . the cat ran to the mat .
+tom has a pig . sam has a dog . sam has a dog .
+sam has a pig . tom has a dog . sam has a pig .
+ann has a rat . sam has a ant . sam has a ant .
+ann has a ant . tom has a rat . ann has a ant .
+sam has a rat . ann has a dog . ann has a dog .
+tom has a rat . ann has a hen . the hen sat on the bed .
+tom has a ant . sam has a dog . the dog sat on the box .
+sam has a hen . ann has a cat . sam has a hen .
+tom has a rat . sam has a hen . tom has a rat .
+tom has a dog . sam has a ant . tom has a dog .
+tom has a rat . ann has a pig . ann has a pig .
+tom has a pig . sam has a hen . tom has a pig .
+tom has a hen . sam has a dog . the dog ran to the bed .
+ann has a ant . tom has a rat . tom has a rat .
+tom has a ant . ann has a dog . ann has a dog .
+the dog ran to the box . the rat sat on the bed .
+sam has a hen . ann has a dog . sam has a hen .
+sam has a pig . ann has a rat . sam has a pig .
+ann has a hen . tom has a ant . tom has a ant .
+ann has a pig . sam has a hen . ann has a pig .
+sam has a ant . ann has a pig . the pig sat on the mat .
+ann has a cat . sam has a ant . ann has a cat .
+sam has a pig . tom has a ant . sam has a pig .
+tom has a dog . ann has a hen . the hen ran to the box .
+tom has a cat . sam has a hen . sam has a hen .
+tom has a hen . ann has a pig . ann has a pig .
+tom has a rat . sam has a pig . sam has a pig .
+ann has a rat . tom has a pig . tom has a pig .
+tom has a dog . ann has a ant . the dog ran to the mat .
+ann has a rat . sam has a ant . the ant ran to the bed .
+the rat sat on the mat . the pig ran to the box .
+tom has a pig . sam has a dog . tom has a pig .
+tom has a pig . ann has a rat . tom has a pig .
+ann has a pig . sam has a hen . the pig sat on the bed .
+ann has a ant . tom has a hen . tom has a hen .
+sam has a pig . ann has a hen . sam has a pig .
+ann has a hen . sam has a dog . sam has a dog .
+sam has a cat . ann has a hen . sam has a cat .
+ann has a rat . sam has a cat . ann has a rat .
+tom has a ant . sam has a rat . sam has a rat .
+tom has a dog . sam has a ant . tom has a dog .
+sam has a pig . tom has a cat . tom has a cat .
+sam has a pig . tom has a dog . tom has a dog .
+the cat sat on the box . the ant sat on the mat .
+tom has a ant . sam has a rat . tom has a ant .
+ann has a hen . tom has a cat . ann has a hen .
+the ant ran to the bed . the dog ran to the mat .
+ann has a cat . tom has a ant . the ant ran to the bed .
+tom has a ant . sam has a hen . sam has a hen .
+tom has a rat . sam has a cat . sam has a cat .
+the ant sat on the bed . the hen ran to the bed .
+tom has a rat . sam has a cat . sam has a cat .
+tom has a dog . ann has a rat . the dog sat on the mat .
+tom has a pig . ann has a hen . ann has a hen .
+sam has a rat . ann has a cat . sam has a rat .
+the rat ran to the bed . the rat ran to the box .
+tom has a hen . ann has a cat . tom has a hen .
+ann has a cat . tom has a rat . tom has a rat .
+tom has a ant . ann has a cat . tom has a ant .
+ann has a hen . tom has a dog . the hen sat on the mat .
+the ant sat on the bed . the dog sat on the box .
+tom has a hen . ann has a dog . the dog ran to the box .
+sam has a hen . tom has a rat . sam has a hen .
+tom has a ant . ann has a cat . ann has a cat .
+ann has a ant . sam has a hen . sam has a hen .
+tom has a pig . ann has a rat . the rat sat on the box .
+tom has a cat . sam has a rat . sam has a rat .
+sam has a pig . tom has a cat . tom has a cat .
+the hen ran to the bed . the hen ran to the box .
+ann has a rat . sam has a cat . sam has a cat .
+tom has a rat . ann has a hen . tom has a rat .
+tom has a dog . ann has a ant . the dog ran to the mat .
+ann has a dog . tom has a hen . ann has a dog .
+tom has a rat . ann has a hen . tom has a rat .
+sam has a pig . tom has a ant . tom has a ant .
+tom has a dog . ann has a pig . tom has a dog .
+sam has a hen . ann has a ant . sam has a hen .
+tom has a ant . sam has a dog . sam has a dog .
+ann has a rat . sam has a ant . ann has a rat .
+sam has a pig . ann has a cat . sam has a pig .
+tom has a pig . sam has a ant . sam has a ant .
+ann has a cat . sam has a ant . the cat sat on the bed .
+tom has a rat . sam has a hen . sam has a hen .
+sam has a rat . ann has a hen . sam has a rat .
+the dog sat on the box . the dog sat on the box .
+sam has a cat . tom has a rat . tom has a rat .
+ann has a hen . sam has a pig . ann has a hen .
+ann has a hen . sam has a ant . ann has a hen .
+the hen ran to the box . the ant sat on the box .
+tom has a ant . sam has a pig . the ant ran to the box .
+sam has a pig . tom has a rat . the pig ran to the bed .
+sam has a hen . ann has a rat . sam has a hen .
+the cat ran to the box . the ant ran to the box .
+sam has a pig . tom has a ant . tom has a ant .
+sam has a ant . tom has a hen . tom has a hen .
+sam has a dog . tom has a pig . the dog sat on the bed .
+tom has a cat . ann has a rat . tom has a cat .
+ann has a cat . tom has a rat . ann has a cat .
+ann has a pig . tom has a hen . tom has a hen .
+sam has a hen . ann has a dog . sam has a hen .
+tom has a rat . sam has a hen . sam has a hen .
+ann has a ant . tom has a hen . ann has a ant .
+sam has a dog . ann has a rat . ann has a rat .
+the ant ran to the bed . the dog sat on the bed .
+the ant sat on the bed . the rat sat on the mat .
+tom has a hen . ann has a dog . tom has a hen .
+the rat sat on the bed . the rat sat on the bed .
+tom has a pig . sam has a ant . sam has a ant .
+ann has a ant . sam has a hen . sam has a hen .
+sam has a dog . tom has a pig . sam has a dog .
+tom has a pig . sam has a hen . sam has a hen .
+tom has a ant . ann has a dog . tom has a ant .
+ann has a dog . tom has a cat . ann has a dog .
+sam has a dog . ann has a rat . sam has a dog .
+sam has a ant . tom has a hen . sam has a ant .
+the hen ran to the bed . the rat ran to the bed .
+sam has a pig . ann has a rat . ann has a rat .
+tom has a ant . ann has a cat . tom has a ant .
+the pig sat on the bed . the cat ran to the bed .
+ann has a cat . sam has a pig . sam has a pig .
+ann has a hen . sam has a rat . ann has a hen .
+tom has a rat . sam has a hen . sam has a hen .
+tom has a ant . sam has a rat . sam has a rat .
+tom has a rat . sam has a pig . the rat ran to the box .
+sam has a hen . ann has a ant . sam has a hen .
+tom has a rat . sam has a pig . sam has a pig .
+ann has a pig . sam has a hen . sam has a hen .
+sam has a ant . ann has a rat . ann has a rat .
+ann has a rat . tom has a pig . the rat sat on the box .
+sam has a cat . tom has a rat . sam has a cat .
+tom has a pig . sam has a dog . tom has a pig .
+the cat ran to the box . the ant ran to the bed .
+sam has a hen . tom has a pig . the pig ran to the mat .
+ann has a ant . tom has a rat . tom has a rat .
+the cat sat on the mat . the dog sat on the mat .
+ann has a ant . sam has a rat . ann has a ant .
+tom has a dog . ann has a hen . ann has a hen .
+ann has a rat . sam has a cat . ann has a rat .
+the pig ran to the bed . the dog ran to the mat .
+ann has a cat . sam has a hen . ann has a cat .
+the pig ran to the bed . the dog sat on the mat .
+the cat sat on the bed . the dog ran to the mat .
+ann has a dog . sam has a hen . sam has a hen .
+ann has a hen . sam has a cat . ann has a hen .
+tom has a hen . sam has a pig . tom has a hen .
+tom has a cat . ann has a pig . tom has a cat .
+sam has a cat . tom has a hen . tom has a hen .
+sam has a ant . ann has a cat . sam has a ant .
+ann has a pig . tom has a hen . the hen ran to the mat .
+ann has a hen . sam has a dog . the dog sat on the mat .
+ann has a cat . sam has a hen . sam has a hen .
+ann has a dog . sam has a ant . ann has a dog .
+ann has a cat . tom has a pig . tom has a pig .
+tom has a hen . sam has a ant . sam has a ant .
+tom has a ant . ann has a cat . tom has a ant .
+sam has a pig . tom has a cat . the pig ran to the bed .
+ann has a pig . tom has a cat . the cat ran to the bed .
+ann has a rat . tom has a dog . the rat sat on the box .
+tom has a ant . sam has a dog . sam has a dog .
+tom has a pig . sam has a ant . tom has a pig .
+the ant ran to the box . the dog sat on the bed .
+ann has a ant . tom has a hen . ann has a ant .
+sam has a dog . ann has a rat . the dog ran to the bed .
+tom has a dog . ann has a hen . tom has a dog .
+ann has a cat . tom has a pig . tom has a pig .
+ann has a cat . sam has a pig . ann has a cat .
+tom has a pig . sam has a ant . the ant sat on the mat .
+ann has a ant . sam has a dog . ann has a ant .
+tom has a hen . sam has a ant . sam has a ant .
+tom has a dog . ann has a rat . tom has a dog .
+sam has a cat . tom has a hen . the hen sat on the mat .
+sam has a hen . tom has a rat . sam has a hen .
+ann has a pig . tom has a dog . the dog sat on the box .
+ann has a cat . sam has a hen . the cat sat on the box .
+sam has a hen . ann has a cat . ann has a cat .
+sam has a cat . ann has a hen . sam has a cat .
+sam has a pig . tom has a rat . tom has a rat .
+the dog ran to the bed . the dog ran to the bed .
+tom has a ant . ann has a pig . the ant sat on the mat .
+the pig ran to the box . the cat ran to the box .
+ann has a dog . sam has a ant . the ant sat on the bed .
+the hen ran to the bed . the pig sat on the box .
+ann has a pig . sam has a ant . ann has a pig .
+sam has a pig . tom has a rat . tom has a rat .
+tom has a hen . ann has a ant . the ant sat on the bed .
+sam has a rat . ann has a pig . ann has a pig .
+tom has a hen . ann has a ant . the ant sat on the box .
+the dog sat on the box . the rat ran to the bed .
+tom has a rat . sam has a pig . sam has a pig .
+tom has a cat . ann has a dog . ann has a dog .
+ann has a hen . sam has a pig . sam has a pig .
+tom has a dog . sam has a rat . sam has a rat .
+tom has a dog . sam has a cat . sam has a cat .
+the hen ran to the bed . the cat sat on the bed .
+ann has a hen . tom has a ant . tom has a ant .
+the dog ran to the box . the dog ran to the mat .
+tom has a hen . ann has a ant . ann has a ant .
+tom has a pig . ann has a cat . ann has a cat .
+tom has a pig . ann has a hen . tom has a pig .
+sam has a hen . tom has a rat . tom has a rat .
+tom has a pig . sam has a ant . tom has a pig .
+sam has a pig . tom has a dog . the dog sat on the bed .
+ann has a rat . sam has a ant . sam has a ant .
+ann has a pig . sam has a dog . ann has a pig .
+sam has a rat . ann has a pig . ann has a pig .
+ann has a cat . tom has a dog . ann has a cat .
+ann has a pig . sam has a cat . ann has a pig .
+tom has a pig . ann has a hen . ann has a hen .
+tom has a pig . sam has a hen . sam has a hen .
+tom has a ant . ann has a hen . tom has a ant .
+ann has a hen . tom has a dog . the dog sat on the mat .
+sam has a hen . tom has a ant . tom has a ant .
+the hen sat on the box . the hen sat on the box .
+sam has a dog . tom has a pig . sam has a dog .
+ann has a rat . sam has a pig . ann has a rat .
+the rat sat on the box . the pig ran to the box .
+the pig ran to the mat . the pig ran to the bed .
+sam has a pig . tom has a rat . tom has a rat .
+ann has a dog . sam has a hen . sam has a hen .
+the ant ran to the bed . the rat ran to the box .
+ann has a pig . tom has a dog . ann has a pig .
+ann has a hen . sam has a ant . sam has a ant .
+ann has a pig . tom has a dog . tom has a dog .
+tom has a rat . sam has a ant . sam has a ant .
+ann has a hen . tom has a rat . ann has a hen .
+tom has a cat . ann has a dog . the dog ran to the mat .
+sam has a cat . ann has a hen . ann has a hen .
+sam has a pig . tom has a dog . the pig sat on the box .
+ann has a cat . tom has a rat . tom has a rat .
+tom has a pig . ann has a rat . tom has a pig .
+sam has a hen . tom has a dog . the dog sat on the mat .
+the pig sat on the box . the hen ran to the box .
+sam has a ant . tom has a hen . sam has a ant .
+tom has a hen . ann has a dog . ann has a dog .
+tom has a ant . sam has a hen . sam has a hen .
+ann has a ant . tom has a dog . ann has a ant .
+tom has a cat . sam has a rat . the cat sat on the box .
+tom has a rat . ann has a hen . tom has a rat .
+ann has a pig . tom has a ant . ann has a pig .
+the cat sat on the box . the dog ran to the bed .
+sam has a cat . ann has a rat . sam has a cat .
+ann has a rat . tom has a pig . the pig sat on the mat .
+the rat sat on the box . the dog ran to the mat .
+the hen ran to the box . the dog ran to the box .
+ann has a rat . sam has a hen . sam has a hen .
+the dog ran to the bed . the cat sat on the bed .
+sam has a rat . ann has a pig . sam has a rat .
+ann has a pig . sam has a ant . sam has a ant .
+ann has a hen . sam has a pig . the pig ran to the bed .
+
+2. QUESTIONS: then both questions about each of these 140 stories, mixed with sentences.
+
+tom has a pig . sam has a hen . tom ? pig .
+tom has a pig . sam has a hen . sam ? hen .
+sam has a hen . ann has a cat . sam ? hen .
+sam has a hen . ann has a cat . ann ? cat .
+sam has a dog . ann has a ant . sam ? dog .
+sam has a dog . ann has a ant . ann ? ant .
+ann has a hen . tom has a cat . ann ? hen .
+ann has a hen . tom has a cat . tom ? cat .
+ann has a pig . tom has a cat . ann ? pig .
+ann has a pig . tom has a cat . tom ? cat .
+tom has a cat . ann has a rat . tom ? cat .
+tom has a cat . ann has a rat . ann ? rat .
+sam has a hen . ann has a ant . sam ? hen .
+sam has a hen . ann has a ant . ann ? ant .
+tom has a ant . ann has a hen . tom ? ant .
+tom has a ant . ann has a hen . ann ? hen .
+sam has a hen . tom has a rat . sam ? hen .
+sam has a hen . tom has a rat . tom ? rat .
+tom has a pig . ann has a hen . tom ? pig .
+tom has a pig . ann has a hen . ann ? hen .
+ann has a dog . sam has a pig . ann ? dog .
+ann has a dog . sam has a pig . sam ? pig .
+ann has a rat . tom has a dog . ann ? rat .
+ann has a rat . tom has a dog . tom ? dog .
+sam has a hen . tom has a cat . sam ? hen .
+sam has a hen . tom has a cat . tom ? cat .
+sam has a pig . ann has a cat . sam ? pig .
+sam has a pig . ann has a cat . ann ? cat .
+tom has a pig . sam has a ant . tom ? pig .
+tom has a pig . sam has a ant . sam ? ant .
+sam has a dog . tom has a pig . sam ? dog .
+sam has a dog . tom has a pig . tom ? pig .
+sam has a hen . tom has a dog . sam ? hen .
+sam has a hen . tom has a dog . tom ? dog .
+ann has a rat . sam has a hen . ann ? rat .
+ann has a rat . sam has a hen . sam ? hen .
+ann has a hen . sam has a rat . ann ? hen .
+ann has a hen . sam has a rat . sam ? rat .
+tom has a cat . ann has a dog . tom ? cat .
+tom has a cat . ann has a dog . ann ? dog .
+sam has a ant . tom has a hen . sam ? ant .
+sam has a ant . tom has a hen . tom ? hen .
+tom has a dog . ann has a rat . tom ? dog .
+tom has a dog . ann has a rat . ann ? rat .
+sam has a ant . ann has a pig . sam ? ant .
+sam has a ant . ann has a pig . ann ? pig .
+sam has a pig . ann has a rat . sam ? pig .
+sam has a pig . ann has a rat . ann ? rat .
+sam has a pig . ann has a hen . sam ? pig .
+sam has a pig . ann has a hen . ann ? hen .
+ann has a rat . sam has a pig . ann ? rat .
+ann has a rat . sam has a pig . sam ? pig .
+ann has a cat . tom has a dog . ann ? cat .
+ann has a cat . tom has a dog . tom ? dog .
+tom has a ant . sam has a hen . tom ? ant .
+tom has a ant . sam has a hen . sam ? hen .
+ann has a hen . sam has a pig . ann ? hen .
+ann has a hen . sam has a pig . sam ? pig .
+sam has a pig . tom has a ant . sam ? pig .
+sam has a pig . tom has a ant . tom ? ant .
+sam has a pig . ann has a ant . sam ? pig .
+sam has a pig . ann has a ant . ann ? ant .
+ann has a hen . sam has a dog . ann ? hen .
+ann has a hen . sam has a dog . sam ? dog .
+ann has a pig . sam has a dog . ann ? pig .
+ann has a pig . sam has a dog . sam ? dog .
+ann has a rat . sam has a cat . ann ? rat .
+ann has a rat . sam has a cat . sam ? cat .
+ann has a dog . tom has a rat . ann ? dog .
+ann has a dog . tom has a rat . tom ? rat .
+ann has a cat . tom has a rat . ann ? cat .
+ann has a cat . tom has a rat . tom ? rat .
+ann has a hen . tom has a rat . ann ? hen .
+ann has a hen . tom has a rat . tom ? rat .
+ann has a ant . tom has a pig . ann ? ant .
+ann has a ant . tom has a pig . tom ? pig .
+tom has a dog . ann has a pig . tom ? dog .
+tom has a dog . ann has a pig . ann ? pig .
+tom has a ant . sam has a rat . tom ? ant .
+tom has a ant . sam has a rat . sam ? rat .
+sam has a hen . ann has a pig . sam ? hen .
+sam has a hen . ann has a pig . ann ? pig .
+sam has a pig . tom has a rat . sam ? pig .
+sam has a pig . tom has a rat . tom ? rat .
+tom has a rat . ann has a hen . tom ? rat .
+tom has a rat . ann has a hen . ann ? hen .
+sam has a rat . ann has a pig . sam ? rat .
+sam has a rat . ann has a pig . ann ? pig .
+tom has a hen . sam has a cat . tom ? hen .
+tom has a hen . sam has a cat . sam ? cat .
+ann has a hen . tom has a ant . ann ? hen .
+ann has a hen . tom has a ant . tom ? ant .
+sam has a ant . ann has a hen . sam ? ant .
+sam has a ant . ann has a hen . ann ? hen .
+ann has a cat . tom has a hen . ann ? cat .
+ann has a cat . tom has a hen . tom ? hen .
+tom has a hen . ann has a ant . tom ? hen .
+tom has a hen . ann has a ant . ann ? ant .
+sam has a cat . tom has a rat . sam ? cat .
+sam has a cat . tom has a rat . tom ? rat .
+sam has a dog . ann has a rat . sam ? dog .
+sam has a dog . ann has a rat . ann ? rat .
+tom has a hen . ann has a cat . tom ? hen .
+tom has a hen . ann has a cat . ann ? cat .
+sam has a cat . tom has a pig . sam ? cat .
+sam has a cat . tom has a pig . tom ? pig .
+ann has a ant . sam has a hen . ann ? ant .
+ann has a ant . sam has a hen . sam ? hen .
+sam has a rat . tom has a hen . sam ? rat .
+sam has a rat . tom has a hen . tom ? hen .
+sam has a rat . tom has a ant . sam ? rat .
+sam has a rat . tom has a ant . tom ? ant .
+tom has a dog . ann has a hen . tom ? dog .
+tom has a dog . ann has a hen . ann ? hen .
+tom has a cat . sam has a pig . tom ? cat .
+tom has a cat . sam has a pig . sam ? pig .
+tom has a hen . ann has a pig . tom ? hen .
+tom has a hen . ann has a pig . ann ? pig .
+ann has a pig . tom has a hen . ann ? pig .
+ann has a pig . tom has a hen . tom ? hen .
+tom has a cat . sam has a hen . tom ? cat .
+tom has a cat . sam has a hen . sam ? hen .
+sam has a dog . tom has a cat . sam ? dog .
+sam has a dog . tom has a cat . tom ? cat .
+sam has a hen . tom has a pig . sam ? hen .
+sam has a hen . tom has a pig . tom ? pig .
+tom has a ant . ann has a rat . tom ? ant .
+tom has a ant . ann has a rat . ann ? rat .
+tom has a dog . ann has a ant . tom ? dog .
+tom has a dog . ann has a ant . ann ? ant .
+sam has a pig . tom has a cat . sam ? pig .
+sam has a pig . tom has a cat . tom ? cat .
+sam has a hen . tom has a ant . sam ? hen .
+sam has a hen . tom has a ant . tom ? ant .
+ann has a cat . tom has a pig . ann ? cat .
+ann has a cat . tom has a pig . tom ? pig .
+tom has a dog . sam has a cat . tom ? dog .
+tom has a dog . sam has a cat . sam ? cat .
+ann has a pig . sam has a ant . ann ? pig .
+ann has a pig . sam has a ant . sam ? ant .
+ann has a hen . tom has a dog . ann ? hen .
+ann has a hen . tom has a dog . tom ? dog .
+ann has a dog . sam has a ant . ann ? dog .
+ann has a dog . sam has a ant . sam ? ant .
+tom has a hen . sam has a rat . tom ? hen .
+tom has a hen . sam has a rat . sam ? rat .
+sam has a cat . ann has a hen . sam ? cat .
+sam has a cat . ann has a hen . ann ? hen .
+sam has a ant . ann has a rat . sam ? ant .
+sam has a ant . ann has a rat . ann ? rat .
+tom has a rat . ann has a pig . tom ? rat .
+tom has a rat . ann has a pig . ann ? pig .
+ann has a pig . sam has a hen . ann ? pig .
+ann has a pig . sam has a hen . sam ? hen .
+sam has a rat . ann has a dog . sam ? rat .
+sam has a rat . ann has a dog . ann ? dog .
+tom has a rat . sam has a cat . tom ? rat .
+tom has a rat . sam has a cat . sam ? cat .
+tom has a pig . sam has a dog . tom ? pig .
+tom has a pig . sam has a dog . sam ? dog .
+ann has a rat . tom has a pig . ann ? rat .
+ann has a rat . tom has a pig . tom ? pig .
+ann has a pig . sam has a rat . ann ? pig .
+ann has a pig . sam has a rat . sam ? rat .
+sam has a dog . tom has a ant . sam ? dog .
+sam has a dog . tom has a ant . tom ? ant .
+tom has a ant . sam has a dog . tom ? ant .
+tom has a ant . sam has a dog . sam ? dog .
+ann has a cat . sam has a dog . ann ? cat .
+ann has a cat . sam has a dog . sam ? dog .
+sam has a cat . ann has a rat . sam ? cat .
+sam has a cat . ann has a rat . ann ? rat .
+ann has a cat . sam has a pig . ann ? cat .
+ann has a cat . sam has a pig . sam ? pig .
+ann has a dog . tom has a hen . ann ? dog .
+ann has a dog . tom has a hen . tom ? hen .
+tom has a hen . ann has a dog . tom ? hen .
+tom has a hen . ann has a dog . ann ? dog .
+ann has a dog . sam has a hen . ann ? dog .
+ann has a dog . sam has a hen . sam ? hen .
+sam has a rat . ann has a cat . sam ? rat .
+sam has a rat . ann has a cat . ann ? cat .
+sam has a hen . ann has a rat . sam ? hen .
+sam has a hen . ann has a rat . ann ? rat .
+tom has a ant . ann has a dog . tom ? ant .
+tom has a ant . ann has a dog . ann ? dog .
+ann has a rat . sam has a ant . ann ? rat .
+ann has a rat . sam has a ant . sam ? ant .
+tom has a cat . ann has a pig . tom ? cat .
+tom has a cat . ann has a pig . ann ? pig .
+sam has a hen . ann has a dog . sam ? hen .
+sam has a hen . ann has a dog . ann ? dog .
+tom has a hen . sam has a pig . tom ? hen .
+tom has a hen . sam has a pig . sam ? pig .
+ann has a cat . tom has a ant . ann ? cat .
+ann has a cat . tom has a ant . tom ? ant .
+ann has a ant . sam has a dog . ann ? ant .
+ann has a ant . sam has a dog . sam ? dog .
+tom has a pig . ann has a cat . tom ? pig .
+tom has a pig . ann has a cat . ann ? cat .
+ann has a ant . sam has a rat . ann ? ant .
+ann has a ant . sam has a rat . sam ? rat .
+ann has a hen . sam has a cat . ann ? hen .
+ann has a hen . sam has a cat . sam ? cat .
+sam has a pig . tom has a dog . sam ? pig .
+sam has a pig . tom has a dog . tom ? dog .
+sam has a rat . ann has a hen . sam ? rat .
+sam has a rat . ann has a hen . ann ? hen .
+tom has a cat . sam has a rat . tom ? cat .
+tom has a cat . sam has a rat . sam ? rat .
+tom has a pig . ann has a ant . tom ? pig .
+tom has a pig . ann has a ant . ann ? ant .
+sam has a rat . tom has a dog . sam ? rat .
+sam has a rat . tom has a dog . tom ? dog .
+ann has a hen . tom has a pig . ann ? hen .
+ann has a hen . tom has a pig . tom ? pig .
+ann has a dog . tom has a cat . ann ? dog .
+ann has a dog . tom has a cat . tom ? cat .
+sam has a cat . tom has a hen . sam ? cat .
+sam has a cat . tom has a hen . tom ? hen .
+ann has a cat . sam has a hen . ann ? cat .
+ann has a cat . sam has a hen . sam ? hen .
+sam has a cat . ann has a ant . sam ? cat .
+sam has a cat . ann has a ant . ann ? ant .
+ann has a pig . tom has a ant . ann ? pig .
+ann has a pig . tom has a ant . tom ? ant .
+ann has a ant . tom has a rat . ann ? ant .
+ann has a ant . tom has a rat . tom ? rat .
+sam has a rat . tom has a cat . sam ? rat .
+sam has a rat . tom has a cat . tom ? cat .
+tom has a rat . sam has a pig . tom ? rat .
+tom has a rat . sam has a pig . sam ? pig .
+tom has a dog . sam has a pig . tom ? dog .
+tom has a dog . sam has a pig . sam ? pig .
+ann has a cat . sam has a rat . ann ? cat .
+ann has a cat . sam has a rat . sam ? rat .
+tom has a rat . sam has a ant . tom ? rat .
+tom has a rat . sam has a ant . sam ? ant .
+tom has a hen . sam has a dog . tom ? hen .
+tom has a hen . sam has a dog . sam ? dog .
+sam has a dog . tom has a hen . sam ? dog .
+sam has a dog . tom has a hen . tom ? hen .
+sam has a dog . tom has a rat . sam ? dog .
+sam has a dog . tom has a rat . tom ? rat .
+tom has a pig . ann has a rat . tom ? pig .
+tom has a pig . ann has a rat . ann ? rat .
+tom has a dog . sam has a ant . tom ? dog .
+tom has a dog . sam has a ant . sam ? ant .
+ann has a ant . tom has a dog . ann ? ant .
+ann has a ant . tom has a dog . tom ? dog .
+tom has a hen . sam has a ant . tom ? hen .
+tom has a hen . sam has a ant . sam ? ant .
+ann has a cat . sam has a ant . ann ? cat .
+ann has a cat . sam has a ant . sam ? ant .
+tom has a ant . sam has a pig . tom ? ant .
+tom has a ant . sam has a pig . sam ? pig .
+tom has a dog . sam has a rat . tom ? dog .
+tom has a dog . sam has a rat . sam ? rat .
+ann has a ant . sam has a cat . ann ? ant .
+ann has a ant . sam has a cat . sam ? cat .
+tom has a ant . ann has a cat . tom ? ant .
+tom has a ant . ann has a cat . ann ? cat .
+ann has a pig . sam has a cat . ann ? pig .
+ann has a pig . sam has a cat . sam ? cat .
+sam has a pig . tom has a hen . sam ? pig .
+sam has a pig . tom has a hen . tom ? hen .
+sam has a ant . ann has a cat . sam ? ant .
+sam has a ant . ann has a cat . ann ? cat .
+ann has a pig . tom has a dog . ann ? pig .
+ann has a pig . tom has a dog . tom ? dog .
+tom has a cat . ann has a ant . tom ? cat .
+tom has a cat . ann has a ant . ann ? ant .
+ann has a hen . sam has a ant . ann ? hen .
+ann has a hen . sam has a ant . sam ? ant .
+ann has a ant . tom has a hen . ann ? ant .
+ann has a ant . tom has a hen . tom ? hen .
+tom has a ant . ann has a pig . tom ? ant .
+tom has a ant . ann has a pig . ann ? pig .
+tom has a rat . sam has a hen . tom ? rat .
+tom has a rat . sam has a hen . sam ? hen .
+
+3. NEVER READ: these 40 stories were kept away, to test on.
+
+ann has a ant . sam has a pig .
+sam has a ant . tom has a rat .
+tom has a rat . sam has a dog .
+tom has a rat . ann has a ant .
+ann has a rat . tom has a hen .
+sam has a ant . tom has a dog .
+tom has a pig . sam has a cat .
+tom has a hen . ann has a rat .
+ann has a pig . tom has a rat .
+sam has a ant . tom has a cat .
+tom has a rat . ann has a cat .
+sam has a cat . ann has a pig .
+tom has a pig . sam has a rat .
+sam has a dog . ann has a hen .
+sam has a dog . ann has a cat .
+tom has a rat . ann has a dog .
+ann has a rat . sam has a dog .
+sam has a ant . ann has a dog .
+tom has a cat . ann has a hen .
+sam has a ant . tom has a pig .
+ann has a dog . sam has a rat .
+ann has a rat . tom has a ant .
+sam has a cat . ann has a dog .
+tom has a dog . ann has a cat .
+ann has a rat . tom has a cat .
+ann has a dog . tom has a ant .
+sam has a dog . ann has a pig .
+tom has a cat . sam has a ant .
+sam has a rat . ann has a ant .
+sam has a rat . tom has a pig .
+ann has a dog . tom has a pig .
+tom has a pig . ann has a dog .
+tom has a cat . sam has a dog .
+ann has a ant . tom has a cat .
+tom has a dog . sam has a hen .
+sam has a cat . tom has a dog .
+ann has a dog . sam has a cat .
+sam has a pig . ann has a dog .
+tom has a ant . sam has a cat .
+sam has a cat . tom has a ant .
