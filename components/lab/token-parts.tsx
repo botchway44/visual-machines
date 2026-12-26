@@ -156,6 +156,7 @@ export function tokenParts(props: Props): Part[] {
           <Wires
             leftTitle="asks"
             rightTitle="looks at"
+            byRow={askers.length > 1}
             left={askers.map((i) => ({ name: names[i], value: i + 1, text: `${i + 1}` }))}
             right={names.map((name, j) => ({ name, value: j + 1, text: `${j + 1}` }))}
             wires={askers.flatMap((i, a) =>
