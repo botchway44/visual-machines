@@ -114,7 +114,7 @@ export function RealScreen({ files, onBack }: { files: RealFiles; onBack: () => 
                   <ol>
                     {model.recipe.block.filter((s) => s.say).map((s, i) => {
                       const grid = s.with ? model.shapes[`${s.with.replace('{b}', String(block))}.weight`] : undefined
-                      return <li key={i}><span>{s.say}</span>{grid && <b>{grid.map(count).join(' × ')}</b>}{s.with && <code>{s.with.replace('{b}', String(block))}</code>}</li>
+                      return <li key={i}><span>{s.say}</span>{grid && <b>{(s.flip ? [...grid].reverse() : grid).map(count).join(' × ')}</b>}{s.with && <code>{s.with.replace('{b}', String(block))}</code>}</li>
                     })}
                   </ol>
                 </li>

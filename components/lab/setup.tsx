@@ -161,7 +161,7 @@ export function MachinePicker({ model, base, onChoose, onLoad }: Pick<Props, 'mo
         <div className={css.pickerList} id="pg-machines" data-scroll>
           <button type="button" data-option="" className={css.pickerUpload} onClick={() => chooser.current?.click()}>
             <b>Upload your own weights</b>
-            <span>Our own .json machines, or a model’s three files (a recipe for GPT-2 is built in). They stay in your browser.</span>
+            <span>Our own .json machines, or a model’s three files (recipes for GPT-2 and Gemma 3 are built in). They stay in your browser.</span>
           </button>
           {wrong && <p className={css.note} role="alert">{wrong}</p>}
           <a className={css.pickerHelp} href="/docs" target="_blank" rel="noreferrer">How to bring your own model<span className={css.srOnly}> (opens in a new tab)</span></a>

@@ -81,7 +81,7 @@ export function Files({ model, onLoad, open }: { model: AnyModel; onLoad: (m: An
         onDrop={(e) => { e.preventDefault(); setOver(false); read(e.dataTransfer.files?.[0]) }}
       >
         <b>Upload a weights file</b>
-        <span>Drop one of our .json files here, or press to choose one. It stays in your browser. For a GPT-2 style model, use the machine list at the top.</span>
+        <span>Drop one of our .json files here, or press to choose one. It stays in your browser. For a downloaded model such as GPT-2, use the machine list at the top.</span>
         <input className={css.srOnly} type="file" accept=".json,application/json" onChange={file} />
       </label>
       <p className={css.note} role="status">{message}</p>

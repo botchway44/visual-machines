@@ -1,0 +1,43 @@
+{
+  "name": "Gemma 3 style",
+  "match": {"model_type": "gemma3_text"},
+  "shape": {"blocks": "num_hidden_layers", "heads": "num_attention_heads", "size": "hidden_size", "window": "max_position_embeddings"},
+  "headSize": ["head_dim"],
+  "labelHeads": ["num_key_value_heads"],
+  "lookScale": ["query_pre_attn_scalar"],
+  "turnBase": ["rope_parameters.full_attention.rope_theta", "rope_theta", 1000000],
+  "local": {"types": ["layer_types"], "type": "sliding_attention", "every": ["sliding_window_pattern", "_sliding_window_pattern", 6], "reach": ["sliding_window"], "turnBase": ["rope_parameters.sliding_attention.rope_theta", "rope_local_base_freq", 10000]},
+  "refuse": ["rope_scaling", "rope_parameters.full_attention.factor", "attn_logit_softcapping", "final_logit_softcapping", "use_bidirectional_attention", "attention_bias"],
+  "drop": "model.",
+  "words": "byte-fallback-bpe",
+  "start": [
+    {"do": "card", "table": "embed_tokens", "out": "x", "say": "look up the card of the piece"},
+    {"do": "scale", "by": "root-size", "in": "x", "out": "x", "say": "make the card bigger (times the root of its length)"}
+  ],
+  "block": [
+    {"do": "rms", "in": "x", "with": "layers.{b}.input_layernorm", "plus": 1, "out": "n", "say": "rescale the list"},
+    {"do": "grid", "flip": true, "in": "n", "with": "layers.{b}.self_attn.q_proj", "out": "ask", "say": "make the asks"},
+    {"do": "grid", "flip": true, "in": "n", "with": "layers.{b}.self_attn.k_proj", "out": "label", "say": "make the labels"},
+    {"do": "grid", "flip": true, "in": "n", "with": "layers.{b}.self_attn.v_proj", "out": "content", "say": "make the contents"},
+    {"do": "rms", "in": "ask", "with": "layers.{b}.self_attn.q_norm", "plus": 1, "out": "ask", "say": "rescale the ask of each head"},
+    {"do": "rms", "in": "label", "with": "layers.{b}.self_attn.k_norm", "plus": 1, "out": "label", "say": "rescale the label"},
+    {"do": "turn", "in": "ask", "out": "ask", "say": "turn the ask by its place"},
+    {"do": "turn", "in": "label", "out": "label", "say": "turn the label by its place"},
+    {"do": "look", "ask": "ask", "label": "label", "content": "content", "out": "found", "say": "look back, and take what was found"},
+    {"do": "grid", "flip": true, "in": "found", "with": "layers.{b}.self_attn.o_proj", "out": "mixed", "say": "mix what the heads found"},
+    {"do": "rms", "in": "mixed", "with": "layers.{b}.post_attention_layernorm", "plus": 1, "out": "mixed", "say": "rescale what was found"},
+    {"do": "add", "in": ["x", "mixed"], "out": "x", "say": "add it to the list"},
+    {"do": "rms", "in": "x", "with": "layers.{b}.pre_feedforward_layernorm", "plus": 1, "out": "n", "say": "rescale the list"},
+    {"do": "grid", "flip": true, "in": "n", "with": "layers.{b}.mlp.gate_proj", "out": "gate", "say": "think, the gate grid"},
+    {"do": "bend", "kind": "gelu", "in": "gate", "out": "gate", "say": "bend the gate (GELU)"},
+    {"do": "grid", "flip": true, "in": "n", "with": "layers.{b}.mlp.up_proj", "out": "up", "say": "think, the second grid"},
+    {"do": "multiply", "in": ["gate", "up"], "out": "hidden", "say": "multiply the two, number by number"},
+    {"do": "grid", "flip": true, "in": "hidden", "with": "layers.{b}.mlp.down_proj", "out": "thought", "say": "think, the last grid"},
+    {"do": "rms", "in": "thought", "with": "layers.{b}.post_feedforward_layernorm", "plus": 1, "out": "thought", "say": "rescale what was thought"},
+    {"do": "add", "in": ["x", "thought"], "out": "x", "say": "add it to the list"}
+  ],
+  "end": [
+    {"do": "rms", "in": "x", "with": "norm", "plus": 1, "out": "x", "say": "rescale once more"}
+  ],
+  "score": { "in": "x", "with": ["lm_head", "embed_tokens"] }
+}
