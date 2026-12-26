@@ -1,4 +1,4 @@
-# Sankofa Lab
+# Visual Machines
 
 See inside a tiny language model: type a few letters, follow every number that leads to the next guess, change the weights, train it, or bring a model of your own.
 
@@ -48,7 +48,7 @@ A recipe says what to do with a model's grids. The engine (`lib/recipe.ts`) know
 
 ## Releasing
 
-A merge to `main` deploys to Cloudflare as the `sankofa-lab` Worker at `lab.ebotwe.dev`. Deploying from your own computer needs Node 22.19 or newer (CI uses 22). It needs two repository secrets, added under Settings → Secrets and variables → Actions: `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`.
+A merge to `main` deploys to Cloudflare as the `visual-machines` Worker at `visualmachines.app`. Deploying from your own computer needs Node 22.19 or newer (CI uses 22). It needs two repository secrets, added under Settings → Secrets and variables → Actions: `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`.
 
 ## License
 

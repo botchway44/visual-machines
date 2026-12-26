@@ -1,11 +1,11 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "sankofa-lab",
+  "name": "visual-machines",
   "compatibility_date": "2025-12-01",
   "assets": {
     "directory": "./out",
     "not_found_handling": "404-page"
   },
-  // Requires ebotwe.dev to be a zone in this Cloudflare account.
-  "routes": [{ "pattern": "lab.ebotwe.dev", "custom_domain": true }]
+  // Requires visualmachines.app to be a zone in this Cloudflare account.
+  "routes": [{ "pattern": "visualmachines.app", "custom_domain": true }]
 }

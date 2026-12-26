@@ -170,7 +170,7 @@ export function Start({ guesses, onPick, warn, missing, onGo, shell, machine, fa
   const shown = !all ? ranked.slice(0, 5) : az ? [...ranked].sort(byName) : ranked
   return (
     <div className={`${css.root} ${css.screen}`} data-pg-screen="">
-      <h1 className={css.srOnly}>Sankofa Lab: inside a tiny language model</h1>
+      <h1 className={css.srOnly}>Visual Machines: see how a tiny language model guesses</h1>
       <Beside shell={shell} families={families} setup={setup} flow={flow} current={null} onGo={onJump}>
       <div className={css.startMain}>
       <Header shell={shell} machine={machine} />

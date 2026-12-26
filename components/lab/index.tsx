@@ -1,7 +1,7 @@
 'use client'
 
 import dynamic from 'next/dynamic'
-import { useEffect, useState } from 'react'
+import { ReactNode, useEffect, useState } from 'react'
 import { Library, loadLibrary } from '@/lib/library'
 import { CardLab } from './card-lab'
 import type { RealFiles } from '@/lib/real-store'
@@ -26,14 +26,19 @@ const fromFolder = async (file: string) => {
 }
 
 /** Fetches the lessons, then shows the screens. */
-export function Lab() {
+export function Lab({ intro }: { intro: ReactNode }) {
   const [library, setLibrary] = useState<Library | null>(null)
   const [wrong, setWrong] = useState('')
   useEffect(() => {
     loadLibrary(fromFolder).then(setLibrary, (e) => setWrong(e instanceof Error ? e.message : 'The lessons could not be read.'))
   }, [])
   if (!library) {
-    return <div className={css.root}><p className={css.top} role={wrong ? 'alert' : 'status'}>{wrong || 'Loading the lessons…'}</p></div>
+    return (
+      <div className={css.root}>
+        <p className={css.top} role={wrong ? 'alert' : 'status'}>{wrong || 'Loading the lessons…'}</p>
+        {intro}
+      </div>
+    )
   }
   return <LibraryContext.Provider value={library}><Screens library={library} /></LibraryContext.Provider>
 }
