@@ -43,7 +43,10 @@ const TOKEN_SHAPE = `{
   "blocks": [{ "ask", "label", "content": D×D, "add": true,
     "norms": [{scale, shift}, {scale, shift}] or null,
     "think": [D×K, K×D] or null }],
-  "lastNorm": {scale, shift} or null
+  "lastNorm": {scale, shift} or null,
+  "training": { "rounds", "seed", "step", "batch",   // not needed
+    "method": "plain" or "adam",
+    "text": "..." or "lines": ["...", ...] }
 }`
 
 const ONLY_THESE = 'For now only our own .json machines and safetensors or pytorch_model.bin models with a recipe can be used here.'

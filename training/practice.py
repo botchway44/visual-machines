@@ -64,18 +64,22 @@ def add(story=None):
                 continue
             i = m["id"]
             if i == "attention-by-hand":
-                made = block(100, 1.5, "plain", 2, lines=["the c", "cat s"])
+                made = block(100, 1.5, "plain", 2, lines=["the c", "cat s"],
+                             note="These are the two questions worked out by hand in the lesson: what comes after \"the \", and after \"cat \". The lesson does not train this machine. There are only two questions, so it can learn both answers almost fully.")
             elif i == "attention-who-chased":
                 made = block(300, 1.0, "plain", 20, lines=who_chased())
             elif i in ("attention-four-heads", "transformer-write"):
                 text = open(story).read()[:16000] if story else m["training"]["text"]
                 made = block(500, 0.01, text=text)
             elif i == "transformer-answer":
-                made = block(2000, 0.005, lines=answering())
+                made = block(2000, 0.005, lines=answering(),
+                             note="This practice is not the same as in the lesson. There, the machine first read only sentences, and then 30 questions with their answers. Here sentences and questions are mixed from the first round, so it gets more questions: 150, each one two times. Nobody can know which owner a sentence will name, so the right guesses stay below 100%.")
             elif i == "write-and-answer":
-                made = block(4000, 0.004, lines=writing_and_answering())
+                made = block(4000, 0.004, lines=writing_and_answering(),
+                             note="The machine as it was read many more sentences, and practised for longer. Here sentences and questions are mixed from the first round. Most sentences can go on in several ways, so the right guesses stay below 100%.")
             elif i == "christmas-messages":
-                made = block(1500, 0.006, lines=christmas())
+                made = block(1500, 0.006, lines=christmas(),
+                             note="The machine as it was read many more greeting cards, and practised for longer. Nobody can know which message comes next on a card, so the right guesses stay below 100%.")
             else:
                 continue
             changed = put(changed, i, made)

@@ -485,6 +485,7 @@ export function practiceOf(model: TokenModel): Practice {
     const bar = line.indexOf('|')
     const before = bar < 0 ? [] : ids(line.slice(0, bar))
     const all = before.concat(ids(bar < 0 ? line : line.slice(bar + 1)))
+    if (all.length > model.window + 1) throw new Error(`The practice line “${line}” is too long: this machine reads ${model.window} ${model.unit}s and guesses one more.`)
     const example = piece(all, bar < 0 ? 1 : before.length)
     if (example.targets.every((y) => y < 0)) throw new Error(`The practice line “${line}” has nothing to guess.`)
     return example
@@ -501,6 +502,7 @@ function checkTraining(model: TokenModel): string | null {
   if (!Number.isInteger(t.seed)) return '"training.seed" must be a whole number.'
   if (typeof t.step !== 'number' || !(t.step > 0) || !isFinite(t.step)) return '"training.step" must be a number above 0.'
   if (t.method !== 'plain' && t.method !== 'adam') return '"training.method" must be "plain" or "adam".'
+  if (t.note !== undefined && typeof t.note !== 'string') return '"training.note" must be text.'
   const long = typeof t.text === 'string' ? t.text.length : Array.isArray(t.lines) ? t.lines.join('').length : 0
   if (long > 200000) return 'The practice is too long for this page.'
   try {

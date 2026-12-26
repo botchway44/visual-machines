@@ -127,7 +127,7 @@ export function TokenLab({ initial, onCards, shell, lesson, onLesson }: Props) {
       guess={forward.guess}
       answer={answerIndex < 0 ? null : answer}
       change={null}
-      pickNote={`Pick the right ${model.unit} to see how wrong the machine is (the loss). To see it learn from practice, press Watch it train on the first screen.`}
+      pickNote={`Pick the right ${model.unit} to see how wrong the machine is (the loss).${model.training ? ' To see it learn from practice, press Watch it train on the first screen.' : ''}`}
       onOpen={() => {
         setDebugging(true)
         focusDebugger()

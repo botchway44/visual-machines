@@ -161,6 +161,8 @@ test('practice that does not fit says so', async () => {
   assert.match(bad({ lines: ['the cow chased'] }), /no card/)
   assert.match(bad({ lines: [] }), /"text" or "lines"/)
   assert.match(bad({ lines: ['the'] }), /nothing to guess/)
+  assert.match(bad({ lines: ['the cat chased the dog . behind was the cat .'] }), /too long/)
+  assert.match(bad({ note: 5 }), /note/)
   assert.match(bad({ step: 0 }), /step/)
   assert.match(bad({ method: 'fast' }), /method/)
   assert.match(bad({ batch: 0 }), /batch/)

@@ -103,6 +103,8 @@ export type Training = {
   /** separate pieces. Every place guesses the next token; "|" starts the guessing later. A machine where only the
    *  last token asks guesses the last token of the line. */
   lines?: string[]
+  /** plain words about this practice, such as how it differs from the lesson */
+  note?: string
 }
 export type Norm = { scale: number[]; shift: number[] }
 export type Block = {

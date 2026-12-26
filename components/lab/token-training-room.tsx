@@ -40,7 +40,10 @@ function useTraining(model: TokenModel, ids: number[]) {
       const { restarted, rounds, left, now, last, said, shares } = data
       setState((s) => ({ now, last, left, said, shares, from: restarted ? now : s.from, rounds: restarted ? [] : s.rounds.concat(rounds) }))
     }
-    made.onerror = () => setWrong('Training could not be started in this browser.')
+    made.onerror = () => {
+      setWrong('Training could not be started in this browser.')
+      setState((s) => ({ ...s, left: 0 }))
+    }
     made.postMessage({ type: 'start', model, fresh: false, ids } satisfies TrainAsk)
     return () => {
       made.terminate()
@@ -61,12 +64,16 @@ function useTraining(model: TokenModel, ids: number[]) {
   }
 }
 
-/** the first pieces of the practice, as words */
+/** some pieces of the practice, as words */
 function Sample({ model, training }: { model: TokenModel; training: Training }) {
   const count = useMemo(() => practiceOf(model).count, [model])
+  // taken evenly from the whole list, so that every kind of piece is seen
+  const different = useMemo(() => Array.from(new Set(training.lines)), [training])
+  const some = different.length > SAMPLE ? Array.from({ length: SAMPLE }, (_, i) => different[Math.floor((i * different.length) / SAMPLE)]) : different
   return (
     <details>
       <summary className={css.note}>What it practises on</summary>
+      {training.note && <p className={css.note}>{training.note}</p>}
       {training.text !== undefined ? (
         <>
           <p className={css.note}>One long text of {training.text.length.toLocaleString('en-US')} letters. It begins:</p>
@@ -75,10 +82,11 @@ function Sample({ model, training }: { model: TokenModel; training: Training }) 
       ) : (
         <>
           <p className={css.note}>
-            {count.toLocaleString('en-US')} short pieces{count > SAMPLE ? `. The first ${SAMPLE}:` : ':'}
-            {training.lines!.some((l) => l.includes('|')) && ' A line | marks where the guessing starts.'}
+            {count.toLocaleString('en-US')} short pieces{different.length < count && `, ${different.length.toLocaleString('en-US')} of them different`}.
+            {some.some((l) => l.includes('|')) && ' The mark | shows where the guessing starts.'}
+            {some.length < different.length ? ` Here are ${some.length} of them:` : ' Here they are:'}
           </p>
-          <p className={css.trainPractice}>{training.lines!.slice(0, SAMPLE).join('\n')}</p>
+          <p className={css.trainPractice}>{some.join('\n')}</p>
         </>
       )}
     </details>
@@ -111,7 +119,8 @@ export function TokenTrainingRoom({ model, text, onKeep, onClose }: {
   // a full stop after a full stop means it has nothing more to say
   const words = said.map((i) => model.tokens[i])
   const end = unit === 'word' ? words.findIndex((w, i) => w === '.' && words[i - 1] === '.') : -1
-  const written = words.slice(0, end < 0 ? words.length : end).join(unit === 'word' ? ' ' : '')
+  // a new line is drawn as ⏎, so that many of them do not push the page down
+  const written = words.slice(0, end < 0 ? words.length : end).map((w) => (w === '\n' ? show(w) : w)).join(unit === 'word' ? ' ' : '')
   const top = shares.map((share, i) => ({ share, i })).sort((a, b) => b.share - a.share).slice(0, 3)
 
   const list = sheets(now)
@@ -129,9 +138,11 @@ export function TokenTrainingRoom({ model, text, onKeep, onClose }: {
     move: rowsOf(last.move)[cell.row][cell.col],
     new: sheet.rows[cell.row][cell.col],
   }
+  // Adam's moves are small, so its sum needs more places
+  const places = training.method === 'plain' ? 4 : 6
   const what = change ? 'Change to' : 'Number in'
   /** a number taken away or multiplied, in brackets when it is below zero */
-  const part = (v: number) => (/^[-−]/.test(num(v, 4)) ? `(${num(v, 4)})` : num(v, 4))
+  const part = (v: number) => (/^[-−]/.test(num(v, places)) ? `(${num(v, places)})` : num(v, places))
 
   return (
     <Modal title={`Watch ${model.name} train`} full onClose={onClose}>
@@ -141,7 +152,7 @@ export function TokenTrainingRoom({ model, text, onKeep, onClose }: {
           works out how wrong each weight made it (the blame), and moves every weight a little.{' '}
           {training.method === 'plain'
             ? `new = old − ${training.step} × blame.`
-            : `It uses a method called Adam: a weight moves about ${training.step} a round, in the direction its recent blames point, however small they are.`}
+            : `It uses a method called Adam: a weight goes down when its recent blames are mostly above zero, and up when they are mostly below. It moves by ${training.step} in the first round, and usually by less after that.`}
         </p>
         <div className={css.trainBar}>
           <label>Rounds <input type="number" min={1} max={100000} value={asked} onChange={(e) => setAsked(e.target.value)} /></label>
@@ -180,10 +191,10 @@ export function TokenTrainingRoom({ model, text, onKeep, onClose }: {
         {moved && cell ? (
           <p className={css.trainSum} aria-live="polite">
             {sheet.name}, row {sheet.names[cell.row]}, number {cell.col + 1}, last round:{' '}
-            <b>{num(moved.old, 4)} − {training.method === 'plain' ? `${training.step} × ${part(moved.blame)}` : part(moved.move)} = {num(moved.new, 4)}</b>
+            <b>{num(moved.old, places)} − {training.method === 'plain' ? `${training.step} × ${part(moved.blame)}` : part(moved.move)} = {num(moved.new, places)}</b>
             {training.method === 'plain'
               ? ' (old − step × blame = new)'
-              : ` (old − move = new). Its blame was ${num(moved.blame, 4)}. Adam works out the move from this blame and the ones before it.`}
+              : ` (old − move = new). Its blame was ${num(moved.blame, places)}. Adam works out the move from this blame and the ones before it.`}
           </p>
         ) : (
           <p className={css.note}>{last ? 'Tap a number to see how the last round moved it.' : 'Train at least one round, then tap a number to see how the last round moved it.'}</p>

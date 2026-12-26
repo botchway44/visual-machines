@@ -14,7 +14,8 @@ Downloaded models (GPT-2 and the like) are not trained here: too big for a brows
 
 ## In the lesson JSON
 - card machines: `text` (or `questions`), `step`, and `training: { rounds, seed }`
-- transformers: the same `training` block, plus the practice examples and the method (step size, batch)
+- transformers: `training: { rounds, seed, step, batch, method, text or lines, note }`. `method` is `plain` or `adam`.
+  In a line, `|` marks where the guessing starts. `note` says in plain words how this practice differs from the lesson.
 
 ## Order of building
 1. **Card machines** (they already have `trainRound` in `lib/engine.ts`, checked against the course's Python).
