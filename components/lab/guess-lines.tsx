@@ -1,6 +1,7 @@
 'use client'
 
 import { RefObject, useEffect, useLayoutEffect, useState } from 'react'
+import { labelSpots } from '@/lib/label-spots'
 import { num } from '@/lib/util'
 import css from './lab.module.css'
 
@@ -25,6 +26,23 @@ export function Moving({ path, text, delay }: { path: string; text: string; dela
       <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.15;0.85;1" {...timing} />
     </text>
   )
+}
+
+/** A dot riding along one line, so that the way out is seen to move while the numbers stay put. */
+function Riding({ path, delay }: { path: string; delay: number }) {
+  const timing = { dur: `${SECONDS}s`, begin: `${-delay * SECONDS}s`, repeatCount: 'indefinite' }
+  return (
+    <circle r="2.5" className={css.guessDot}>
+      <animateMotion path={path} {...timing} />
+      <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.15;0.85;1" {...timing} />
+    </circle>
+  )
+}
+
+/** The room each score takes. The letters are all one width, so it follows from how many there are. */
+function room(texts: string[]) {
+  const scale = parseFloat(getComputedStyle(document.documentElement).fontSize) / 16 || 1
+  return texts.map((t): Point => [(t.length * 6.8 + 8) * scale, 15 * scale])
 }
 
 /**
@@ -72,6 +90,9 @@ export function GuessLines({ area, shares, scores }: {
   }, [area, shares, lines])
 
   const still = lines === 'still'
+  const texts = drawn ? scores.slice(0, drawn.to.length).map((s) => num(s)) : []
+  const sizes = drawn ? room(texts) : []
+  const places = drawn ? labelSpots(drawn.meet, drawn.to.slice(0, texts.length), sizes, drawn.width) : []
   return (
     <>
       <div className={css.lineTools}>
@@ -86,11 +107,16 @@ export function GuessLines({ area, shares, scores }: {
               {drawn.to.map((p, i) => (
                 <path key={`out${i}`} d={curve(drawn.meet, p)} className={css.guessOut} style={{ strokeWidth: 0.8 + (shares[i] ?? 0) * 8, opacity: 0.25 + (shares[i] ?? 0) * 0.75 }} />
               ))}
-              {/* only the answers carry numbers: the scores travel from the meeting point to their guesses,
-                  and when the lines are still each one waits above its own guess, where it can be read */}
-              {drawn.to.map((p, i) => scores[i] !== undefined && (still
-                ? <text key={`b${i}`} className={css.guessNumber} textAnchor="middle" x={p[0]} y={p[1] - 8 - (i % 2) * 14}>{num(scores[i])}</text>
-                : <Moving key={`b${i}`} path={curve(drawn.meet, p)} text={num(scores[i])} delay={i / 7} />))}
+              {!still && drawn.to.map((p, i) => <Riding key={`dot${i}`} path={curve(drawn.meet, p)} delay={i / 7} />)}
+              {/* only the answers carry numbers: each score is written on its own line, near its guess,
+                  and the places are chosen so that no two touch */}
+              {places.map(([x, y], i) => (
+                // on its own patch of paper, so that a thick line does not run through the digits
+                <g key={`b${i}`}>
+                  <rect className={css.guessPatch} x={x - sizes[i][0] / 2 + 1} y={y - sizes[i][1] / 2 + 0.5} width={sizes[i][0] - 2} height={sizes[i][1] - 1} rx="4" />
+                  <text className={`${css.guessNumber} ${css.guessScore}`} textAnchor="middle" x={x} y={y} dy="0.32em">{texts[i]}</text>
+                </g>
+              ))}
               <circle cx={drawn.meet[0]} cy={drawn.meet[1]} r="4" className={css.guessMeet} />
             </svg>
           )}
