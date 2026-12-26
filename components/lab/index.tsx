@@ -1,7 +1,7 @@
 'use client'
 
 import dynamic from 'next/dynamic'
-import { ReactNode, useEffect, useRef, useState } from 'react'
+import { ComponentType, ReactNode, useEffect, useRef, useState } from 'react'
 import { Library, loadLibrary } from '@/lib/library'
 import { CardLab } from './card-lab'
 import { uploads } from './files'
@@ -10,14 +10,40 @@ import { madeId, newMachine } from '@/lib/new-machine'
 import type { RealFiles } from '@/lib/real-store'
 import type { ReadyModel } from '@/lib/ready'
 import { LibraryContext } from './library-context'
+import { Reload } from './parts'
 import type { Model, TokenModel } from '@/lib/types'
 import type { Shell, View } from './walk'
 import css from './lab.module.css'
 
+/** In place of a screen whose file could not be fetched, as happens when the site was updated under an open page. */
+function Gone({ onBack }: { onBack?: () => void }) {
+  return (
+    <div className={`${css.root} ${css.screen}`} data-pg-screen="">
+      <header className={css.walkHead}>
+        <div className={css.headLeft}>
+          {onBack && (
+            <button type="button" className={css.back} aria-label="Back to our machines" title="Back to our machines" onClick={onBack}>
+              <svg width="10" height="16" viewBox="0 0 10 16" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M8 2 2 8l6 6" /></svg>
+            </button>
+          )}
+        </div>
+      </header>
+      <div className={css.walkStage}>
+        <div className={css.part}>
+          <h1>This screen did not open</h1>
+          <p className={css.say} role="alert">The screen could not be opened. The site may have been updated while this page was open. Reload the page and try again.</p>
+          <div className={css.actions} style={{ justifyContent: 'center' }}><Reload /></div>
+        </div>
+      </div>
+    </div>
+  )
+}
+const orGone = <P,>(screen: Promise<ComponentType<P>>) => screen.catch(() => Gone as ComponentType<P>)
+
 // only fetched when someone hands over a downloaded model
-const RealScreen = dynamic(() => import('./real').then((m) => m.RealScreen), { ssr: false })
-const ReadyScreen = dynamic(() => import('./ready').then((m) => m.ReadyScreen), { ssr: false })
-const TokenLab = dynamic(() => import('./token-lab').then((m) => m.TokenLab), {
+const RealScreen = dynamic(() => orGone(import('./real').then((m) => m.RealScreen)), { ssr: false })
+const ReadyScreen = dynamic(() => orGone(import('./ready').then((m) => m.ReadyScreen)), { ssr: false })
+const TokenLab = dynamic(() => orGone(import('./token-lab').then((m) => m.TokenLab)), {
   ssr: false,
   loading: () => <div className={css.root}><p className={css.top}>Loading…</p></div>,
 })
