@@ -809,7 +809,10 @@
 .trainBar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem 1rem; margin: 0.75rem 0; }
 .trainBar label { display: flex; align-items: center; gap: 0.5rem; color: var(--color-muted); font-size: 0.8125rem; }
 .trainBar input { width: 6rem; min-height: 2.5rem; border: 0; border-bottom: 2px solid var(--color-line); background: none; color: var(--color-ink); font: inherit; }
+/* the first list sits at the left edge of a phone, so it opens to the right */
+.trainBar .select .pickerList { left: 0; translate: none; }
 .trainCharts { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: 1rem; }
-.trainSaid { font-family: var(--pg-mono); font-size: 1.125rem; white-space: pre-wrap; margin-bottom: 1rem; }
+.trainSaid { font-family: var(--pg-mono); font-size: 1.125rem; white-space: pre-wrap; overflow-wrap: anywhere; margin-bottom: 1rem; }
+.trainPractice { text-align: left; font-family: var(--pg-mono); font-size: 0.8125rem; white-space: pre-wrap; overflow-wrap: anywhere; margin-bottom: 0.75rem; }
 .trainSum { font-size: 0.875rem; }
 .trainSum b { font-family: var(--pg-mono); font-weight: 500; }

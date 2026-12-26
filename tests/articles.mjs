@@ -224,8 +224,9 @@ const flat = (x) => (typeof x === 'number' ? [x] : x && typeof x === 'object' ? 
 for (const [id, want] of Object.entries(python.attention.machines)) {
   const model = made[id]
   check(validateTokens(model) === null, `${id}: valid ${validateTokens(model) ?? ''}`)
-  const w = gap(flat(model), flat(want))
-  check(w <= 1e-6, `${id}: stored weights = a new run of the script (${flat(model).length} numbers, worst gap ${small(w)})`)
+  const { training, ...weights } = model // what it practises on is not a weight
+  const w = gap(flat(weights), flat(want))
+  check(w <= 1e-6, `${id}: stored weights = a new run of the script (${flat(weights).length} numbers, worst gap ${small(w)})`)
   for (const [text, ref] of Object.entries(python.attention.refs[id])) {
     const f = forwardTokens(model, readClue(model, text).ids)
     const looks = model.blocks.map((_, b) => f.blocks[b].looks.map((head) => head[head.length - 1]))

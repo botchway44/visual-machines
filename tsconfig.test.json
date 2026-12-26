@@ -19,6 +19,7 @@
     "lib/**/*.json"
   ],
   "exclude": [
-    "lib/model.worker.ts"
+    "lib/model.worker.ts",
+    "lib/train.worker.ts"
   ]
 }
