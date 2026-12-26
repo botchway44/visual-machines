@@ -3,11 +3,13 @@
 // The screen where a reader makes a machine: how many letters it reads, how long its cards are, what it
 // practises on and for how long. The sums and a small drawing follow every choice.
 
-import { useEffect, useMemo, useRef } from 'react'
-import { Choices, firstWords, isSlow, practiceText, ROUNDS, sizesOf, SIZES, stepOf, TEXT, textProblem, WINDOWS } from '@/lib/new-machine'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { Choices, firstWords, isSlow, practiceText, ROUNDS, newMachine, sizesOf, SIZES, stepOf, TEXT, textProblem, WINDOWS } from '@/lib/new-machine'
 import { show } from '@/lib/util'
+import { ArchitectureDiagram } from './diagram'
 import { useLibrary } from './library-context'
 import css from './lab.module.css'
+import { Modal } from './walk'
 
 export const NEW_TRAINING = 'pg-new-training'
 export const openNewTraining = () => window.dispatchEvent(new Event(NEW_TRAINING))
@@ -58,6 +60,7 @@ export function NewTraining({ draft, onDraft, onStart, onBack }: { draft: Draft;
   const choices: Choices = { window, size, rounds, text, order: given?.order, own: !given }
   const sizes = sizesOf(choices)
   const step = stepOf(choices)
+  const [preview, setPreview] = useState(false)
   // the drawing has letters even before there is a text of their own
   const drawn = (text.length >= window ? text : practice[0]?.text ?? '').replace(/\n/g, ' ')
   const letters = Array.from({ length: window }, (_, p) => drawn[p] ?? ' ')
@@ -137,6 +140,16 @@ export function NewTraining({ draft, onDraft, onStart, onBack }: { draft: Draft;
             <aside>
               <h2>Your machine</h2>
               <Drawing letters={letters} size={size} />
+              {!problem && (
+                <div className={css.openAs}>
+                  <button type="button" aria-haspopup="dialog" onClick={() => setPreview(true)}>
+                    <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.4" aria-hidden="true" style={{ display: 'inline-block', verticalAlign: '-2px', marginRight: '0.4rem' }}>
+                      <rect x="5" y="1.5" width="6" height="3.5" rx="1" /><rect x="1" y="11" width="6" height="3.5" rx="1" /><rect x="9" y="11" width="6" height="3.5" rx="1" /><path d="M8 5v3M4 11V8h8v3" />
+                    </svg>
+                    Preview architecture
+                  </button>
+                </div>
+              )}
               <p className={css.makeSum}>
                 <span>Numbers on an answer card</span>
                 <b>{window} × {size} = {sizes.answer}</b>
@@ -159,6 +172,11 @@ export function NewTraining({ draft, onDraft, onStart, onBack }: { draft: Draft;
             </aside>
           </div>
         </form>
+        {preview && !problem && (
+          <Modal title="Your machine: how it is built" side onClose={() => setPreview(false)}>
+            <ArchitectureDiagram model={newMachine(choices, 0)} />
+          </Modal>
+        )}
       </div>
     </div>
   )
