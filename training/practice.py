@@ -25,7 +25,7 @@ def made(what, **more):
     """Practice too long to write out: lib/course-practice.ts makes it, with the course's random numbers."""
     return dict(make=dict(what=what, **more))
 
-SAME = "This is the lesson's practice: %s. “Start from random weights” begins with the same numbers as the course's Python (random start 1)."
+SAME = "This is the lesson's practice: %s. Starting from random weights begins with the same numbers as the course's Python (random start 1)."
 
 def add(story=None):
     for name in sorted(os.listdir(LESSONS)):
@@ -41,7 +41,7 @@ def add(story=None):
             i = m["id"]
             if i == "attention-by-hand":
                 made_block = block(100, 0.5, "plain", 2, lines=["the c", "cat s"],
-                    note="These are the two questions worked out by hand in the lesson: what comes after \"the \", and after \"cat \". The lesson does not train this machine; the machine it trains on pet stories is a different one. The step size and the rounds here are chosen for this page. There are only two questions, so it can learn both answers almost fully.")
+                    note="These are the two questions worked out by hand in the lesson: what comes after \"the \", and after \"cat \". The lesson does not train this machine; the machine it trains on pet stories is a different one. The next article, about blame, changes these same numbers once, with step size 1.5, but there the look scores are divided by √2. Without that division, steps of 1.5 soon make the numbers here too large. So the step size 0.5 and the 100 rounds are chosen for this page, and the results are not the article's. There are only two questions, so it can learn both answers almost fully.")
             elif i == "attention-who-chased":
                 practised, new = pairs()
                 made_block = block(300, 1.0, "plain", 20, grids=0.5, lines=[chased(a, b) for a, b in practised],
