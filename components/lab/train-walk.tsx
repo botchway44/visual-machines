@@ -319,7 +319,11 @@ export function TrainWalk({ model, text, onKeep, onClose }: {
           <button type="button" aria-haspopup="dialog" title="Choose the round and the start" onClick={() => setSetup(true)}>
             Round {round.toLocaleString('en-US')} of {total.toLocaleString('en-US')}, from {random ? 'random weights' : 'the machine as it is'}
           </button>
-          {round < total && <button type="button" className={css.toEnd} onClick={toEnd}>Jump to the end <span aria-hidden="true">→</span></button>}
+          {round < total && <button type="button" className={css.toEnd} onClick={toEnd}>Jump to the end
+            <svg viewBox="0 0 16 16" width="13" height="13" fill="currentColor" aria-hidden="true" style={{ display: 'inline-block', verticalAlign: '-2px', marginLeft: '0.4rem' }}>
+              <path d="M2 3l6 5-6 5zM8 3l5 5-5 5zM13 3h1.6v10H13z" />
+            </svg>
+          </button>}
           <p role="status">{note}</p>
         </div>
       }
