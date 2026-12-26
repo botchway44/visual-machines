@@ -749,3 +749,7 @@
 .root .editBox .allCards table { margin-inline: auto; }
 .walkStage .block > p, .walkStage .mulTotal, .walkStage .lossLine { text-align: center; }
 .walkStage .block > .chips, .walkStage .multiply .chips { justify-content: center; }
+
+/* each block of the flow has its heading on a light strip */
+.root .flowTitle { background: color-mix(in srgb, var(--color-ink) 7%, transparent); border-radius: 8px; padding: 0.35rem 0.6rem; margin-bottom: 0.4rem; }
+.root .flowTitle:hover, .root .flowTitle:focus-visible { background: color-mix(in srgb, var(--color-ink) 13%, transparent); }
