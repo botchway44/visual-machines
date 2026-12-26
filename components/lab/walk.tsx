@@ -151,8 +151,10 @@ function Header({ shell, machine, children }: { shell: Shell; machine: ReactNode
   )
 }
 
-export function Start({ scores, guesses, onPick, warn, missing, onGo, shell, machine, setup, flow, onJump, ...type }: TypeProps & Sides & {
+export function Start({ learn, scores, guesses, onPick, warn, missing, onGo, shell, machine, setup, flow, onJump, ...type }: TypeProps & Sides & {
   guesses: Guess[]
+  /** where to read about this machine */
+  learn?: ReactNode
   /** what rides along the lines out: each guess's score */
   scores: number[]
   onPick: (i: number) => void
@@ -210,6 +212,7 @@ export function Start({ scores, guesses, onPick, warn, missing, onGo, shell, mac
           </button>
         )}
         {all && missing && <p className={css.note}>{missing}</p>}
+        {learn}
       </div>
       <button type="button" className={css.down} onClick={onGo}>
         <span>See how it guesses</span>

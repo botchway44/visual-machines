@@ -17,7 +17,8 @@ type Extra = {
 export type CardMachine = Model & Extra
 export type TokenMachine = TokenModel & Extra
 
-export type Index = { start: string; startAttention?: string; lessons: string[] }
+export type Series = { name: string; href: string }
+export type Index = { series?: Series; start: string; startAttention?: string; lessons: string[] }
 export type LessonFile = {
   lesson: string
   article?: string
@@ -28,6 +29,8 @@ export type LessonFile = {
 
 export type Library = {
   lessons: Lesson[]
+  /** where the lessons are taught */
+  series?: Series
   cards: CardMachine[]
   tokens: TokenMachine[]
   /** the machine on screen first */
@@ -63,5 +66,5 @@ export async function loadLibrary(read: (file: string) => Promise<unknown>): Pro
   if (!start) throw new Error(`The first machine, “${index.start}”, is not in any lesson.`)
   // the attention side opens on the first of this list
   tokens.sort((a, b) => Number(b.id === index.startAttention) - Number(a.id === index.startAttention))
-  return { lessons, cards, tokens, start }
+  return { lessons, series: index.series, cards, tokens, start }
 }
