@@ -41,7 +41,11 @@ export default function Page() {
   const { series, lessons } = lessonList()
   return (
     <div className={css.page}>
-      <p><Link href="/">← Back to the lab</Link></p>
+      <Link href="/" className={css.back} aria-label="Back to the lab" title="Back to the lab">
+        <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M12.5 4.5 7 10l5.5 5.5" />
+        </svg>
+      </Link>
 
       <header className={css.hero}>
         <h1>{headline}</h1>
