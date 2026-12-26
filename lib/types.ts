@@ -1,0 +1,89 @@
+// The shapes shared by the sums and the screens. Change them together.
+
+/** A set of weights. Anything in this shape can be loaded, typed in or pasted as JSON. */
+export type Model = {
+  id: string
+  name: string
+  about: string // one plain sentence
+  alphabet: string // one character per card, in card order
+  context: number // how many letters the clue has
+  pooling: 'average' | 'join' // how the clue cards become the pool
+  clue: number[][] // [letters][size]
+  answer: number[][] | null // [letters][pool width]; null = one card does both jobs
+  step: number // step size used when training
+  text?: string // practice text, needed for training and for the counting table
+  /** Fixed practice pairs (the two-question worksheets). Training uses these instead of `text` when present. */
+  questions?: { clue: string; answer: string }[]
+}
+
+export type Value = { label: string; value: number }
+
+/** One line of the calculation. The debugger walks a tree of these. */
+export type Step = {
+  id: string // stable and unique inside one trace, e.g. "score/c/3"
+  phase: 'ids' | 'cards' | 'look' | 'think' | 'pool' | 'scores' | 'shares' | 'guess' | 'loss' | 'blame' | 'update'
+  title: string // plain words, e.g. "Score of 'c'"
+  explain: string // one or two short plain sentences
+  formula?: string // KaTeX, symbols only
+  numbers?: string // KaTeX, the same formula with the numbers put in
+  result?: Value[]
+  letter?: number // the letter this step is about, to highlight it
+  /** Which numbers this step reads or writes, so the screen can light them up. */
+  refs?: { table: 'clue' | 'answer' | 'pool' | 'score' | 'share' | 'blame'; row?: number; cols?: number[] }[]
+  children?: Step[] // "step into" goes here
+  /** A name of its own in the debugger's row of phases, when one phase happens more than once ("Look 2"). */
+  chip?: string
+}
+
+export type Forward = {
+  ids: number[]
+  pool: number[]
+  scores: number[]
+  shares: number[]
+  guess: number // letter index with the biggest share
+}
+
+export type Engine = {
+  /** Fast path, no explanations. Uses the last `context` letters. Shorter input: average pooling divides by the
+   *  number typed; join pooling pads with spaces on the left (the screen shows the padding as filler). */
+  forward(model: Model, clue: string): Forward
+  /** The full explained trace. With `answer` it also includes loss, blame and one update. */
+  trace(model: Model, clue: string, answer?: string): Step[]
+  /** One round over model.text: returns a new model and the average loss before the change. */
+  trainRound(model: Model): { model: Model; loss: number; right: number; total: number }
+  /** null when the JSON is a valid Model, else a plain-words reason. */
+  validate(json: unknown): string | null
+}
+
+/** The second kind of machine: tokens (letters or words) look at each other. One block of looking is the
+ *  Stage 5 attention machine; blocks with adding, rescaling and a think step are the Stage 6 transformer.
+ *  This is exactly the JSON a lesson file holds for such a machine. */
+export type TokenModel = {
+  kind: 'transformer'
+  version: 1
+  id: string
+  name: string
+  about: string // one plain sentence
+  start: string // text to begin with
+  unit: 'letter' | 'word'
+  tokens: string[] // one for every card, in card order
+  window: number // how many tokens it reads
+  heads: number // the lists are cut into this many pieces
+  mask: boolean // no token may look at a later one
+  everyAsks: boolean // the machine learned with every token asking, so all rows of looks mean something
+  divide: boolean // look scores are divided by the square root of the size of a head
+  cards: number[][] // [tokens][size]
+  places: number[][] | null // [window][size], added to the card
+  blocks: Block[]
+  lastNorm: Norm | null
+  answers: number[][] // [tokens][size]
+}
+export type Norm = { scale: number[]; shift: number[] }
+export type Block = {
+  ask: number[][] // [size][size]
+  label: number[][]
+  content: number[][]
+  add: boolean // the result is added to what came in, instead of replacing it
+  norms: Norm[] | null // rescale before looking, and before thinking
+  think: number[][][] | null // [size][hidden] and [hidden][size]
+}

@@ -1,0 +1,11 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "visual-machines",
+  "compatibility_date": "2025-12-01",
+  "assets": {
+    "directory": "./out",
+    "not_found_handling": "404-page"
+  },
+  // Requires visualmachines.app to be a zone in this Cloudflare account.
+  "routes": [{ "pattern": "visualmachines.app", "custom_domain": true }]
+}

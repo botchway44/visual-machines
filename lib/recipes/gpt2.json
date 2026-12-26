@@ -1,0 +1,26 @@
+{
+  "name": "GPT-2 style",
+  "match": { "model_type": "gpt2" },
+  "shape": { "blocks": "n_layer", "heads": "n_head", "size": "n_embd", "window": "n_positions" },
+  "drop": "transformer.",
+  "words": "byte-bpe",
+  "start": [
+    { "do": "card", "table": "wte", "out": "x", "say": "look up the card of the piece" },
+    { "do": "place", "table": "wpe", "in": "x", "out": "x", "say": "add the card of its place" }
+  ],
+  "block": [
+    { "do": "rescale", "in": "x", "with": "h.{b}.ln_1", "out": "n", "say": "rescale the list" },
+    { "do": "grid", "in": "n", "with": "h.{b}.attn.c_attn", "out": "made", "say": "make ask, label and content" },
+    { "do": "cut", "in": "made", "out": ["ask", "label", "content"] },
+    { "do": "look", "ask": "ask", "label": "label", "content": "content", "out": "found", "say": "look back, and take what was found" },
+    { "do": "grid", "in": "found", "with": "h.{b}.attn.c_proj", "out": "mixed", "say": "mix what the heads found" },
+    { "do": "add", "in": ["x", "mixed"], "out": "x", "say": "add it to the list" },
+    { "do": "rescale", "in": "x", "with": "h.{b}.ln_2", "out": "n", "say": "rescale the list" },
+    { "do": "grid", "in": "n", "with": "h.{b}.mlp.c_fc", "out": "hidden", "say": "think, first grid" },
+    { "do": "bend", "kind": "gelu", "in": "hidden", "out": "hidden", "say": "bend the numbers (GELU)" },
+    { "do": "grid", "in": "hidden", "with": "h.{b}.mlp.c_proj", "out": "thought", "say": "think, second grid" },
+    { "do": "add", "in": ["x", "thought"], "out": "x", "say": "add it to the list" }
+  ],
+  "end": [{ "do": "rescale", "in": "x", "with": "ln_f", "out": "x", "say": "rescale once more" }],
+  "score": { "in": "x", "with": ["lm_head", "wte"] }
+}

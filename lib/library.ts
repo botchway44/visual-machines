@@ -1,0 +1,67 @@
+// The lessons are not part of the code. Each is a JSON file in public/lessons holding its machines, their
+// weights and their practice text; index.json says which files there are. Nothing here names a lesson.
+
+import type { Model, TokenModel } from './types'
+
+export type Listed = { id: string; name: string; line: string }
+
+/** a lesson as the menus show it */
+export type Lesson = { lesson: string; href: string | null; attention: boolean; machines: Listed[] }
+
+type Extra = {
+  /** one line for the menus */
+  line: string
+  /** why some letters have no card, when the usual reason is not the true one */
+  unused?: string
+}
+export type CardMachine = Model & Extra
+export type TokenMachine = TokenModel & Extra
+
+export type Index = { start: string; startAttention?: string; lessons: string[] }
+export type LessonFile = {
+  lesson: string
+  article?: string
+  /** settings every machine of the lesson has in common, so they are written once */
+  shared?: Partial<Model>
+  machines: (CardMachine | TokenMachine)[]
+}
+
+export type Library = {
+  lessons: Lesson[]
+  cards: CardMachine[]
+  tokens: TokenMachine[]
+  /** the machine on screen first */
+  start: CardMachine
+}
+
+const isToken = (m: CardMachine | TokenMachine): m is TokenMachine => 'kind' in m && m.kind === 'transformer'
+
+/** `read` fetches one file of the lessons folder, so that the page and the tests can share this. */
+export async function loadLibrary(read: (file: string) => Promise<unknown>): Promise<Library> {
+  const index = (await read('index.json')) as Index
+  const files = (await Promise.all(index.lessons.map(read))) as LessonFile[]
+  const cards: CardMachine[] = []
+  const tokens: TokenMachine[] = []
+  const seen = new Set<string>()
+  const lessons = files.map((file) => {
+    const machines = file.machines.map((written) => {
+      const machine = { ...file.shared, ...written } as CardMachine | TokenMachine
+      if (seen.has(machine.id)) throw new Error(`Two machines are called “${machine.id}”.`)
+      seen.add(machine.id)
+      if (isToken(machine)) tokens.push(machine)
+      else cards.push(machine)
+      return machine
+    })
+    return {
+      lesson: file.lesson,
+      href: file.article ?? null,
+      attention: machines.some(isToken),
+      machines: machines.map(({ id, name, line }) => ({ id, name, line })),
+    }
+  })
+  const start = cards.find((m) => m.id === index.start)
+  if (!start) throw new Error(`The first machine, “${index.start}”, is not in any lesson.`)
+  // the attention side opens on the first of this list
+  tokens.sort((a, b) => Number(b.id === index.startAttention) - Number(a.id === index.startAttention))
+  return { lessons, cards, tokens, start }
+}

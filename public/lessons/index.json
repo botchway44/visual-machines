@@ -1,0 +1,17 @@
+{
+  "start": "final-8",
+  "startAttention": "transformer-answer",
+  "lessons": [
+    "01-a-tiny-neural-net.json",
+    "02-changing-the-numbers.json",
+    "03-more-text-or-two-cards.json",
+    "04-keep-the-order.json",
+    "05-worksheet-one-card.json",
+    "06-worksheet-two-cards.json",
+    "07-ask-label-content.json",
+    "08-give-every-place-a-card.json",
+    "09-look-more-than-once.json",
+    "10-write-one-word-at-a-time.json",
+    "11-from-guessing-to-answering.json"
+  ]
+}
