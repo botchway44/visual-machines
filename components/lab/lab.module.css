@@ -709,7 +709,8 @@
 /* a slim bar: the controls are small, but still easy to press */
 .root .walkHead { padding-block: 0.125rem; gap: 0.5rem; }
 .root .walkHead .back { width: 2.5rem; height: 2.25rem; }
-.root .walkHead .back svg { width: 0.875rem; height: auto; }
+/* the arrow and the settings sign: the same height and line weight */
+.root .walkHead .back svg { width: 0.5rem; height: auto; }
 .root .walkHead .headRight .back svg { width: 1.0625rem; }
 .root .walkHead .pickerButton { min-height: 2rem; font-size: 0.875rem; border-bottom-width: 1px; }
 .root .walkHead .pickerButton > span { font-size: 0.75rem; }
