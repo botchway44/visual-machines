@@ -49,3 +49,7 @@ A recipe says what to do with a model's grids. The engine (`lib/recipe.ts`) know
 ## Releasing
 
 A merge to `main` deploys to Cloudflare as the `sankofa-lab` Worker at `lab.ebotwe.dev`. Deploying from your own computer needs Node 22.19 or newer (CI uses 22). It needs two repository secrets, added under Settings → Secrets and variables → Actions: `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`.
+
+## License
+
+[MIT](LICENSE).
