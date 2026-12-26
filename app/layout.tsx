@@ -8,7 +8,7 @@ const PORTFOLIO = 'https://ebotwe.dev'
 const description =
   'An interactive visualization of tiny language models. Type a few letters, watch the machine guess the next one, step through every number and change the weights.'
 
-const card = { url: '/og.png', width: 1200, height: 630, alt: 'Visual Machines: a grid of the numbers inside a tiny language model' }
+const card = { url: '/og.png', width: 1200, height: 630, alt: 'Visual Machines: the letters t, h, e and a space feed one point, and lines lead to its five best guesses for the next letter' }
 
 export const viewport: Viewport = {
   colorScheme: 'light dark',
