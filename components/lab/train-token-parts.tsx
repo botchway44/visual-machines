@@ -426,7 +426,7 @@ export function tokenTrainParts({ show, picks, open, writes }: Props): Part[] {
                 <Small
                   label="Blame of the look scores"
                   head={[`${names[i]} looked at`, 'look share', 'look score blame']}
-                  rows={looked.map((j) => ({ name: names[j], cells: [percent(t.looks[h][i][j]), <button key="b" type="button" className={css.num} onClick={() => open(show.scoreBlame(e, b, h, i, j))}>{fmt(back.score[h][i][j])}</button>] }))}
+                  rows={looked.map((j) => ({ name: names[j], cells: [percent(t.looks[h][i][j]), <button key="b" type="button" className={css.num} onClick={() => open(show.scoreBlame(e, b, h, i, j))}>{fmt(show.scoreBlame(e, b, h, i, j).result)}</button>] }))}
                 />
               </>
             )}
@@ -447,7 +447,7 @@ export function tokenTrainParts({ show, picks, open, writes }: Props): Part[] {
       key: `b${b}-asks-back`,
       wait: kindsWait(asksBack),
       title: say('train.asks-back.title', { of }),
-      say: `${say('train.asks-back.say')}${model.divide ? ` ${say('train.asks-back.divide')}` : ''}`,
+      say: say(`train.asks-back.say${model.divide ? '.divide' : ''}`),
       body: (
         <>
           <Kinds kinds={asksBack} />

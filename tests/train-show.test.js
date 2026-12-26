@@ -28,7 +28,7 @@ test('card machines: every sum shown is the sum the engine does', async () => {
     near(show.loss, step.loss, 'loss')
     assert.deepStrictEqual([show.right, show.total], [step.right, step.total])
     for (const g of some(show.questions.length)) {
-      const q = show.questions[g]
+      const q = show.question(g)
       const f = engine.forward(model, q.clue)
       f.pool.forEach((v, d) => { near(show.pool(g, d).result, v, 'pool'); holds(show.pool(g, d)); holds(show.poolBlame(g, d)) })
       f.scores.forEach((v, j) => {
@@ -53,18 +53,20 @@ test('card machines: every sum shown is the sum the engine does', async () => {
   }
 })
 
-test('a letter’s blame is the rule of the articles, used once for every time the question comes', async () => {
+test('every question is asked by itself, in the order of the text, and together they are the round', async () => {
   const model = (await library).cards.find((m) => m.id === 'final-8')
   const show = cardShow(model, engine.trainRound(model).model)
-  const g = show.questions.findIndex((q) => q.clue === 'the ')
-  const c = show.letters.indexOf('c')
+  assert.deepStrictEqual([show.questions.length, show.total], [405, 405])
   // "The clue appears 25 times, and 'c' follows it 7 times"
-  assert.deepStrictEqual(show.letterBlame(g, c).terms.map((t) => t.a), [7, 18])
-  const share = show.questions[g].shares[c]
-  assert.deepStrictEqual(show.letterBlame(g, c).terms.map((t) => t.b), [share - 1, share])
-  const once = show.questions.findIndex((q) => q.times === 1)
-  assert.ok(show.letterBlame(once, 0).line)
-  assert.ok(show.letterBlame(once, 0).title.endsWith('share it got − share it should have got'))
+  const the = show.questions.map((x, g) => ({ ...x, g })).filter((x) => x.clue === 'the ')
+  const c = show.letters.indexOf('c')
+  assert.deepStrictEqual([the.length, the.filter((x) => x.y === c).length], [25, 7])
+  for (const { g, y } of the) {
+    const { shares, blame } = show.question(g)
+    assert.deepStrictEqual(blame, shares.map((s, j) => s - (j === y ? 1 : 0)))
+    assert.ok(show.letterBlame(g, c).title.endsWith('share it got − share it should have got'))
+  }
+  near(show.questions.reduce((s, _, g) => s + show.question(g).loss, 0) / 405, show.loss, 'average loss')
 })
 
 test('attention and transformer machines: every sum shown is the training’s own', async () => {

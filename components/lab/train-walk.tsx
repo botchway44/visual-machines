@@ -191,7 +191,7 @@ export function TrainWalk({ model, text, onKeep, onClose }: {
         wait: 1100,
         body: (
           <Quick data={data!}>
-            <p className={css.note}>Loss for “{cards.nameOf(at)}”: {num(cards.questions[at].loss / cards.questions[at].times, 4)} → {num(lossAfter(cards, at), 4)}</p>
+            <p className={css.note}>Loss for question {(at + 1).toLocaleString('en-US')}, {cards.titleOf(at)}: {num(cards.question(at).loss, 4)} → {num(lossAfter(cards, at), 4)}</p>
             <BeforeAfter show={cards} g={at} />
             <WeightChoice show={cards} picks={picks} />
             <CalcView quiet calc={cards.change(weight.set, weight.row, weight.col)} />

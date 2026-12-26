@@ -2,13 +2,12 @@
 // machine (cardBlame in engine.ts, blameOf in train-tokens.ts). Each sum says what it comes to in those
 // passes (`result`) and what the numbers written out come to (`check`); the tests hold the two together.
 
-import { answerCards, cardBlame, type QuestionBlame } from './engine'
+import { answerCards, cardBlame, lossOf, questionsOf, type ClueGuess } from './engine'
 import { forwardTokens, type TokenForward } from './tokens'
 import { blameOf, type PieceBlame, type ShownRound } from './train-tokens'
 import type { Model, Norm, TokenModel } from './types'
 
-/** `count`: `a` says how many times, so it is written as a whole number */
-export type Term = { name: string; a: number; b?: number; count?: boolean }
+export type Term = { name: string; a: number; b?: number }
 export type Calc = {
   title: string
   /** added up: each a, or a × b */
@@ -89,8 +88,8 @@ export function freshCards(model: Model, seed: number): Model {
 export type CardSetName = 'clue' | 'answer'
 
 export function cardShow(before: Model, after: Model) {
-  const questions: QuestionBlame[] = []
-  const round = cardBlame(before, questions)
+  const guesses: ClueGuess[] = []
+  const round = cardBlame(before, guesses)
   const letters = Array.from(before.alphabet)
   const size = before.clue[0].length
   const answers = answerCards(before)
@@ -100,8 +99,24 @@ export function cardShow(before: Model, after: Model) {
   const setName = (set: CardSetName) => (one ? 'card' : `${set} card`)
   const blameSums = (set: CardSetName) => (set === 'answer' && !one ? round.answerBlame : round.clueBlame)
   const name = (j: number) => named(letters[j])
-  const q = (g: number) => questions[g]
-  const nameOf = (g: number) => q(g).ids.map((id) => (letters[id] === ' ' ? '␣' : letters[id] === '\n' ? '⏎' : letters[id])).join('')
+  const sign = (id: number) => (letters[id] === ' ' ? '␣' : letters[id] === '\n' ? '⏎' : letters[id])
+
+  // Every question of the practice has its own turn, in the order of the text. Two with the same clue share a
+  // guess, and nothing else.
+  const guessOf = new Map(guesses.map((r) => [r.clue, {
+    ...r,
+    // every letter's share × its answer card, added: the pool blame, before the 1 of the right letter
+    sent: r.pool.map((_, d) => r.shares.reduce((s, share, j) => s + share * answers[j][d], 0)),
+  }]))
+  const questions = questionsOf(before).map(({ clue, answer }) => ({ clue, y: letters.indexOf(answer) }))
+  const q = (g: number) => {
+    const { clue, y } = questions[g]
+    const r = guessOf.get(clue)!
+    return { ...r, y, loss: lossOf(r, y), blame: r.shares.map((s, j) => s - (j === y ? 1 : 0)), poolBlame: r.sent.map((v, d) => v - answers[y][d]) }
+  }
+  const nameOf = (g: number) => guessOf.get(questions[g].clue)!.ids.map(sign).join('')
+  /** the clue and the right letter, as the articles write a question */
+  const titleOf = (g: number) => `“${nameOf(g)}” → ${sign(questions[g].y)}`
 
   const pool = (g: number, d: number): Calc => {
     const { ids, pool } = q(g)
@@ -116,37 +131,32 @@ export function cardShow(before: Model, after: Model) {
   const share = (g: number, j: number): Calc => shareLine(`Share of ${name(j)}`, q(g).scores, j, q(g).shares[j])
   const shareTotal = (g: number): Calc => totalSum(q(g).scores, letters.map((_, j) => name(j)))
   const questionLoss = (g: number): Calc => {
-    const { want, shares, loss, times } = q(g)
-    const right = range(letters.length).filter((j) => want[j] > 0)
-    if (times === 1) return line('loss = −ln(share of the right letter)', `−ln(${fmt(shares[right[0]])})`, loss, -Math.log(shares[right[0]]))
-    const terms = right.map((j) => ({ name: `right letter ${name(j)}, ${want[j]} ${want[j] === 1 ? 'time' : 'times'}: −ln(${fmt(shares[j])})`, a: want[j], b: -Math.log(shares[j]), count: true }))
-    return sum(`loss = −ln(share of the right letter), added over the ${times} times`, terms, loss)
+    const { y, shares, loss } = q(g)
+    return line(`loss = −ln(share of the right letter, ${name(y)})`, `−ln(${fmt(shares[y])})`, loss, -Math.log(shares[y]))
   }
-  /** The rule of one question: share it got − share it should have got. A question that comes more than once
-   *  uses the rule every time, and the blames are added. */
   const letterBlame = (g: number, j: number): Calc => {
-    const { shares, times, want, blame } = q(g)
-    const title = `Blame of ${name(j)} = share it got − share it should have got`
-    if (times === 1) return line(title, `${fmt(shares[j])} − ${want[j]}`, blame[j], shares[j] - want[j])
-    const not = times - want[j]
-    const often = (n: number) => `${n} ${n === 1 ? 'time' : 'times'}`
-    const terms: Term[] = []
-    if (want[j]) terms.push({ name: `the right letter ${often(want[j])}: ${fmt(shares[j])} − 1`, a: want[j], b: shares[j] - 1, count: true })
-    if (not) terms.push({ name: `not the right letter ${often(not)}: ${fmt(shares[j])} − 0`, a: not, b: shares[j], count: true })
-    return sum(`${title}, added over the ${times} times`, terms, blame[j])
+    const { shares, y, blame } = q(g)
+    const want = j === y ? 1 : 0
+    return line(`Blame of ${name(j)} = share it got − share it should have got`, `${fmt(shares[j])} − ${want}`, blame[j], shares[j] - want)
   }
   const poolBlame = (g: number, d: number): Calc =>
     sum(`Pool blame ${d + 1} = every letter's blame × number ${d + 1} on its ${setName('answer')}, added`, letters.map((_, j) => ({ name: name(j), a: q(g).blame[j], b: answers[j][d] })), q(g).poolBlame[d])
   /** what one question puts on one number: from being an answer card (Way 1) and from being in the clue (Way 2) */
   const parts = (g: number, set: CardSetName, row: number, d: number) => {
-    const { blame, pool, poolBlame, ids } = q(g)
-    const way1 = one || set === 'answer' ? blame[row] * pool[d] : 0
+    const { clue, y } = questions[g]
+    const { ids, pool, shares, sent } = guessOf.get(clue)!
+    const way1 = one || set === 'answer' ? (shares[row] - (row === y ? 1 : 0)) * pool[d] : 0
     let way2 = 0
     if (one || set === 'clue')
       ids.forEach((id, p) => {
-        if (id === row) way2 += join ? poolBlame[p * size + d] : poolBlame[d] / ids.length
+        const at = join ? p * size + d : d
+        if (id === row) way2 += (sent[at] - answers[y][at]) / (join ? 1 : ids.length)
       })
     return { way1, way2 }
+  }
+  const part = (g: number, set: CardSetName, row: number, d: number) => {
+    const { way1, way2 } = parts(g, set, row, d)
+    return way1 + way2
   }
   const way1 = (g: number, j: number, d: number): Calc =>
     line(`Way 1, ${setName('answer')} of ${name(j)}, number ${d + 1} = blame of the letter × pool number`, `${br(q(g).blame[j])} × ${br(q(g).pool[d])}`, parts(g, one ? 'clue' : 'answer', j, d).way1, q(g).blame[j] * q(g).pool[d])
@@ -165,19 +175,17 @@ export function cardShow(before: Model, after: Model) {
       ids.forEach((id, p) => {
         if (id === row) terms.push({ name: `Way 2: letter ${p + 1} of the clue, pool blame ${join ? p * size + d + 1 : `${d + 1} ÷ ${ids.length}`}`, a: join ? poolBlame[p * size + d] : poolBlame[d] / ids.length })
       })
-    const { way1, way2 } = parts(g, set, row, d)
-    return sum(terms.length ? `Blame from the question we followed${one ? ': Way 1 + Way 2' : ''}` : `${name(row)} is not in the clue we followed, so this clue card gets no blame from it`, terms, way1 + way2)
+    return sum(terms.length ? `Blame from the question we followed${one ? ': Way 1 + Way 2' : ''}` : `${name(row)} is not in the clue we followed, so this clue card gets no blame from it`, terms, part(g, set, row, d))
   }
   const weightBlame = (set: CardSetName, row: number, d: number) => blameSums(set)[row][d] / round.total
-  /** the blame of one number, over every question. The biggest few are named, the rest are added together. */
-  const average = (set: CardSetName, row: number, d: number, first = 0, shown = 6): Calc => {
-    const all = questions.map((_, g) => ({ g, v: parts(g, set, row, d).way1 + parts(g, set, row, d).way2 }))
-    const rest = all.filter((x) => x.g !== first).sort((a, b) => Math.abs(b.v) - Math.abs(a.v))
-    const listed = [all[first], ...rest.slice(0, shown - 1)]
-    const others = rest.slice(shown - 1)
-    const terms = listed.map((x) => ({ name: `question “${nameOf(x.g)}”${q(x.g).times > 1 ? `, ${q(x.g).times} times` : ''}${x.g === first ? ' (the one we followed)' : ''}`, a: x.v }))
-    if (others.length) terms.push({ name: `the other ${others.length} clues, done the same way`, a: others.reduce((s, x) => s + x.v, 0) })
-    return sum(round.total === 1 ? 'Average blame: there is one question' : `Average blame = the blames of the ${round.total} questions, added, ÷ ${round.total}`, terms, weightBlame(set, row, d), round.total)
+  /** The blame of one number, over every question: the one we follow, the ones that come after it, and the rest
+   *  added together. */
+  const average = (set: CardSetName, row: number, d: number, first = 0, shown = 4): Calc => {
+    const n = questions.length
+    const blames = questions.map((_, k) => part((first + k) % n, set, row, d))
+    const terms = blames.slice(0, shown).map((v, k) => ({ name: `question ${((first + k) % n) + 1}, ${titleOf((first + k) % n)}${k ? '' : ' (the one we followed)'}`, a: v }))
+    if (n > shown) terms.push({ name: `the other ${n - shown} questions, done the same way`, a: blames.slice(shown).reduce((s, v) => s + v, 0) })
+    return sum(n === 1 ? 'Average blame: there is one question' : `Average blame = the blames of the ${n} questions, added, ÷ ${n}`, terms, weightBlame(set, row, d), n)
   }
   const table = (model: Model, set: CardSetName) => (set === 'answer' && model.answer ? model.answer : model.clue)
   const change = (set: CardSetName, row: number, d: number): Calc => {
@@ -186,12 +194,12 @@ export function cardShow(before: Model, after: Model) {
     return line(`${setName(set)[0].toUpperCase()}${setName(set).slice(1)} of ${name(row)}, number ${d + 1}: new number = old number − step size × average blame`, `${fmt(old)} − ${before.step} × ${br(blame)}`, table(after, set)[row][d], old - before.step * blame)
   }
   const start = () => {
-    const at = biggest(sets.map(blameSums), (t, row, d) => { const { way1, way2 } = parts(0, sets[t], row, d); return way1 + way2 !== 0 })
+    const at = biggest(sets.map(blameSums), (t, row, d) => part(0, sets[t], row, d) !== 0)
     return { set: sets[at.table], row: at.row, col: at.col }
   }
 
   return {
-    before, after, questions, letters, size, join, one, sets, answers, setName, nameOf, name, table,
+    before, after, questions, question: q, letters, size, join, one, sets, answers, setName, nameOf, titleOf, name, table,
     loss: round.loss / round.total, right: round.right, total: round.total,
     pool, score, share, shareTotal, questionLoss, letterBlame, poolBlame, parts, way1, way2, questionPart, weightBlame, average, change, start,
   }
@@ -433,23 +441,28 @@ export function tokenShow(round: ShownRound) {
     const { pull, usual } = pullOf(e, b, h, i)
     return sum('Average pull = sum of ( look share × pull )', seen(e, i).map((j) => ({ name: place(e, j), a: pull(j), b: forward(e).blocks[b].looks[h][i][j] })), usual)
   }
+  /** The training keeps this blame already divided by √D. The articles divide one step later, in the ask and
+   *  label blames, and so do the sums shown here. */
+  const lookScoreBlame = (e: number, b: number, h: number, i: number, j: number) => pieces[e].blocks[b].score[h][i][j] * root
+  const overRoot = before.divide ? ` ÷ √${small}` : ''
   const scoreBlame = (e: number, b: number, h: number, i: number, j: number): Calc => {
     const { pull, usual } = pullOf(e, b, h, i)
     const share = forward(e).blocks[b].looks[h][i][j]
-    return line(`Look score blame of ${place(e, i)} at ${place(e, j)} = look share × ( pull − average pull )${before.divide ? ` ÷ √${small}` : ''}`,
-      `${fmt(share)} × (${fmt(pull(j))} − ${br(usual)})${before.divide ? ` ÷ ${fmt(root)}` : ''}`,
-      pieces[e].blocks[b].score[h][i][j], (share * (pull(j) - usual)) / root)
+    return line(`Look score blame of ${place(e, i)} at ${place(e, j)} = look share × ( pull − average pull )`,
+      `${fmt(share)} × (${fmt(pull(j))} − ${br(usual)})`,
+      lookScoreBlame(e, b, h, i, j), share * (pull(j) - usual))
   }
   const askBlame = (e: number, b: number, i: number, d: number): Calc => {
     const t = forward(e).blocks[b]
     const p = pieces[e].blocks[b]
-    return sum(`Ask blame of ${place(e, i)}, number ${d + 1} = sum of ( look score blame × label )`, seen(e, i).map((j) => ({ name: place(e, j), a: p.score[head(d)][i][j], b: t.label[j][d] })), p.ask[i][d])
+    return sum(`Ask blame of ${place(e, i)}, number ${d + 1} = sum of ( look score blame × label )${overRoot}`,
+      seen(e, i).map((j) => ({ name: place(e, j), a: lookScoreBlame(e, b, head(d), i, j), b: t.label[j][d] })), p.ask[i][d], before.divide ? root : undefined)
   }
   const labelBlame = (e: number, b: number, j: number, d: number): Calc => {
     const t = forward(e).blocks[b]
     const p = pieces[e].blocks[b]
-    return sum(`Label blame of ${place(e, j)}, number ${d + 1} = sum of ( look score blame × ask )`,
-      range(n(e)).filter((i) => !before.mask || j <= i).map((i) => ({ name: place(e, i), a: p.score[head(d)][i][j], b: t.ask[i][d] })), p.label[j][d])
+    return sum(`Label blame of ${place(e, j)}, number ${d + 1} = sum of ( look score blame × ask )${overRoot}`,
+      range(n(e)).filter((i) => !before.mask || j <= i).map((i) => ({ name: place(e, i), a: lookScoreBlame(e, b, head(d), i, j), b: t.ask[i][d] })), p.label[j][d], before.divide ? root : undefined)
   }
   const askedBlame = (e: number, b: number, i: number, d: number): Calc => {
     const p = pieces[e].blocks[b]

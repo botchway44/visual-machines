@@ -7,7 +7,7 @@ time a term appears on a screen. Words come from the articles named in the last 
 
 | Series | App before | App now | Article |
 | --- | --- | --- | --- |
-| blame = share it got − share it should have got | "share, × times, − came next, = blame"; "share × times asked − times it came next" | the article's rule first. A question asked once: "share it got, − share it should have got, = blame". A question asked 25 times: "right: share − 1", "not right: share − 0", each with how many times, then "= blame, added" | Who is to blame?; More text, or two cards?; both worksheets |
+| blame = share it got − share it should have got | "share, × times, − came next, = blame"; "share × times asked − times it came next" | "share it got, − share it should have got, = blame" | Who is to blame?; More text, or two cards?; both worksheets |
 | the right letter | what came next | the right letter | How wrong are we?; worksheets (one worksheet hides the first letter, so "next" was wrong there) |
 | Way 1: blame of the letter × pool number | "Blame for the answer cards" | "Way 1: blame for the answer cards" | Who is to blame?; Keep the order |
 | pool blame = every letter's blame × its card number, added over the 24 letters | "every letter's blame is passed to the pool" | the article's sentence | The clue cards count twice |
@@ -16,7 +16,7 @@ time a term appears on a screen. Words come from the articles named in the last 
 | average blame = its 405 blames added ÷ 405 | "Add up every question" | "Average the blame of all questions" | Changing the numbers |
 | new number = old number − step size × average blame | "New = old − 1.5 × blame" | the article's rule, and the step size is named (learning rate) | Changing the numbers; What we built |
 | change the numbers (gradient descent) | "Change every number" | "Change the numbers (gradient descent)" | Changing the numbers |
-| loss = −ln(share of the right letter) (cross-entropy) | "times × −ln(its share)" | the article's rule; for a repeated question, "7 × −ln(share)" for each right letter | How wrong are we? |
+| loss = −ln(share of the right letter) (cross-entropy) | "times × −ln(its share)" | the article's rule | How wrong are we? |
 | score = answer card × the pool, place by place, added (logit) | "pool × answer card" | card first, then pool | What we built; worksheets |
 | share = e^score ÷ total (softmax; a share is a probability) | "e to its score, divided by the total" | share = e^score ÷ total | Keep the order; worksheets |
 | clue card (embedding), answer card (output embedding) | no real name on the walks | in brackets | The real names; More text, or two cards? |
@@ -39,16 +39,13 @@ time a term appears on a screen. Words come from the articles named in the last 
 | content blame = look share × pool blame | "each looker's share × the blame it has" | the article's rule | Blame through the shares |
 | pull = content · pool blame; average pull | pull; usual pull | pull; average pull | Blame through the shares |
 | look score blame = look share × ( pull − average pull ) | "share × (its pull − the usual pull)" | the article's rule | Blame through the shares |
-| ask blame, label blame = look score blame × the other side | "each score blame × that label" | the article's rule | Blame through the shares |
+| ask blame = sum of ( look score blame × label ) ÷ √D; label blame = look score blame × ask ÷ √D | "each score blame × that label" | the article's rule | Blame through the shares |
 | Adam: change = step size × (average blame ÷ usual size); new = old − change | "move = step × average ÷ √squares" | the article's words | More text, or two cards? |
 | one change after a group of questions (iteration; the group is a batch) | "round" | round (iteration), never epoch: a round does not always read all the practice | The real names; Every word asks |
 
 ## Where the two differ in substance
 
-- **Repeated questions.** The articles go through all 405 questions one at a time. The app joins questions with
-  the same clue and adds their blames. The totals are the same. The blame step shows how one becomes the other,
-  and the steps after it say that the blame is already added.
-- **÷ √D in the blame of a look score.** The article divides by √D when it makes the ask blame and the label
-  blame. The app has already divided in the look score blame. The ask and label blames are the same.
+- **Repeated questions.** The walk follows one question, asked once, in the order of the text, as the articles do.
+  Inside, the training joins questions with the same clue to save work. The totals are the same.
 - **Adam.** The article averages all rounds equally, to keep the sums easy, and says that the real Adam counts
   the newest most. The app shows the real one, with 0.9 and 0.999.

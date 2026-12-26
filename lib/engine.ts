@@ -128,7 +128,7 @@ function run(model: Model, ids: number[]) {
 }
 
 /** -ln(share of y), still correct when the share is too small to store. */
-function lossOf(r: ReturnType<typeof run>, y: number): number {
+export function lossOf(r: Pick<ReturnType<typeof run>, 'shares' | 'scores' | 'total' | 'top'>, y: number): number {
   return r.shares[y] > 1e-300 ? -Math.log(r.shares[y]) : Math.log(r.total) + r.top - r.scores[y]
 }
 
@@ -180,26 +180,12 @@ export function evaluate(model: Model): Measure {
 const zeros = (rows: number, cols: number) =>
   Array.from({ length: rows }, () => Array.from({ length: cols }, () => 0))
 
-/** What one practice question (one clue, with everything that followed it) asks of the weights. */
-export type QuestionBlame = {
-  clue: string
-  ids: number[]
-  /** how often each letter followed this clue */
-  want: number[]
-  times: number
-  pool: number[]
-  scores: number[]
-  shares: number[]
-  guess: number
-  loss: number
-  /** share × times − want, for every letter */
-  blame: number[]
-  poolBlame: number[]
-}
+/** The guess for one clue of the practice. Questions with the same clue get the same guess. */
+export type ClueGuess = { clue: string } & ReturnType<typeof run>
 
 /** The blame of a whole round, not yet divided by the number of questions. Nothing is changed.
- *  With `keep`, what every question did is kept too, so that it can be shown. */
-export function cardBlame(model: Model, keep?: QuestionBlame[]) {
+ *  With `keep`, the guess for every clue is kept too, so that it can be shown. */
+export function cardBlame(model: Model, keep?: ClueGuess[]) {
   const letters = model.alphabet.length
   const size = model.clue[0].length
   const answers = answerCards(model)
@@ -213,15 +199,12 @@ export function cardBlame(model: Model, keep?: QuestionBlame[]) {
   groupQuestions(model).forEach((g) => {
     const r = run(model, idsOf(model, g.clue))
     let n = 0
-    let own = 0
     const want = Array.from({ length: letters }, () => 0)
     g.answers.forEach((y, k) => {
       const times = g.counts[k]
-      const lost = times * lossOf(r, y)
       n += times
       want[y] = times
-      own += lost
-      loss += lost
+      loss += times * lossOf(r, y)
       if (y === r.guess) right += times
     })
     total += n
@@ -235,7 +218,7 @@ export function cardBlame(model: Model, keep?: QuestionBlame[]) {
       for (let d = 0; d < size; d++)
         clueBlame[id][d] += model.pooling === 'join' ? poolBlame[p * size + d] : poolBlame[d] / r.ids.length
     })
-    keep?.push({ clue: g.clue, ids: r.ids, want, times: n, pool: r.pool, scores: r.scores, shares: r.shares, guess: r.guess, loss: own, blame, poolBlame })
+    keep?.push({ clue: g.clue, ...r })
   })
 
   if (!total) throw new Error('There is nothing to practise on: the model needs text or questions.')

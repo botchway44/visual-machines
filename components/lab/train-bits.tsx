@@ -49,7 +49,7 @@ export function CalcView({ calc, quiet }: { calc: Calc; quiet?: boolean }) {
           {listed.map((t, i) => (
             <li key={i} data-in={i < shown}>
               <span>{t.name}</span>
-              <b>{t.b === undefined ? fmt(t.a) : <>{t.count ? t.a : br(t.a)} × {br(t.b)} = {fmt(product(t))}</>}</b>
+              <b>{t.b === undefined ? fmt(t.a) : <>{br(t.a)} × {br(t.b)} = {fmt(product(t))}</>}</b>
             </li>
           ))}
           {rest.length > 0 && (
