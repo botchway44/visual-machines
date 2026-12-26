@@ -758,3 +758,7 @@
 .guide small, .pickerList .pickerHelp small { display: block; font-size: 0.75rem; color: var(--color-muted); }
 .pickerList .pickerUpload[aria-disabled='true'], .drop[aria-disabled='true'] { opacity: 0.45; cursor: not-allowed; }
 .guide small, .pickerList .pickerHelp small { display: inline-block; width: 100%; text-decoration: none; }
+
+/* each block of the flow has its heading on a light strip */
+.root .flowTitle { background: color-mix(in srgb, var(--color-ink) 7%, transparent); border-radius: 8px; padding: 0.35rem 0.6rem; margin-bottom: 0.4rem; }
+.root .flowTitle:hover, .root .flowTitle:focus-visible { background: color-mix(in srgb, var(--color-ink) 13%, transparent); }
