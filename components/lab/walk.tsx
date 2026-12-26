@@ -6,6 +6,7 @@ import { CSSProperties, ReactNode, useEffect, useRef, useState, useMemo } from '
 import { flushSync } from 'react-dom'
 import { Flow, FlowSide, FlowStage, useNarrow } from './flow'
 import { SpeedContext, StillContext } from './stage'
+import { GuessLines } from './guess-lines'
 import css from './lab.module.css'
 
 export type View = 'start' | 'walk' | 'all'
@@ -164,10 +165,13 @@ export function Start({ guesses, onPick, warn, missing, onGo, shell, machine, fa
 }) {
   const [all, setAll] = useState(false)
   const [az, setAz] = useState(false)
+  const area = useRef<HTMLDivElement>(null)
   // Biggest share first. The number kept with each guess is its place in the machine's list.
   const ranked = guesses.map((g, i) => ({ ...g, i })).sort((a, b) => b.share - a.share)
   const top = ranked[0]?.i
   const shown = !all ? ranked.slice(0, 5) : az ? [...ranked].sort(byName) : ranked
+  // the shares of the guesses the lines run to; a new list whenever the text or the numbers change
+  const lined = useMemo(() => (all ? [] : shown.map((g) => g.share)), [all, type.value, guesses])
   return (
     <div className={`${css.root} ${css.screen}`} data-pg-screen="">
       <h1 className={css.srOnly}>Visual Machines: see how a tiny language model guesses</h1>
@@ -175,9 +179,10 @@ export function Start({ guesses, onPick, warn, missing, onGo, shell, machine, fa
       <div className={css.startMain}>
       <Header shell={shell} machine={machine} />
       <div className={css.middle}>
+        <div ref={area}>
         <TypeBox {...type} />
         <div role="status">{warn}</div>
-        <p className={css.startGuess}>{all ? 'Every guess. Tap one to add it.' : 'The top guesses. Tap one to add it.'}</p>
+        {all ? null : <GuessLines area={area} shares={lined} />}
         {all && (
           <div className={css.order} role="group" aria-label="Order of the guesses">
             <button type="button" aria-pressed={!az} onClick={() => setAz(false)}>By share</button>
@@ -187,13 +192,15 @@ export function Start({ guesses, onPick, warn, missing, onGo, shell, machine, fa
         <ul className={css.guesses} aria-live="polite">
           {shown.map((g) => (
             <li key={g.i}>
-              <button type="button" className={g.i === top ? css.best : undefined} onClick={() => onPick(g.i)}>
+              <button type="button" data-pg-guess="" className={g.i === top ? css.best : undefined} onClick={() => onPick(g.i)}>
                 <b>{g.name}</b>
                 <span>{(g.share * 100).toFixed(1)}%</span>
               </button>
             </li>
           ))}
         </ul>
+        </div>
+        <p className={css.startGuess}>{all ? 'Every guess. Tap one to add it.' : 'The top guesses. Tap one to add it.'}</p>
         {ranked.length > 5 && (
           <button type="button" className={css.more} aria-expanded={all} onClick={() => setAll(!all)}>
             {all ? 'Show the top 5' : `Show all ${ranked.length} guesses`}
