@@ -151,8 +151,10 @@ function Header({ shell, machine, children }: { shell: Shell; machine: ReactNode
   )
 }
 
-export function Start({ learn, scores, guesses, onPick, warn, missing, onGo, shell, machine, setup, flow, onJump, ...type }: TypeProps & Sides & {
+export function Start({ back, learn, scores, guesses, onPick, warn, missing, onGo, shell, machine, setup, flow, onJump, ...type }: TypeProps & Sides & {
   guesses: Guess[]
+  /** a way out, for a screen that lies over another one */
+  back?: ReactNode
   /** where to read about this machine */
   learn?: ReactNode
   /** what rides along the lines out: each guess's score */
@@ -179,7 +181,7 @@ export function Start({ learn, scores, guesses, onPick, warn, missing, onGo, she
       <h1 className={css.srOnly}>Visual Machines: see how a tiny language model guesses</h1>
       <Beside shell={shell} setup={setup} flow={flow} current={null} onGo={onJump}>
       <div className={css.startMain}>
-      <Header shell={shell} machine={machine} />
+      <Header shell={shell} machine={machine}>{back}</Header>
       <div className={css.middle}>
         <div ref={area}>
         <TypeBox {...type} />

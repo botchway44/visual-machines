@@ -43,6 +43,7 @@ console.log('\n-- presets: valid, weights, shares, loss, right --')
 for (const model of presets) {
   const ref = python.presets[model.id]
   check(engine.validate(model) === null, `${model.id}: valid ${engine.validate(model) ?? ''}`)
+  if (!ref) continue // not from an article, so there are no Python numbers to agree with
   const w = Math.max(gap(model.clue, ref.clue), gap(model.answer, ref.answer))
   check(w <= 5.001e-7, `${model.id}: stored weights = Python (worst gap ${small(w)})`)
   let shares = 0
@@ -168,7 +169,7 @@ for (const model of [...presets, big, hot]) {
   lintSteps(steps, model.id, ms)
 
   // The trace's own update must be one training round on this one question.
-  const one = engine.trainRound({ ...model, text: undefined, questions: [{ clue: 'the ', answer: 'c' }] }).model
+  const one = engine.trainRound({ ...model, text: undefined, questions: [{ clue: 'the '.padStart(model.context).slice(-model.context), answer: 'c' }] }).model
   let worst = 0
   for (const group of steps.find((s) => s.id === 'update').children.filter((c) => c.children)) {
     const table = group.id === 'update/answer' ? one.answer : one.clue

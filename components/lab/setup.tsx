@@ -5,6 +5,8 @@
 import { KeyboardEvent, useEffect, useRef, useState } from 'react'
 import { AnyModel, Files, GuideLink, readWeights, uploads, useGuide } from './files'
 import { useLibrary } from './library-context'
+import { Architecture } from './architecture'
+import { ModelInfo } from './model-info'
 import { megabytes, openReady, ReadyModel, readyModels } from '@/lib/ready'
 import { forgetReal, keptReals, openReal, RealFiles } from '@/lib/real-store'
 import css from './lab.module.css'
@@ -58,6 +60,7 @@ export function MachinePicker({ model, base, onChoose, onLoad }: Pick<Props, 'mo
   // known before the list is opened, so it opens in the right place
   useEffect(() => { look() }, [open])
   const [ready, setReady] = useState<ReadyModel[]>([])
+  const [made, setMade] = useState<ReadyModel | null>(null) // whose architecture is open
   useEffect(() => { readyModels().then(setReady, () => {}) }, [])
   const upload = async (files: File[]) => {
     const file = files[0]
@@ -193,7 +196,15 @@ export function MachinePicker({ model, base, onChoose, onLoad }: Pick<Props, 'mo
                 {ready.map((r) => {
                   // one fetched before is still in this browser, and is not fetched again
                   const kept = reals.find((k) => k.name === r.name)
-                  return option(r.name, r.name, `${r.licence} · ${kept ? 'in this browser' : megabytes(r.size)}${r.untested ? ' · untested' : ''}`, () => (kept ? openReal(kept) : openReady(r)))
+                  return (
+                    <li key={r.name} className={css.pickerReal}>
+                      <button type="button" data-option="" onClick={() => { setOpen(false); button()?.focus(); if (kept) openReal(kept); else openReady(r) }}>
+                        <b>{r.name}</b>
+                        <span>{`${r.licence} · ${kept ? 'in this browser' : megabytes(r.size)}${r.untested ? ' · untested' : ''}`}</span>
+                      </button>
+                      <button type="button" className={css.pickerForget} aria-label={`What ${r.name} is made of`} title="What it is made of" onClick={() => { setOpen(false); setMade(r) }}>ⓘ</button>
+                    </li>
+                  )
                 })}
               </ul>
             </section>
@@ -206,6 +217,7 @@ export function MachinePicker({ model, base, onChoose, onLoad }: Pick<Props, 'mo
           ))}
         </div>
       )}
+      {made && <Architecture model={made} onClose={() => { setMade(null); button()?.focus() }} />}
     </div>
   )
 }
@@ -220,6 +232,7 @@ export function Setup({ model, base, changed, onChoose, onLoad, onReset }: Props
         {changed ? ' (you changed some weights)' : ''}. {model.about}
       </p>
       <button type="button" className={css.btn} onClick={onReset} disabled={!changed}>Put the weights back</button>
+      <ModelInfo model={model} />
 
       {/* the two places a machine can come from, both in sight at once */}
       <div className={css.sources} role="group" aria-label="Where the machine comes from">

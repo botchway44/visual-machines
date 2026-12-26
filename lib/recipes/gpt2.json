@@ -8,18 +8,23 @@
     { "do": "card", "table": "wte", "out": "x", "say": "look up the card of the piece" },
     { "do": "place", "table": "wpe", "in": "x", "out": "x", "say": "add the card of its place" }
   ],
+  "parts": [
+    {"key": "mix", "title": "Mixing what the heads found", "note": "Every head brought back a short list. They are put side by side and passed through a grid, which mixes them into one."},
+    {"key": "add", "title": "Adding it on", "note": "The mix does not replace the list. It is added to what came in, number by number."},
+    {"key": "think", "title": "Thinking", "note": "The list goes through a wider grid, a bend, and a grid back to its own size. The result is added on too."}
+  ],
   "block": [
     { "do": "rescale", "in": "x", "with": "h.{b}.ln_1", "out": "n", "say": "rescale the list" },
     { "do": "grid", "in": "n", "with": "h.{b}.attn.c_attn", "out": "made", "say": "make ask, label and content" },
     { "do": "cut", "in": "made", "out": ["ask", "label", "content"] },
-    { "do": "look", "ask": "ask", "label": "label", "content": "content", "out": "found", "say": "look back, and take what was found" },
-    { "do": "grid", "in": "found", "with": "h.{b}.attn.c_proj", "out": "mixed", "say": "mix what the heads found" },
-    { "do": "add", "in": ["x", "mixed"], "out": "x", "say": "add it to the list" },
-    { "do": "rescale", "in": "x", "with": "h.{b}.ln_2", "out": "n", "say": "rescale the list" },
-    { "do": "grid", "in": "n", "with": "h.{b}.mlp.c_fc", "out": "hidden", "say": "think, first grid" },
-    { "do": "bend", "kind": "gelu", "in": "hidden", "out": "hidden", "say": "bend the numbers (GELU)" },
-    { "do": "grid", "in": "hidden", "with": "h.{b}.mlp.c_proj", "out": "thought", "say": "think, second grid" },
-    { "do": "add", "in": ["x", "thought"], "out": "x", "say": "add it to the list" }
+    { "do": "look", "ask": "ask", "label": "label", "content": "content", "out": "found", "say": "look back, and take what was found" , "part": "mix"},
+    { "do": "grid", "in": "found", "with": "h.{b}.attn.c_proj", "out": "mixed", "say": "mix what the heads found" , "part": "mix"},
+    { "do": "add", "in": ["x", "mixed"], "out": "x", "say": "add it to the list" , "part": "add"},
+    { "do": "rescale", "in": "x", "with": "h.{b}.ln_2", "out": "n", "say": "rescale the list" , "part": "think"},
+    { "do": "grid", "in": "n", "with": "h.{b}.mlp.c_fc", "out": "hidden", "say": "think, first grid" , "part": "think"},
+    { "do": "bend", "kind": "gelu", "in": "hidden", "out": "hidden", "say": "bend the numbers (GELU)" , "part": "think"},
+    { "do": "grid", "in": "hidden", "with": "h.{b}.mlp.c_proj", "out": "thought", "say": "think, second grid" , "part": "think"},
+    { "do": "add", "in": ["x", "thought"], "out": "x", "say": "add it to the list" , "part": "think"}
   ],
   "end": [{ "do": "rescale", "in": "x", "with": "ln_f", "out": "x", "say": "rescale once more" }],
   "score": { "in": "x", "with": ["lm_head", "wte"] }

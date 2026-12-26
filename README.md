@@ -38,6 +38,7 @@ pnpm build           # static site in out/
 | `app/` | The pages (`/` and `/docs`) |
 | `public/lessons/` | The lessons: one JSON file each, and `index.json` listing them |
 | `public/models.json` | The models that are ready to try |
+| `training/` | The scripts that train the machine that writes and answers, and the two Christmas message machines |
 | `tests/` | Tests, and the articles' numbers to compare against |
 
 ## Lessons

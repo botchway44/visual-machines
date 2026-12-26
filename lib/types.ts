@@ -69,6 +69,8 @@ export type TokenModel = {
   name: string
   about: string // one plain sentence
   start: string // text to begin with
+  /** where the sentences it practised on can be read */
+  practice?: string
   unit: 'letter' | 'word'
   tokens: string[] // one for every card, in card order
   window: number // how many tokens it reads
