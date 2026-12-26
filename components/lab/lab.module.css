@@ -862,3 +862,6 @@
 @media (prefers-reduced-motion: reduce) { .calc li { transition: none; } }
 .root .sheet td.smallCell { padding: 0 0.6rem; white-space: nowrap; }
 .root [data-pg-screen] .trainSaid, .part .trainSaid { text-align: center; }
+
+/* read by search engines and screen readers, not seen */
+.unseen:not(:focus-within) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }

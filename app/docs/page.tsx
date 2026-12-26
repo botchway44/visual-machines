@@ -1,5 +1,9 @@
+import fs from 'node:fs'
+import path from 'node:path'
 import type { Metadata } from 'next'
 import Link from 'next/link'
+import { ArchitectureDiagram } from '@/components/lab/diagram'
+import { loadLibrary } from '@/lib/library'
 import gpt2 from '@/lib/recipes/gpt2.json'
 import { headline, lessonList } from '../intro'
 import { Code } from './code'
@@ -16,6 +20,7 @@ export const metadata: Metadata = {
 const SECTIONS = [
   { id: 'what', title: 'What you can do', line: 'Type, watch, change, train' },
   { id: 'lessons', title: 'Lessons', line: 'The machines, and their articles' },
+  { id: 'architecture', title: 'How the machines are built', line: 'A picture of each kind' },
   { id: 'your-own', title: 'Bring your own model', line: 'Our .json file, or a downloaded model' },
   { id: 'recipes', title: 'Add a recipe', line: 'For another architecture' },
   { id: 'limits', title: 'What does not run yet', line: 'Files and models it cannot read' },
@@ -37,8 +42,17 @@ const Section = ({ id, children }: { id: string; children: React.ReactNode }) =>
   )
 }
 
-export default function Page() {
+/** One machine of each kind, drawn from its own file while the site is built. */
+const EXAMPLES = [
+  { id: 'final-8', kind: 'A card machine', line: 'Letters bring cards, the cards are joined, and every letter gets a score.' },
+  { id: 'attention-four-heads', kind: 'Attention', line: 'The letters look at each other before the guess.' },
+  { id: 'transformer-answer', kind: 'A transformer', line: 'Look, add, think, add, in blocks one after the other.' },
+]
+
+export default async function Page() {
   const { series, lessons } = lessonList()
+  const library = await loadLibrary(async (file) => JSON.parse(fs.readFileSync(path.join(process.cwd(), 'public/lessons', file), 'utf8')))
+  const examples = EXAMPLES.map((e) => ({ ...e, model: [...library.cards, ...library.tokens].find((m) => m.id === e.id)! }))
   return (
     <div className={css.page}>
       <Link href="/" className={css.back} aria-label="Back to the lab" title="Back to the lab">
@@ -89,6 +103,16 @@ export default function Page() {
             <li key={l.lesson}>{l.article ? <a href={l.article}>{l.lesson}</a> : l.lesson === 'Christmas messages' ? <a href="/?model=christmas-cards">{l.lesson}</a> : <><span>{l.lesson}</span><small className={css.soon}>article soon</small></>}</li>
           ))}
         </ol>
+      </Section>
+
+      <Section id="architecture">
+        <p>Each picture is drawn from the machine’s own file. In the lab, press <b>Architecture</b> under the guesses to see the picture of the machine on screen.</p>
+        {examples.map((e) => (
+          <details key={e.id} className={css.picture}>
+            <summary><b>{e.kind}: {e.model.name}</b><span>{e.line}</span></summary>
+            <ArchitectureDiagram model={e.model} />
+          </details>
+        ))}
       </Section>
 
       <Section id="your-own">

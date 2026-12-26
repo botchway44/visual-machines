@@ -38,7 +38,9 @@ export function Lab({ intro }: { intro: ReactNode }) {
     return (
       <div className={css.root}>
         <p className={css.top} role={wrong ? 'alert' : 'status'}>{wrong || 'Loading the lessons…'}</p>
-        {intro}
+        {/* in the page for search engines and screen readers, but not on screen: it flashed before the lab came */}
+        <div className={wrong ? undefined : css.unseen}>{intro}</div>
+        <noscript><style>{`.${css.unseen}{position:static!important;width:auto!important;height:auto!important;clip-path:none!important}`}</style></noscript>
       </div>
     )
   }

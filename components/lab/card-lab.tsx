@@ -3,6 +3,7 @@
 import { ReactNode, useEffect, useMemo, useState } from 'react'
 import { CardMap } from './card-map'
 import { cardParts } from './card-parts'
+import { ArchitectureButton } from './diagram-button'
 import { cardFlow } from './flow'
 import { MachinePicker, Setup } from './setup'
 import { Editor } from './stage'
@@ -273,11 +274,9 @@ export function CardLab({ initial, onOther, shell, onLesson }: Props) {
   const trainable = !!(model.questions?.length || (model.text && model.text.length > model.context))
   const learn = (
     <>
-      {trainable && (
-        <div className={css.openAs} style={{ justifyContent: 'center' }}>
-          <button type="button" onClick={() => setRoom(true)}>Watch it train</button>
-        </div>
-      )}
+      <ArchitectureButton model={model}>
+        {trainable && <button type="button" onClick={() => setRoom(true)}>Watch it train</button>}
+      </ArchitectureButton>
       {lesson?.href && series && (
         <p className={css.note}>
           New to this? It is easier with the lesson: {link(lesson.href, lesson.lesson)}, part of the {link(series.href, `${series.name} series`)}.
