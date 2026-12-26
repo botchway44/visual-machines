@@ -72,7 +72,7 @@ export default function Page() {
           <li><b>Type a few letters.</b> The machine shows its guesses for what comes next, each with its score and its share. Tap a guess to add it.</li>
           <li><b>Follow the numbers.</b> Press <b>See how it guesses</b> and walk through the machine one part at a time.</li>
           <li><b>Change the weights.</b> Change the numbers on the cards and watch the guesses change with them.</li>
-          <li><b>Train.</b> The card machines can be trained in the page.</li>
+          <li><b>Train.</b> The card, attention and transformer machines can be trained in the page.</li>
           <li><b>Bring a model.</b> Upload one of our <code>.json</code> machines or a downloaded model, or fetch one from the <b>ready to try</b> list.</li>
         </ol>
       </Section>
