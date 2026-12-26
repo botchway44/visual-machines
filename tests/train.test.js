@@ -150,6 +150,14 @@ test('from random weights every machine learns', { timeout: 60000 }, async () =>
   }
 })
 
+test('the machine as it was goes on without its loss growing', async () => {
+  for (const m of await machines()) {
+    const training = trainer(m, true)
+    const losses = Array.from({ length: m.id === 'attention-by-hand' ? m.training.rounds : 30 }, () => training.round().loss)
+    assert.ok(Math.max(...losses) < 1.5 * losses[0] + 0.5, `${m.id}: ${losses[0]} to ${Math.max(...losses)}`)
+  }
+})
+
 test('the same start gives the same rounds', async () => {
   const m = (await machines()).find((x) => x.id === 'transformer-write')
   const run = () => {

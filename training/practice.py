@@ -25,7 +25,7 @@ def made(what, **more):
     """Practice too long to write out: lib/course-practice.ts makes it, with the course's random numbers."""
     return dict(make=dict(what=what, **more))
 
-SAME = "This is the lesson's practice: %s. It starts from the same random numbers as the course's Python (random start 1)."
+SAME = "This is the lesson's practice: %s. “Start from random weights” begins with the same numbers as the course's Python (random start 1)."
 
 def add(story=None):
     for name in sorted(os.listdir(LESSONS)):
@@ -40,7 +40,7 @@ def add(story=None):
                 continue
             i = m["id"]
             if i == "attention-by-hand":
-                made_block = block(100, 1.5, "plain", 2, lines=["the c", "cat s"],
+                made_block = block(100, 0.5, "plain", 2, lines=["the c", "cat s"],
                     note="These are the two questions worked out by hand in the lesson: what comes after \"the \", and after \"cat \". The lesson does not train this machine; the machine it trains on pet stories is a different one. The step size and the rounds here are chosen for this page. There are only two questions, so it can learn both answers almost fully.")
             elif i == "attention-who-chased":
                 practised, new = pairs()
@@ -61,7 +61,7 @@ def add(story=None):
                     then=[dict(name="30 questions with their answers", rounds=300, step=0.001, **made("pet-questions", count=30))],
                     test=[dict(name="new stories: continues \"ann has\"", **made("pet-new-continued")),
                           dict(name="new stories: answers \"ann ?\"", **made("pet-new-questions"))],
-                    note=SAME % "first 3,000 rounds of plain sentences, then 300 rounds on only 30 questions with their answers")
+                    note=SAME % "first 3,000 rounds of plain sentences, then 300 rounds on only 30 questions with their answers" + " Computers round the last digits differently, and over thousands of rounds this adds up, so your results can be a little different from the lesson's.")
             elif i == "write-and-answer":
                 made_block = block(6000, 0.004, seed=4, part=1000, name="sentences", **made("story-sentences", count=12000, seed=4),
                     then=[dict(name="sentences, with smaller steps", rounds=2000, step=0.0015, part=1000, seed=6, **made("story-sentences", count=12000, seed=4)),

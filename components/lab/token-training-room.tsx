@@ -16,7 +16,7 @@ import { sheets } from './token-weights'
 import { Line } from './train'
 import { Modal } from './walk'
 
-type State = { now: TokenModel; from: TokenModel; rounds: TokenRound[]; left: number; last: LastRound | null; said: number[]; shares: number[]; where: Where | null; fresh: boolean; /** the tests of each stage that has been tested */ scores: Record<number, { done: number; list: Score[] }> }
+type State = { now: TokenModel; from: TokenModel; rounds: TokenRound[]; left: number; last: LastRound | null; said: number[]; shares: number[]; where: Where | null; fresh: boolean; /** the tests: 0 is before any round, 1 the first stage, and so on */ scores: Record<number, { done: number; list: Score[] }> }
 
 /** how much practice is shown on the page */
 const SAMPLE = 12
@@ -42,10 +42,10 @@ function useTraining(model: TokenModel, ids: number[]) {
       setState((s) => {
         const tested = restarted ? {} : s.scores
         return {
-          now, last, left, said, shares, where, fresh: fresh.current,
+          now, last, left, said, shares, where, fresh: restarted ? fresh.current : s.fresh,
           from: restarted ? now : s.from,
           rounds: restarted ? [] : s.rounds.concat(rounds),
-          scores: scores?.length ? { ...tested, [where.stage]: { done: where.done, list: scores } } : tested,
+          scores: scores?.length ? { ...tested, [where.done ? where.stage + 1 : 0]: { done: where.done, list: scores } } : tested,
         }
       })
     }
@@ -145,9 +145,29 @@ export function TokenTrainingRoom({ model, text, onKeep, onClose }: {
   const [every, setEvery] = useState(false)
   const [cell, setCell] = useState<{ row: number; col: number } | null>(null)
 
+  // when these rounds began, for the time that is left; and where a pause stopped them, so that Train can finish them
+  const began = useRef({ at: 0, left: 0 })
+  const goal = useRef(0)
   const running = left > 0
-  const go = (n: number) => { if (n > 0) run(Math.min(Math.round(n), 100000)) }
+  const gone = began.current.left - left
+  const seconds = running && gone > 0 ? ((performance.now() - began.current.at) / 1000 / gone) * left : 0
+  const go = (n: number) => {
+    const count = Math.min(Math.round(n), 100000)
+    if (!(count > 0)) return
+    began.current = { at: performance.now(), left: count }
+    run(count)
+  }
+  const stop = () => {
+    goal.current = rounds.length + left
+    pause()
+  }
+  useEffect(() => {
+    if (running || !goal.current) return
+    if (goal.current > rounds.length) setAsked(String(goal.current - rounds.length))
+    goal.current = 0
+  }, [running, rounds.length])
   const restart = (random: boolean) => {
+    goal.current = 0
     setCell(null)
     setAsked(String(random ? all : stages[stages.length - 1].rounds))
     start(random)
@@ -194,28 +214,30 @@ export function TokenTrainingRoom({ model, text, onKeep, onClose }: {
         </p>
         {stages.length > 1 && (
           <p className={css.note}>
-            It practises in {stages.length} stages, like the course: {stages.map((s, i) => `${i + 1}. ${s.name ?? 'practice'} (${s.rounds.toLocaleString('en-US')} rounds)`).join('; ')}.
-            {!fresh && ' The machine as it was has been through them, so more rounds go on with the last one. Press “Start from random weights” to go through them all.'}
+            It practises in {stages.length} stages, one after the other: {stages.map((s, i) => `${i + 1}. ${s.name ?? 'practice'} (${s.rounds.toLocaleString('en-US')} rounds)`).join('; ')}.
+            {!fresh && ` Training the machine as it is goes on with stage ${stages.length}. Press “Start from random weights” to go through them all.`}
+            {all >= 2000 && ` All ${all.toLocaleString('en-US')} rounds can take from half a minute to several minutes, depending on your computer. You can pause at any time, look, and press Train to go on.`}
           </p>
         )}
         <div className={css.trainBar}>
           <label>Rounds <input type="number" min={1} max={100000} value={asked} onChange={(e) => setAsked(e.target.value)} /></label>
           {running
-            ? <button type="button" className={css.primary} onClick={pause}>Pause ({left} to go)</button>
+            ? <button type="button" className={css.primary} onClick={stop}>Pause ({left} to go)</button>
             : <button type="button" className={css.primary} onClick={() => go(Number(asked))}>Train</button>}
           <button type="button" className={css.btn} disabled={running} onClick={() => go(1)}>One round</button>
           <button type="button" className={css.btn} onClick={() => restart(true)}>Start from random weights</button>
           <button type="button" className={css.btn} onClick={() => restart(false)}>Start from the machine as it was</button>
         </div>
+        {seconds > 5 && <p className={css.note}>About {seconds < 55 ? `${Math.ceil(seconds / 10) * 10} seconds` : seconds < 90 ? '1 minute' : `${Math.round(seconds / 60)} minutes`} left.</p>}
         {wrong && <p className={css.warn} role="alert">{wrong}</p>}
 
         <p className={css.note} aria-live="polite">
           Rounds trained: <b className={css.mono}>{rounds.length.toLocaleString('en-US')}</b>
-          {stages.length > 1 && where && fresh && ` · now in stage ${where.stage + 1}: ${stage.name ?? 'practice'}, ${where.done.toLocaleString('en-US')} of ${stage.rounds.toLocaleString('en-US')}`}
+          {stages.length > 1 && where && fresh && ` · now in stage ${where.stage + 1}: ${stage.name ?? 'practice'}, ${where.done > stage.rounds ? `${where.done.toLocaleString('en-US')} rounds, more than its ${stage.rounds.toLocaleString('en-US')}` : `${where.done.toLocaleString('en-US')} of ${stage.rounds.toLocaleString('en-US')}`}`}
         </p>
         {Object.entries(scores).map(([i, { done, list }]) => (
           <p className={css.note} key={i}>
-            {!fresh ? (rounds.length ? `After ${done.toLocaleString('en-US')} more rounds` : 'As it was') : done === 0 ? 'Before any practice' : `Stage ${Number(i) + 1}, after ${done.toLocaleString('en-US')} rounds`}
+            {done === 0 ? (fresh ? 'Before any practice' : 'As it was') : `${fresh && stages.length > 1 ? `Stage ${i}, after` : 'After'} ${done.toLocaleString('en-US')} ${fresh ? '' : 'more '}${done === 1 ? 'round' : 'rounds'}`}
             , on what it never practised:{' '}
             {list.map((s, n) => <span key={s.name}>{n > 0 && '; '}{s.name} <b className={css.mono}>{percent(s.right / s.total)}</b></span>)}
           </p>
