@@ -1,0 +1,206 @@
+'use client'
+
+// Watch an attention or transformer machine learn: say how many rounds, and follow the loss, what it writes,
+// its next guess and every weight. The rounds run in a worker.
+
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { practiceOf, readClue } from '@/lib/tokens'
+import type { LastRound, TokenRound } from '@/lib/train-tokens'
+import type { TrainAnswer, TrainAsk } from '@/lib/train-messages'
+import type { TokenModel, Training } from '@/lib/types'
+import { num, percent, show, spoken } from '@/lib/util'
+import css from './lab.module.css'
+import { Numbers } from './parts'
+import { Select } from './select'
+import { sheets } from './token-weights'
+import { Line } from './train'
+import { Modal } from './walk'
+
+type State = { now: TokenModel; from: TokenModel; rounds: TokenRound[]; left: number; last: LastRound | null; said: number[]; shares: number[] }
+
+/** how much practice is shown on the page */
+const SAMPLE = 12
+
+/** The worker that trains, and what it has said. `start` begins again, `run` asks for rounds. */
+function useTraining(model: TokenModel, ids: number[]) {
+  const worker = useRef<Worker | null>(null)
+  const [state, setState] = useState<State>({ now: model, from: model, rounds: [], left: 0, last: null, said: [], shares: [] })
+  const [wrong, setWrong] = useState('')
+  const send = (ask: TrainAsk) => worker.current?.postMessage(ask)
+
+  useEffect(() => {
+    const made = new Worker(new URL('../../lib/train.worker.ts', import.meta.url))
+    worker.current = made
+    made.onmessage = ({ data }: MessageEvent<TrainAnswer>) => {
+      if (data.type === 'error') {
+        setWrong(data.message)
+        setState((s) => ({ ...s, left: 0 }))
+        return
+      }
+      const { restarted, rounds, left, now, last, said, shares } = data
+      setState((s) => ({ now, last, left, said, shares, from: restarted ? now : s.from, rounds: restarted ? [] : s.rounds.concat(rounds) }))
+    }
+    made.onerror = () => setWrong('Training could not be started in this browser.')
+    made.postMessage({ type: 'start', model, fresh: false, ids } satisfies TrainAsk)
+    return () => {
+      made.terminate()
+      worker.current = null
+    }
+  }, [model, ids])
+
+  return {
+    ...state,
+    wrong,
+    start: (fresh: boolean) => { setWrong(''); send({ type: 'start', model, fresh, ids }) },
+    run: (rounds: number) => {
+      setWrong('')
+      setState((s) => ({ ...s, left: rounds }))
+      send({ type: 'run', rounds })
+    },
+    pause: () => send({ type: 'pause' }),
+  }
+}
+
+/** the first pieces of the practice, as words */
+function Sample({ model, training }: { model: TokenModel; training: Training }) {
+  const count = useMemo(() => practiceOf(model).count, [model])
+  return (
+    <details>
+      <summary className={css.note}>What it practises on</summary>
+      {training.text !== undefined ? (
+        <>
+          <p className={css.note}>One long text of {training.text.length.toLocaleString('en-US')} letters. It begins:</p>
+          <p className={css.trainPractice}>{training.text.slice(0, 400)}…</p>
+        </>
+      ) : (
+        <>
+          <p className={css.note}>
+            {count.toLocaleString('en-US')} short pieces{count > SAMPLE ? `. The first ${SAMPLE}:` : ':'}
+            {training.lines!.some((l) => l.includes('|')) && ' A line | marks where the guessing starts.'}
+          </p>
+          <p className={css.trainPractice}>{training.lines!.slice(0, SAMPLE).join('\n')}</p>
+        </>
+      )}
+    </details>
+  )
+}
+
+export function TokenTrainingRoom({ model, text, onKeep, onClose }: {
+  model: TokenModel
+  /** the text its writing begins with */
+  text: string
+  onKeep: (trained: TokenModel) => void
+  onClose: () => void
+}) {
+  const training = model.training!
+  // what it writes and guesses from is the text on the screen
+  const ids = useMemo(() => readClue(model, text).ids, [model, text])
+  const { now, from, rounds, left, last, said, shares, wrong, start, run, pause } = useTraining(model, ids)
+  const pieces = useMemo(() => practiceOf(model).count, [model])
+  const [asked, setAsked] = useState(String(training.rounds))
+  const [key, setKey] = useState('cards')
+  const [change, setChange] = useState(false)
+  const [every, setEvery] = useState(false)
+  const [cell, setCell] = useState<{ row: number; col: number } | null>(null)
+
+  const running = left > 0
+  const go = (n: number) => { if (n > 0) run(Math.min(Math.round(n), 100000)) }
+  const restart = (fresh: boolean) => { setCell(null); start(fresh) }
+
+  const unit = model.unit
+  // a full stop after a full stop means it has nothing more to say
+  const words = said.map((i) => model.tokens[i])
+  const end = unit === 'word' ? words.findIndex((w, i) => w === '.' && words[i - 1] === '.') : -1
+  const written = words.slice(0, end < 0 ? words.length : end).join(unit === 'word' ? ' ' : '')
+  const top = shares.map((share, i) => ({ share, i })).sort((a, b) => b.share - a.share).slice(0, 3)
+
+  const list = sheets(now)
+  const sheet = list.find((s) => s.key === key) ?? list[0]
+  const rowsOf = (m: TokenModel) => sheets(m).find((s) => s.key === sheet.key)!.rows
+  const then = rowsOf(from)
+  const columns = every ? sheet.rows[0].length : Math.min(8, sheet.rows[0].length)
+  const thin = Math.max(1, Math.ceil(rounds.length / 200))
+  const drawn = rounds.filter((_, i) => i % thin === 0 || i === rounds.length - 1)
+
+  // the last round's move of one number
+  const moved = cell && last && sheet.rows[cell.row]?.[cell.col] !== undefined && {
+    old: rowsOf(last.before)[cell.row][cell.col],
+    blame: rowsOf(last.blame)[cell.row][cell.col],
+    move: rowsOf(last.move)[cell.row][cell.col],
+    new: sheet.rows[cell.row][cell.col],
+  }
+  const what = change ? 'Change to' : 'Number in'
+  /** a number taken away or multiplied, in brackets when it is below zero */
+  const part = (v: number) => (/^[-−]/.test(num(v, 4)) ? `(${num(v, 4)})` : num(v, 4))
+
+  return (
+    <Modal title={`Watch ${model.name} train`} full onClose={onClose}>
+      <div className={css.trainRoom}>
+        <p className={css.note}>
+          In one round the machine reads {training.batch < pieces ? `${training.batch} pieces of its practice` : 'all its practice'},
+          works out how wrong each weight made it (the blame), and moves every weight a little.{' '}
+          {training.method === 'plain'
+            ? `new = old − ${training.step} × blame.`
+            : `It uses a method called Adam: a weight moves about ${training.step} a round, in the direction its recent blames point, however small they are.`}
+        </p>
+        <div className={css.trainBar}>
+          <label>Rounds <input type="number" min={1} max={100000} value={asked} onChange={(e) => setAsked(e.target.value)} /></label>
+          {running
+            ? <button type="button" className={css.primary} onClick={pause}>Pause ({left} to go)</button>
+            : <button type="button" className={css.primary} onClick={() => go(Number(asked))}>Train</button>}
+          <button type="button" className={css.btn} disabled={running} onClick={() => go(1)}>One round</button>
+          <button type="button" className={css.btn} onClick={() => restart(true)}>Start from random weights</button>
+          <button type="button" className={css.btn} onClick={() => restart(false)}>Start from the machine as it was</button>
+        </div>
+        {wrong && <p className={css.warn} role="alert">{wrong}</p>}
+
+        <p className={css.note}>Rounds trained: <b className={css.mono}>{rounds.length}</b></p>
+        {rounds.length > 0 && (
+          <>
+            <div className={css.trainCharts}>
+              <Line values={drawn.map((r) => r.loss)} label="Loss (how wrong, lower is better)" format={(v) => num(v, 3)} />
+              <Line values={drawn.map((r) => r.right / (r.total || 1))} label="Right guesses" format={(v) => `${Math.round(v * 100)}%`} />
+            </div>
+            {training.batch < pieces && <p className={css.note}>Each round reads different pieces, so the lines go up and down as they go.</p>}
+          </>
+        )}
+        <p className={css.note}>From “{text}” it {model.everyAsks ? 'writes' : 'guesses'} now:</p>
+        <p className={css.trainSaid}>{written}</p>
+        <p className={css.note}>
+          Its biggest shares for the next {unit}:{' '}
+          {top.map(({ share, i }, n) => <span key={i}>{n > 0 && ', '}<b className={css.mono}>{show(model.tokens[i])}</b> {percent(share)}</span>)}
+        </p>
+        <Sample model={model} training={training} />
+
+        <div className={css.trainBar}>
+          <Select label="Table" value={list.indexOf(sheet)} options={list.map((s) => s.name)} onChange={(i) => { setKey(list[i].key); setCell(null) }} />
+          <Select label="Show" value={change ? 1 : 0} options={['The weights now', 'What changed since the start']} onChange={(i) => setChange(i === 1)} />
+          {sheet.rows[0].length > 8 && <button type="button" className={css.btn} aria-expanded={every} onClick={() => setEvery(!every)}>{every ? 'Show 8 columns' : `Show all ${sheet.rows[0].length} columns`}</button>}
+        </div>
+        {moved && cell ? (
+          <p className={css.trainSum} aria-live="polite">
+            {sheet.name}, row {sheet.names[cell.row]}, number {cell.col + 1}, last round:{' '}
+            <b>{num(moved.old, 4)} − {training.method === 'plain' ? `${training.step} × ${part(moved.blame)}` : part(moved.move)} = {num(moved.new, 4)}</b>
+            {training.method === 'plain'
+              ? ' (old − step × blame = new)'
+              : ` (old − move = new). Its blame was ${num(moved.blame, 4)}. Adam works out the move from this blame and the ones before it.`}
+          </p>
+        ) : (
+          <p className={css.note}>{last ? 'Tap a number to see how the last round moved it.' : 'Train at least one round, then tap a number to see how the last round moved it.'}</p>
+        )}
+        <Numbers
+          rows={sheet.rows.map((row, r) => ({
+            name: sheet.names[r],
+            said: `${what} ${sheet.name}, row ${spoken(sheet.names[r])}`,
+            values: row.slice(0, columns).map((v, d) => (change ? v - then[r][d] : v)),
+            open: last ? (d: number) => setCell({ row: r, col: d }) : undefined,
+          }))}
+        />
+
+        <div className={css.trainBar}>
+          <button type="button" className={css.primary} disabled={running || rounds.length === 0} onClick={() => onKeep(now)}>Use these weights on the screen</button>
+        </div>
+      </div>
+    </Modal>
+  )
+}

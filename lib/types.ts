@@ -71,6 +71,8 @@ export type TokenModel = {
   name: string
   about: string // one plain sentence
   start: string // text to begin with
+  /** what the training room practises on, and how */
+  training?: Training
   /** where the sentences it practised on can be read */
   practice?: string
   unit: 'letter' | 'word'
@@ -87,6 +89,20 @@ export type TokenModel = {
   answers: number[][] // [tokens][size]
   /** its own titles and sentences, in place of the ones in lib/wording/tokens.json */
   wording?: Wording
+}
+/** One round is one change of every weight, after reading `batch` pieces of practice. */
+export type Training = {
+  rounds: number // what the training room suggests
+  seed: number // for its random start, and for which pieces each round reads
+  step: number
+  batch: number
+  /** "plain": new = old - step × blame. "adam": every number's blame is first evened out by its own history. */
+  method: 'plain' | 'adam'
+  /** one long text: each piece is `window` tokens from a random place, and every place guesses the next one */
+  text?: string
+  /** separate pieces. Every place guesses the next token; "|" starts the guessing later. A machine where only the
+   *  last token asks guesses the last token of the line. */
+  lines?: string[]
 }
 export type Norm = { scale: number[]; shift: number[] }
 export type Block = {

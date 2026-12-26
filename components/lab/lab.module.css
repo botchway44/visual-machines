@@ -795,5 +795,6 @@
 .trainBar input { width: 6rem; min-height: 2.5rem; border: 0; border-bottom: 2px solid var(--color-line); background: none; color: var(--color-ink); font: inherit; }
 .trainCharts { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: 1rem; }
 .trainSaid { font-family: var(--pg-mono); font-size: 1.125rem; white-space: pre-wrap; margin-bottom: 1rem; }
+.trainPractice { font-family: var(--pg-mono); font-size: 0.8125rem; white-space: pre-wrap; overflow-wrap: anywhere; margin-bottom: 0.75rem; }
 .trainSum { font-size: 0.875rem; }
 .trainSum b { font-family: var(--pg-mono); font-weight: 500; }

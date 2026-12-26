@@ -451,6 +451,66 @@ export function readClue(model: TokenModel, text: string): { ids: number[]; unkn
   return { ids: ids.slice(-model.window), unknown, typed }
 }
 
+// ---------- practice ----------
+
+/** One piece of practice: what is read, and at which places the next token is guessed (-1: no guess there). */
+export type Example = { ids: number[]; targets: number[] }
+
+export type Practice = { count: number; get: (i: number) => Example; sampled: boolean }
+
+/** The pieces of practice of a machine's "training" block. Says in plain words what is wrong with it. */
+export function practiceOf(model: TokenModel): Practice {
+  const t = model.training!
+  const ids = (text: string) =>
+    tokensIn(model, text).map((token) => {
+      const id = idOf(model, token)
+      if (id < 0) throw new Error(`The practice has '${token}', and this machine has no card for it.`)
+      return id
+    })
+  /** tokens to an example; `from` is the first token that is guessed */
+  const piece = (all: number[], from: number): Example => {
+    const cut = all.slice(0, model.window + 1)
+    const read = cut.slice(0, -1)
+    return { ids: read, targets: read.map((_, i) => (i + 1 >= from && (model.everyAsks || i === read.length - 1) ? cut[i + 1] : -1)) }
+  }
+  if (typeof t.text === 'string') {
+    const all = ids(t.text)
+    const count = all.length - model.window
+    if (count < 1) throw new Error('The practice text is shorter than what the machine reads at once.')
+    return { count, get: (i) => piece(all.slice(i, i + model.window + 1), 1), sampled: count > t.batch }
+  }
+  if (!Array.isArray(t.lines) || !t.lines.length) throw new Error('"training" needs "text" or "lines".')
+  const examples = t.lines.map((line) => {
+    if (typeof line !== 'string') throw new Error('Every line of practice must be text.')
+    const bar = line.indexOf('|')
+    const before = bar < 0 ? [] : ids(line.slice(0, bar))
+    const all = before.concat(ids(bar < 0 ? line : line.slice(bar + 1)))
+    const example = piece(all, bar < 0 ? 1 : before.length)
+    if (example.targets.every((y) => y < 0)) throw new Error(`The practice line “${line}” has nothing to guess.`)
+    return example
+  })
+  return { count: examples.length, get: (i) => examples[i], sampled: examples.length > t.batch }
+}
+
+function checkTraining(model: TokenModel): string | null {
+  const t = model.training as unknown as Record<string, unknown>
+  if (!t || typeof t !== 'object') return '"training" must be an object.'
+  const whole = (v: unknown, max: number) => Number.isInteger(v) && (v as number) >= 1 && (v as number) <= max
+  if (!whole(t.rounds, 100000)) return '"training.rounds" must be a whole number from 1 to 100000.'
+  if (!whole(t.batch, 256)) return '"training.batch" must be a whole number from 1 to 256.'
+  if (!Number.isInteger(t.seed)) return '"training.seed" must be a whole number.'
+  if (typeof t.step !== 'number' || !(t.step > 0) || !isFinite(t.step)) return '"training.step" must be a number above 0.'
+  if (t.method !== 'plain' && t.method !== 'adam') return '"training.method" must be "plain" or "adam".'
+  const long = typeof t.text === 'string' ? t.text.length : Array.isArray(t.lines) ? t.lines.join('').length : 0
+  if (long > 200000) return 'The practice is too long for this page.'
+  try {
+    practiceOf(model)
+  } catch (e) {
+    return (e as Error).message
+  }
+  return null
+}
+
 // ---------- checking a pasted model ----------
 
 export function validateTokens(json: unknown): string | null {
@@ -496,5 +556,6 @@ export function validateTokens(json: unknown): string | null {
   }
   if (!bad && m.lastNorm !== null) bad = norm(m.lastNorm, 'lastNorm')
   if (bad) return bad
-  return count > L.numbers ? 'This model is too large for this page.' : null
+  if (count > L.numbers) return 'This model is too large for this page.'
+  return m.training === undefined ? null : checkTraining(m as TokenModel)
 }

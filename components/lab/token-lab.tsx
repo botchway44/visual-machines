@@ -9,6 +9,7 @@ import { tokenParts } from './token-parts'
 import { tokenFlow } from './flow'
 import { useLibrary } from './library-context'
 import { MachinePicker, Setup } from './setup'
+import { TokenTrainingRoom } from './token-training-room'
 import { Editor } from './stage'
 import { missingLetters, Shell, Start, Walk } from './walk'
 import { forwardTokens, idOf, readClue, traceTokens } from '@/lib/tokens'
@@ -38,6 +39,7 @@ export function TokenLab({ initial, onCards, shell, lesson, onLesson }: Props) {
   // the place of the asking letter or word, when a calculation is not about the last one
   const [upto, setUpto] = useState<number | null>(null)
   const [ready, setReady] = useState(false)
+  const [room, setRoom] = useState(false) // the training room is open
 
   const clue = useMemo(() => readClue(model, text), [model, text])
   const forward = useMemo(() => forwardTokens(model, clue.ids), [model, clue.ids])
@@ -125,7 +127,7 @@ export function TokenLab({ initial, onCards, shell, lesson, onLesson }: Props) {
       guess={forward.guess}
       answer={answerIndex < 0 ? null : answer}
       change={null}
-      pickNote={`Pick the right ${model.unit} to see how wrong the machine is (the loss). How these machines learn from it is not shown here.`}
+      pickNote={`Pick the right ${model.unit} to see how wrong the machine is (the loss). To see it learn from practice, press Watch it train on the first screen.`}
       onOpen={() => {
         setDebugging(true)
         focusDebugger()
@@ -206,6 +208,21 @@ export function TokenLab({ initial, onCards, shell, lesson, onLesson }: Props) {
     return (
       <Start
         {...sides}
+        learn={model.training && (
+          <>
+            <div className={css.openAs} style={{ justifyContent: 'center' }}>
+              <button type="button" onClick={() => setRoom(true)}>Watch it train</button>
+            </div>
+            {room && (
+              <TokenTrainingRoom
+                model={model}
+                text={text}
+                onKeep={(trained) => { setModel(trained); setRoom(false) }}
+                onClose={() => setRoom(false)}
+              />
+            )}
+          </>
+        )}
         onJump={(key) => {
           const keys = ['ids', 'cards', ...model.blocks.flatMap((block, b) => [`b${b + 1}-look`, `b${b + 1}-mix`, ...(block.add ? [`b${b + 1}-add`] : []), ...(block.think ? [`b${b + 1}-think`] : [])]), 'scores', 'shares', 'pick']
           shell.setPart(Math.max(0, keys.indexOf(key)))
