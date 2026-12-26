@@ -43,6 +43,9 @@ export default function Page() {
 }`}</Code>
       <p>(The comments are only there to explain. Leave them out of a real file.)</p>
 
+      <p>A machine file can also change the titles and sentences shown about it. Add <code>wording</code> with only the entries you want to replace; names in braces are filled in with live values. All the entries are listed in the <code>lib/wording</code> folder of the code.</p>
+      <Code>{`"wording": { "walk.letters.title": "The last letters are {letters}" }`}</Code>
+
       <H2>2. A downloaded model (three files)</H2>
       <p>You need these three, and you choose them <b>together</b> in one go:</p>
       <ul className="my-3 list-disc pl-6">
@@ -64,6 +67,8 @@ tokenizer.save_pretrained("my-model")`}</Code>
       <p>A recipe is a JSON list saying which sums to do, in which order, on which grids. To try another architecture, write one, name it <code>recipe.json</code>, and choose it together with the other three files. This is the whole GPT-2 recipe the lab uses, to start from:</p>
       <Code>{JSON.stringify(gpt2, null, 2)}</Code>
       <p>The sums the engine knows today are <code>card</code>, <code>place</code>, <code>join</code>, <code>average</code>, <code>rescale</code>, <code>grid</code>, <code>cut</code>, <code>look</code>, <code>add</code>, <code>copy</code> and <code>bend</code> (GELU or ReLU). A model that needs a different sum cannot run until that sum is added.</p>
+
+      <p>Each step&apos;s <code>say</code> is the line shown for it on the model&apos;s screen. A <code>wording</code> entry in the recipe can also replace the headings and notes of that screen, such as <code>{`"real.title"`}</code>.</p>
 
       <H2>What does not run yet</H2>
       <ul className="my-3 list-disc pl-6">

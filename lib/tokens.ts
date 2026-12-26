@@ -5,6 +5,8 @@ import { br, longSum, num, percent, tex, vector } from './engine'
 import { Machine, Nums, Recipe, run, Tensor } from './recipe'
 import lessonRecipe from './recipes/lesson.json'
 import type { Norm, Step, TokenModel, Value } from './types'
+import { wording } from './wording'
+import defaults from './wording/tokens.json'
 
 export const TOKEN_LIMITS = { tokens: 200, window: 64, size: 64, hidden: 256, blocks: 8, numbers: 200000 }
 
@@ -147,23 +149,22 @@ export function traceTokens(model: TokenModel, ids: number[], answer?: number): 
     return t === ' ' ? 'space' : t === '\n' ? 'new line' : `'${t}'`
   }
   const at = (i: number) => `${name(ids[i])} (place ${i + 1})`
+  const say = wording(defaults, model.wording, { word, size, small, heads: model.heads, count: model.tokens.length })
   const steps: Step[] = []
 
   steps.push({
-    id: 'ids', phase: 'ids', title: `Turn the ${word}s into numbers`,
-    explain: `Every ${word} the machine knows has a fixed number, its ID. This machine knows ${model.tokens.length} ${word}s.`,
+    id: 'ids', phase: 'ids', title: say('calc.ids.title'),
+    explain: say('calc.ids.explain'),
     result: ids.map((id, i) => ({ label: at(i), value: id })),
   })
 
   steps.push({
-    id: 'cards', phase: 'cards', title: model.places ? 'Word card + place card' : 'Take the cards',
-    explain: model.places
-      ? `Every ${word} has a card of ${size} numbers, and every place has one too. We add them number by number, so the machine knows where each ${word} is.`
-      : `Every ${word} has a card of ${size} numbers. This machine has no place cards, so it cannot know the order.`,
+    id: 'cards', phase: 'cards', title: say(`calc.cards.title.${model.places ? 'places' : 'no-places'}`),
+    explain: say(`calc.cards.explain.${model.places ? 'places' : 'no-places'}`),
     formula: model.places ? '\\text{input} = \\text{card} + \\text{place card}' : undefined,
     children: ids.map((id, i): Step => ({
-      id: `cards/${i}`, phase: 'cards', title: `Input of ${at(i)}`,
-      explain: model.places ? `The card of ${name(id)} plus the card of place ${i + 1}.` : `The ID ${id} tells us which card to take.`,
+      id: `cards/${i}`, phase: 'cards', title: say('calc.card.title', { at: at(i) }),
+      explain: say(`calc.card.explain.${model.places ? 'places' : 'no-places'}`, { letter: name(id), place: i + 1, id }),
       numbers: model.places
         ? stack([['card', model.cards[id]], ['place', model.places[i]], ['input', f.inputs[i]]])
         : `\\text{input} = ${vector(f.inputs[i])}`,
@@ -175,14 +176,14 @@ export function traceTokens(model: TokenModel, ids: number[], answer?: number): 
   const rescaled = (id: string, phase: Step['phase'], chip: string | undefined, v: number[], norm: Norm, who: string): Step => {
     const r = rescale(v, norm)
     return {
-      id, phase, chip, title: `Rescale the list of ${who}`,
-      explain: 'Take away the average of the list and divide by its spread, so the numbers stay a normal size. Then times a learned scale, plus a learned shift.',
+      id, phase, chip, title: say('calc.rescale.title', { at: who }),
+      explain: say('calc.rescale.explain'),
       formula: '\\text{new} = \\text{scale} \\times \\dfrac{\\text{number} - \\text{average}}{\\text{spread}} + \\text{shift}',
       numbers: `\\text{average} = ${num(r.average)}, \\quad \\text{spread} = ${num(r.spread)}`,
       result: numbered(r.out),
       children: r.out.map((value, d): Step => ({
-        id: `${id}/${d}`, phase, chip, title: `Number ${d + 1}`,
-        explain: 'The same rule for every number.',
+        id: `${id}/${d}`, phase, chip, title: say('calc.rescale-number.title', { number: d + 1 }),
+        explain: say('calc.rescale-number.explain'),
         numbers: `${br(norm.scale[d])} \\times \\dfrac{${br(v[d])} - ${br(r.average)}}{${num(r.spread)}} + ${br(norm.shift[d])} = ${num(value)}`,
         result: [{ label: `number ${d + 1}`, value }],
       })),
@@ -190,8 +191,8 @@ export function traceTokens(model: TokenModel, ids: number[], answer?: number): 
   }
 
   const added = (id: string, phase: Step['phase'], chip: string | undefined, a: number[], b: number[], what: string): Step => ({
-    id, phase, chip, title: `Add, do not replace`,
-    explain: `We add the ${what} to the list that came in, number by number. So nothing gets lost.`,
+    id, phase, chip, title: say('calc.add-back.title'),
+    explain: say(`calc.add-back.explain.${what}`),
     formula: `\\text{new list} = \\text{list that came in} + \\text{${what}}`,
     numbers: stack([['came in', a], [what, b], ['new list', add(a, b)]]),
     result: numbered(add(a, b)),
@@ -207,13 +208,13 @@ export function traceTokens(model: TokenModel, ids: number[], answer?: number): 
     const root = model.divide ? Math.sqrt(small) : 1
 
     // one new list: what is looked at, times a grid
-    const made = (id: string, what: 'ask' | 'label' | 'content', i: number, why: string): Step => ({
-      ...L, id, title: `${what[0].toUpperCase()}${what.slice(1)} of ${at(i)}`, explain: why,
+    const made = (id: string, what: 'ask' | 'label' | 'content', i: number): Step => ({
+      ...L, id, title: say(`calc.${what}.title`, { at: at(i) }), explain: say(`calc.${what}.explain`, { letter: name(ids[i]) }),
       formula: `\\text{${what}}_k = \\text{list} \\cdot \\text{column } k \\text{ of the ${what} grid}`,
       result: numbered(t[what][i]),
       children: range(size).map((k): Step => ({
-        ...L, id: `${id}/${k}`, title: `Number ${k + 1} of the ${what}`,
-        explain: `Multiply the list with column ${k + 1} of the grid, place by place, and add.`,
+        ...L, id: `${id}/${k}`, title: say(`calc.${what}-number.title`, { number: k + 1 }),
+        explain: say('calc.grid-number.explain', { number: k + 1 }),
         numbers: longSum(`\\text{${what}}_{${k + 1}}`, block[what].map((row, d) => `${br(t.asked[i][d])} \\times ${br(row[k])}`), num(t[what][i][k]), 2),
         result: [{ label: `number ${k + 1}`, value: t[what][i][k] }],
       })),
@@ -231,38 +232,38 @@ export function traceTokens(model: TokenModel, ids: number[], answer?: number): 
       const total = e.reduce((a, c) => a + c, 0)
       return [
         {
-          ...L, id: `${id}/scores`, title: 'Look scores',
-          explain: `How well does the ask of ${name(ids[last])} match each label? Multiply the pairs and add${model.divide ? `, then divide by the square root of ${small}` : ''}.`,
+          ...L, id: `${id}/scores`, title: say('calc.look-scores.title'),
+          explain: say(`calc.look-scores.explain${model.divide ? '.divide' : ''}`, { asker: name(ids[last]) }),
           formula: model.divide ? '\\text{look score} = \\dfrac{\\text{ask} \\cdot \\text{label}}{\\sqrt{D}}' : '\\text{look score} = \\text{ask} \\cdot \\text{label}',
           result: scores.map((value, j) => ({ label: at(j), value })),
           children: scores.map((value, j): Step => ({
-            ...L, id: `${id}/scores/${j}`, title: `Look score of ${at(j)}`,
-            explain: 'A big number means: this is what I was looking for.',
+            ...L, id: `${id}/scores/${j}`, title: say('calc.look-score.title', { at: at(j) }),
+            explain: say('calc.look-score.explain'),
             numbers: longSum('\\text{score}', piece(t.ask[last]).map((q, d) => `${br(q)} \\times ${br(piece(t.label[j])[d])}`), num(value) + (model.divide ? ` \\quad (\\text{after } \\div \\sqrt{${small}})` : ''), 2),
             result: [{ label: 'look score', value }],
           })),
         },
         {
-          ...L, id: `${id}/shares`, title: 'Look shares',
-          explain: `Turn the look scores into shares of 100%. This is how much ${name(ids[last])} looks at each ${word}.${plain ? '' : ' (The scores are large, so we first take the biggest away. The shares are the same.)'}`,
+          ...L, id: `${id}/shares`, title: say('calc.look-shares.title'),
+          explain: say(`calc.look-shares.explain${plain ? '' : '.large'}`, { asker: name(ids[last]) }),
           formula: '\\text{share} = \\dfrac{e^{\\text{score}}}{\\text{total of all } e^{\\text{score}}}',
           numbers: longSum('\\text{total}', e.map(num), num(total), 3),
           result: s.shares.map((value, j) => ({ label: at(j), value })),
           children: s.shares.map((value, j): Step => ({
-            ...L, id: `${id}/shares/${j}`, title: `Look share of ${at(j)}`,
-            explain: 'Its own e to the score, divided by the total.',
+            ...L, id: `${id}/shares/${j}`, title: say('calc.look-share.title', { at: at(j) }),
+            explain: say('calc.look-share.explain'),
             numbers: `\\dfrac{${num(e[j])}}{${num(total)}} = ${num(value)} = ${percent(value)}`,
             result: [{ label: 'look share', value }],
           })),
         },
         {
-          ...L, id: `${id}/pool`, title: 'Mix the contents',
-          explain: `Take each ${word}'s content by its look share, and add.`,
+          ...L, id: `${id}/pool`, title: say('calc.mix.title'),
+          explain: say('calc.mix.explain'),
           formula: '\\text{pool} = \\sum \\text{look share} \\times \\text{content}',
           result: numbered(piece(t.looked[last]), h * small),
           children: range(small).map((d): Step => ({
-            ...L, id: `${id}/pool/${d}`, title: `Pool number ${h * small + d + 1}`,
-            explain: `Each share times number ${h * small + d + 1} of that content.`,
+            ...L, id: `${id}/pool/${d}`, title: say('calc.mix-number.title', { number: h * small + d + 1 }),
+            explain: say('calc.mix-number.explain', { number: h * small + d + 1 }),
             numbers: longSum('\\text{pool}', shares.map((x, j) => `${num(x)} \\times ${br(t.content[j][h * small + d])}`), num(t.looked[last][h * small + d]), 2),
             result: [{ label: `number ${h * small + d + 1}`, value: t.looked[last][h * small + d] }],
           })),
@@ -272,29 +273,29 @@ export function traceTokens(model: TokenModel, ids: number[], answer?: number): 
 
     const look: Step[] = [
       ...(block.norms ? [rescaled(`${pre}/rescale-look`, 'look', lookChip, t.input[last], block.norms[0], at(last))] : []),
-      made(`${pre}/ask`, 'ask', last, `The last ${word} asks. Its list goes through the ask grid: what am I looking for?`),
+      made(`${pre}/ask`, 'ask', last),
       {
-        ...L, id: `${pre}/labels`, title: `A label for every ${word}`,
-        explain: `Each list goes through the label grid. The label says: this is what I am.${block.norms ? ' (Each list is rescaled first.)' : ''}`,
-        children: ids.map((_, i) => made(`${pre}/label${i}`, 'label', i, `What ${name(ids[i])} says about itself.`)),
+        ...L, id: `${pre}/labels`, title: say('calc.labels.title'),
+        explain: say(`calc.labels.explain${block.norms ? '.rescaled' : ''}`),
+        children: ids.map((_, i) => made(`${pre}/label${i}`, 'label', i)),
       },
       {
-        ...L, id: `${pre}/contents`, title: `A content for every ${word}`,
-        explain: 'Each list goes through the content grid. The content is what you get if you look there.',
-        children: ids.map((_, i) => made(`${pre}/content${i}`, 'content', i, `What ${name(ids[i])} gives.`)),
+        ...L, id: `${pre}/contents`, title: say('calc.contents.title'),
+        explain: say('calc.contents.explain'),
+        children: ids.map((_, i) => made(`${pre}/content${i}`, 'content', i)),
       },
       ...(model.heads === 1
         ? heads[0]
         : [
             ...heads.map((children, h): Step => ({
-              ...L, id: `${pre}/head${h + 1}`, title: `Head ${h + 1}: numbers ${h * small + 1} to ${(h + 1) * small}`,
-              explain: `Head ${h + 1} uses only its own piece of the ask, label and content lists, and has its own look shares.`,
+              ...L, id: `${pre}/head${h + 1}`, title: say('calc.head.title', { head: h + 1, from: h * small + 1, to: (h + 1) * small }),
+              explain: say('calc.head.explain', { head: h + 1 }),
               result: t.looks[h][last].map((value, j) => ({ label: at(j), value })),
               children,
             })),
             {
-              ...L, id: `${pre}/join`, title: 'Join the pools of the heads',
-              explain: `The ${model.heads} small pools are put side by side. This makes one list of ${size} numbers.`,
+              ...L, id: `${pre}/join`, title: say('calc.join-heads.title'),
+              explain: say('calc.join-heads.explain'),
               numbers: `\\text{pool} = ${vector(t.looked[last])}`,
               result: numbered(t.looked[last]),
             },
@@ -303,18 +304,18 @@ export function traceTokens(model: TokenModel, ids: number[], answer?: number): 
     ]
     if (model.mask && b < model.blocks.length - 1)
       look.push({
-        ...L, id: `${pre}/others`, title: `Every other ${word} does the same`,
-        explain: `Each ${word} also asks, and looks at itself and the ones before it. The next block needs all these lists.`,
+        ...L, id: `${pre}/others`, title: say('calc.others.title'),
+        explain: say('calc.others.explain'),
         children: range(last).map((i): Step => ({
-          ...L, id: `${pre}/others/${i}`, title: `The pool of ${at(i)}`,
-          explain: `${name(ids[i])} looked at places 1 to ${i + 1}.`,
+          ...L, id: `${pre}/others/${i}`, title: say('calc.other.title', { at: at(i) }),
+          explain: say('calc.other.explain', { letter: name(ids[i]), place: i + 1 }),
           numbers: `\\text{pool} = ${vector(t.looked[i])}`,
           result: t.looks[0][i].map((value, j) => ({ label: at(j), value })),
         })),
       })
     steps.push({
-      ...L, id: `${pre}/look`, title: many ? `Block ${b + 1}: look` : 'Look: who matters?',
-      explain: `The last ${word} asks. Every ${word} shows a label. The matches decide the look shares, and the pool takes the content with these shares. Step inside to see each part.`,
+      ...L, id: `${pre}/look`, title: say(`calc.look.title${many ? '.block' : ''}`, { block: b + 1 }),
+      explain: say('calc.look.explain'),
       result: model.heads === 1 ? t.looks[0][last].map((value, j) => ({ label: at(j), value })) : undefined,
       children: look,
     })
@@ -326,29 +327,29 @@ export function traceTokens(model: TokenModel, ids: number[], answer?: number): 
       const think: Step[] = [
         ...(block.norms ? [rescaled(`${pre}/rescale-think`, 'think', thinkChip, t.middle[last], block.norms[1], at(last))] : []),
         {
-          ...T, id: `${pre}/wide`, title: `First grid: ${size} numbers become ${g1[0].length}`,
-          explain: 'The list goes through a grid, as before: one "multiply the pairs and add" for each new number.',
+          ...T, id: `${pre}/wide`, title: say('calc.wide.title', { hidden: g1[0].length }),
+          explain: say('calc.wide.explain'),
           result: numbered(hidden),
           children: hidden.map((value, k): Step => ({
-            ...T, id: `${pre}/wide/${k}`, title: `Middle number ${k + 1}`,
-            explain: `The list times column ${k + 1} of the first grid.`,
+            ...T, id: `${pre}/wide/${k}`, title: say('calc.wide-number.title', { number: k + 1 }),
+            explain: say('calc.wide-number.explain', { number: k + 1 }),
             numbers: longSum('\\text{number}', g1.map((row, d) => `${br(t.thinker![last][d])} \\times ${br(row[k])}`), num(value), 2),
             result: [{ label: `number ${k + 1}`, value }],
           })),
         },
         {
-          ...T, id: `${pre}/relu`, title: 'A negative number becomes 0',
-          explain: `${hidden.filter((x) => x <= 0).length} of the ${hidden.length} numbers are below zero, so they become 0. (The usual name: ReLU.)`,
+          ...T, id: `${pre}/relu`, title: say('calc.relu.title'),
+          explain: say('calc.relu.explain', { below: hidden.filter((x) => x <= 0).length, hidden: hidden.length }),
           formula: '\\text{new} = \\max(0, \\text{number})',
           result: numbered(kept),
         },
         {
-          ...T, id: `${pre}/narrow`, title: `Second grid: back to ${size} numbers`,
-          explain: 'One more grid. This is what the token found by thinking.',
+          ...T, id: `${pre}/narrow`, title: say('calc.narrow.title'),
+          explain: say('calc.narrow.explain'),
           result: numbered(t.thought[last]),
           children: t.thought[last].map((value, k): Step => ({
-            ...T, id: `${pre}/narrow/${k}`, title: `Number ${k + 1}`,
-            explain: `The middle numbers times column ${k + 1} of the second grid. Numbers that are 0 add nothing, so they are left out.`,
+            ...T, id: `${pre}/narrow/${k}`, title: say('calc.narrow-number.title', { number: k + 1 }),
+            explain: say('calc.narrow-number.explain', { number: k + 1 }),
             numbers: longSum('\\text{number}', kept.flatMap((x, d) => (x > 0 ? [`${num(x)} \\times ${br(g2[d][k])}`] : [])).concat(kept.some((x) => x > 0) ? [] : ['0']), num(value), 2),
             result: [{ label: `number ${k + 1}`, value }],
           })),
@@ -356,8 +357,8 @@ export function traceTokens(model: TokenModel, ids: number[], answer?: number): 
         ...(block.add ? [added(`${pre}/add-think`, 'think', thinkChip, t.middle[last], t.thought[last], 'thought')] : []),
       ]
       steps.push({
-        ...T, id: `${pre}/think`, title: many ? `Block ${b + 1}: think` : 'Think about what you found',
-        explain: `Each ${word} now works alone on what it found. We follow the last one.`,
+        ...T, id: `${pre}/think`, title: say(`calc.think.title${many ? '.block' : ''}`, { block: b + 1 }),
+        explain: say('calc.think.explain'),
         result: numbered(t.out[last]),
         children: think,
       })
@@ -366,23 +367,21 @@ export function traceTokens(model: TokenModel, ids: number[], answer?: number): 
 
   const before = f.blocks[f.blocks.length - 1].out[last]
   steps.push({
-    id: 'final', phase: 'pool', chip: 'Final list', title: 'The list that makes the guess',
-    explain: model.lastNorm
-      ? `One last rescale. These ${size} numbers are all the machine knows when it guesses.`
-      : `These ${size} numbers of the last ${word} are all the machine knows when it guesses.`,
+    id: 'final', phase: 'pool', chip: 'Final list', title: say('calc.final.title'),
+    explain: say(`calc.final.explain${model.lastNorm ? '.rescaled' : ''}`),
     numbers: `\\text{final list} = ${vector(f.final)}`,
     result: numbered(f.final),
     children: model.lastNorm ? [rescaled('final/rescale', 'pool', 'Final list', before, model.lastNorm, at(last))] : undefined,
   })
 
   steps.push({
-    id: 'scores', phase: 'scores', title: 'Give every answer card a score',
-    explain: 'The same as before: multiply each answer card with the final list, place by place, and add.',
+    id: 'scores', phase: 'scores', title: say('calc.scores.title'),
+    explain: say('calc.scores.explain'),
     formula: '\\text{score} = \\text{answer card} \\cdot \\text{final list}',
     result: f.scores.map((value, j) => ({ label: name(j), value })),
     children: model.answers.map((card, j): Step => ({
-      id: `score/${j}`, phase: 'scores', title: `Score of ${name(j)}`, letter: j,
-      explain: `A big score means the machine thinks ${name(j)} fits well here.`,
+      id: `score/${j}`, phase: 'scores', title: say('calc.score.title', { letter: name(j) }), letter: j,
+      explain: say('calc.score.explain', { letter: name(j) }),
       numbers: longSum(`\\text{score}(${tex(model.tokens[j])})`, card.map((a, d) => `${br(a)} \\times ${br(f.final[d])}`), num(f.scores[j]), 2),
       result: [{ label: 'score', value: f.scores[j] }],
     })),
@@ -393,22 +392,22 @@ export function traceTokens(model: TokenModel, ids: number[], answer?: number): 
   const e = plain ? f.scores.map(Math.exp) : s.e
   const total = e.reduce((a, c) => a + c, 0)
   steps.push({
-    id: 'shares', phase: 'shares', title: 'Turn the scores into shares',
-    explain: `All the shares together make 1, which is 100%.${plain ? '' : ' (The scores are large, so we first take the biggest away from each. The shares are the same.)'}`,
+    id: 'shares', phase: 'shares', title: say('calc.shares.title'),
+    explain: say(`calc.shares.explain${plain ? '' : '.large'}`),
     formula: '\\text{share} = \\dfrac{e^{\\text{score}}}{\\text{total of all } e^{\\text{score}}}',
     numbers: longSum('\\text{total}', e.map(num), num(total), 3),
     result: f.shares.map((value, j) => ({ label: name(j), value })),
     children: model.tokens.map((_, j): Step => ({
-      id: `share/${j}`, phase: 'shares', title: `Share of ${name(j)}`, letter: j,
-      explain: 'Its own e to the score, divided by the total.',
+      id: `share/${j}`, phase: 'shares', title: say('calc.share.title', { letter: name(j) }), letter: j,
+      explain: say('calc.share.explain'),
       numbers: `\\dfrac{${num(e[j])}}{${num(total)}} = ${num(f.shares[j])} = ${percent(f.shares[j])}`,
       result: [{ label: name(j), value: f.shares[j] }],
     })),
   })
 
   steps.push({
-    id: 'guess', phase: 'guess', title: `The guess: ${name(f.guess)}`, letter: f.guess,
-    explain: `The ${word} with the biggest share.`,
+    id: 'guess', phase: 'guess', title: say('calc.guess.title', { letter: name(f.guess) }), letter: f.guess,
+    explain: say('calc.guess.explain'),
     numbers: `\\text{biggest share} = ${percent(f.shares[f.guess])} \\text{ for } ${tex(model.tokens[f.guess])}`,
     result: [{ label: name(f.guess), value: f.shares[f.guess] }],
   })
@@ -416,8 +415,8 @@ export function traceTokens(model: TokenModel, ids: number[], answer?: number): 
   if (answer !== undefined) {
     const loss = f.shares[answer] > 1e-300 ? -Math.log(f.shares[answer]) : Math.log(s.total) + s.top - f.scores[answer]
     steps.push({
-      id: 'loss', phase: 'loss', title: 'The loss: how wrong was the guess?', letter: answer,
-      explain: `The right ${word} is ${name(answer)}. We only look at its share. A small share gives a big loss.`,
+      id: 'loss', phase: 'loss', title: say('calc.loss.title'), letter: answer,
+      explain: say('calc.loss.explain', { letter: name(answer) }),
       formula: '\\text{loss} = -\\ln(\\text{share of the right answer})',
       numbers: `-\\ln(${num(f.shares[answer])}) = ${num(loss)}`,
       result: [{ label: 'loss', value: loss }],

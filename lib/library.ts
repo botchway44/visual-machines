@@ -2,6 +2,7 @@
 // weights and their practice text; index.json says which files there are. Nothing here names a lesson.
 
 import type { Model, TokenModel } from './types'
+import type { Wording } from './wording'
 
 export type Listed = { id: string; name: string; line: string }
 
@@ -23,6 +24,8 @@ export type LessonFile = {
   article?: string
   /** settings every machine of the lesson has in common, so they are written once */
   shared?: Partial<Model>
+  /** titles and sentences for every machine of the lesson; a machine's own "wording" wins */
+  wording?: Wording
   machines: (CardMachine | TokenMachine)[]
 }
 
@@ -46,6 +49,7 @@ export async function loadLibrary(read: (file: string) => Promise<unknown>): Pro
   const lessons = files.map((file) => {
     const machines = file.machines.map((written) => {
       const machine = { ...file.shared, ...written } as CardMachine | TokenMachine
+      if (file.wording) machine.wording = { ...file.wording, ...machine.wording }
       if (seen.has(machine.id)) throw new Error(`Two machines are called “${machine.id}”.`)
       seen.add(machine.id)
       if (isToken(machine)) tokens.push(machine)

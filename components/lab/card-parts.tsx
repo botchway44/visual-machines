@@ -2,11 +2,14 @@
 
 // The walk through a card machine: letters, cards, pool, scores, shares, pick.
 
+import { Fragment } from 'react'
 import { AllCards } from './all-cards'
 import { Numbers, OnRequest, Pick, Row, Scores, Shares, step } from './parts'
 import { Multiply } from './multiply'
 import { Dial, Ruler, Wire, Wires } from './stage'
 import type { Forward, Model } from '@/lib/types'
+import { wording } from '@/lib/wording'
+import defaults from '@/lib/wording/cards.json'
 import { answerCards, Clue, maxAbs, num, percent, show, spoken } from '@/lib/util'
 import type { Part } from './walk'
 import css from './lab.module.css'
@@ -59,10 +62,31 @@ export function cardParts(props: Props): Part[] {
     open: () => open(`cards/${p}`, 'cards'),
   }))
 
+  const many = tokens.length
+  const answerSize = answersOf[0].length
+  const say = wording(defaults, model.wording, {
+    card,
+    size,
+    numberWord: size === 1 ? 'number' : 'numbers',
+    count: many,
+    cardTotal: many * size,
+    answerSize,
+    answerTotal: many * answerSize,
+    allTotal: many * size + many * answerSize,
+    context: model.context,
+    letters: ids.map((id) => show(tokens[id])).join(''),
+    read: ids.length,
+    poolSize: forward.pool.length,
+  })
+  const how = join ? 'join' : 'average'
+  // what comes next, with the count of numbers in bold
+  const total = join ? ids.length * size : size
+  const next = say(`walk.cards.next.${how}`, { total: '\0' }).split('\0')
+
   const bentNote = bent && (
     <p className={css.warn}>
-      You changed the pool by hand. The scores and shares follow it.{' '}
-      <button type="button" className={css.link} onClick={onStraight}>Put the real pool back</button>
+      {say('walk.pool.bent')}{' '}
+      <button type="button" className={css.link} onClick={onStraight}>{say('walk.pool.unbend')}</button>
     </p>
   )
 
@@ -77,8 +101,8 @@ export function cardParts(props: Props): Part[] {
       to: join ? p * size + d : d,
       weight: join ? v : v / ids.length,
       said: join
-        ? `Number ${d + 1} of ${spoken(tokens[id])} is ${num(v)}. It goes to pool place ${p * size + d + 1}.`
-        : `${num(v)} on ${spoken(tokens[id])}, divided by ${ids.length}, adds ${num(v / ids.length)} to pool number ${d + 1}.`,
+        ? say('walk.pool.wire.join', { number: d + 1, letter: spoken(tokens[id]), value: num(v), place: p * size + d + 1 })
+        : say('walk.pool.wire.average', { value: num(v), letter: spoken(tokens[id]), added: num(v / ids.length), number: d + 1 }),
     }))
   )
   // the pool and the card being tried on the left, the biggest letters and the tried one on the right
@@ -90,7 +114,7 @@ export function cardParts(props: Props): Part[] {
         from: d,
         to: at,
         weight: answersOf[j][d] * v,
-        said: `Pool ${d + 1} (${num(v)}) × ${spoken(tokens[j])} (${num(answersOf[j][d])}) adds ${num(answersOf[j][d] * v)} to the score.`,
+        said: say('walk.scores.wire', { number: d + 1, value: num(v), letter: spoken(tokens[j]), weight: num(answersOf[j][d]), added: num(answersOf[j][d] * v) }),
       }))
     )
     return (
@@ -107,27 +131,23 @@ export function cardParts(props: Props): Part[] {
     )
   }
 
-  const many = tokens.length
-  const answerSize = answersOf[0].length
-  const reading = ids.map((id) => show(tokens[id])).join('')
-
   return [
     {
       key: 'all-clue',
-      title: `${many} letters × ${size} ${size === 1 ? 'number' : 'numbers'}: the ${card}s`,
-      say: `This is what the machine learned, first half. Every letter it knows has a ${card} with ${size} ${size === 1 ? 'number' : 'numbers'} on it: ${many} × ${size} = ${many * size} numbers.`,
+      title: say('walk.all-clue.title'),
+      say: say('walk.all-clue.say'),
       body: <AllCards tokens={tokens} cards={model.clue} name={card} groups={size} onChange={onCard} />,
     },
     ...(model.answer ? [{
       key: 'all-answer',
-      title: `${many} letters × ${answerSize} numbers: the answer cards`,
-      say: `The second half. Every letter also has an answer card with ${answerSize} numbers: ${many} × ${answerSize} = ${many * answerSize}. With the ${card}s, that makes ${many * size + many * answerSize} numbers.`,
+      title: say('walk.all-answer.title'),
+      say: say('walk.all-answer.say'),
       body: <AllCards tokens={tokens} cards={answersOf} name="answer card" groups={join ? size : answerSize} onChange={onAnswerCard} />,
     }] : []),
     {
       key: 'letters',
-      title: `Now we take the letters ${reading}`,
-      say: `The machine reads the last ${model.context} letters. Each letter has a fixed number, its ID: its place in the list of letters, starting at 0.`,
+      title: say('walk.letters.title'),
+      say: say('walk.letters.say'),
       body: (
         <>
           <div className={`${css.tiles} ${css.tilesSmall}`}>
@@ -139,15 +159,15 @@ export function cardParts(props: Props): Part[] {
               </button>
             ))}
           </div>
-          <p className={css.note}>Each letter picks its own row of the {card}s. The lit rows are the ones the machine takes.</p>
+          <p className={css.note}>{say('walk.letters.note')}</p>
           <AllCards tokens={tokens} cards={model.clue} name={card} groups={size} onChange={onCard} picked={ids} />
         </>
       ),
     },
     {
       key: 'cards',
-      title: 'Each letter brings its card',
-      say: `Every letter has a ${card} with ${size} ${size === 1 ? 'number' : 'numbers'} on it. The machine takes the card of each letter it reads. These numbers are the weights.`,
+      title: say('walk.cards.title'),
+      say: say('walk.cards.say'),
       body: (
         <>
           <div className={css.deck}>
@@ -164,13 +184,11 @@ export function cardParts(props: Props): Part[] {
               </div>
             ))}
           </div>
-          <p className={css.note}>Drag a number left or right, or press it and type. Then press Next and see what changed.</p>
+          <p className={css.note}>{say('walk.cards.note')}</p>
           <div className={css.centred}>
-            <Numbers title={`The ${card}s`} note="One row for each letter. The columns are the places on a card. Press a number to see where it comes from." rows={cardRows} />
+            <Numbers title={say('walk.cards.table.title')} note={say('walk.cards.table.note')} rows={cardRows} />
             <p className={css.upNext}>
-              {join
-                ? <>Next, these {ids.length} rows are joined end to end, first letter first: {ids.length} × {size} = <b>{ids.length * size} numbers</b> in one list, the pool.</>
-                : <>Next, these {ids.length} rows are averaged, column by column, into one list of <b>{size} {size === 1 ? 'number' : 'numbers'}</b>, the pool.</>}
+              {next.map((piece, i) => <Fragment key={i}>{i > 0 && <b>{total} {join || size > 1 ? 'numbers' : 'number'}</b>}{piece}</Fragment>)}
             </p>
           </div>
         </>
@@ -178,14 +196,12 @@ export function cardParts(props: Props): Part[] {
     },
     {
       key: 'pool',
-      title: join ? 'The cards are joined into the pool' : 'The cards are averaged into the pool',
-      say: join
-        ? 'The cards are put side by side, first letter first. This one long list is the pool, and it keeps the order of the letters.'
-        : `For each column, add the numbers and divide by ${ids.length}. The result is the pool. The order of the letters is lost.`,
+      title: say(`walk.pool.title.${how}`),
+      say: say(`walk.pool.say.${how}`),
       body: (
         <>
           {bentNote}
-          <Wires leftTitle={`${card} numbers`} rightTitle="pool" left={flowLeft} right={pool} wires={flow} />
+          <Wires leftTitle={say('walk.pool.wires.left')} rightTitle={say('walk.pool.wires.right')} left={flowLeft} right={pool} wires={flow} />
           {join ? (
             <>
               <div className={css.joined}>
@@ -204,7 +220,7 @@ export function cardParts(props: Props): Part[] {
                   />
                 ))}
               </div>
-              <p className={css.note}>The pool has {ids.length} × {size} = {forward.pool.length} numbers. The small numbers above are their places in the pool.</p>
+              <p className={css.note}>{say('walk.pool.note')}</p>
             </>
           ) : (
             <Numbers
@@ -219,8 +235,8 @@ export function cardParts(props: Props): Part[] {
     },
     {
       key: 'scores',
-      title: 'Every letter gets a score',
-      say: '',
+      title: say('walk.scores.title'),
+      say: say('walk.scores.say'),
       body: (
         <>
           {bentNote}
@@ -261,8 +277,8 @@ export function cardParts(props: Props): Part[] {
     },
     {
       key: 'shares',
-      title: 'Scores become shares',
-      say: 'Raise e (about 2.718) to each score, so every number is above 0. Then divide each one by the total. All the shares together make 100%.',
+      title: say('walk.shares.title'),
+      say: say('walk.shares.say'),
       body: (
         <>
           {bentNote}
@@ -278,8 +294,8 @@ export function cardParts(props: Props): Part[] {
     },
     {
       key: 'pick',
-      title: 'The pick',
-      say: `The letter with the biggest share is the guess: ${spoken(tokens[forward.guess])}, with ${percent(forward.shares[forward.guess])}. Its score was ${num(forward.scores[forward.guess])}.`,
+      title: say('walk.pick.title'),
+      say: say('walk.pick.say', { guess: spoken(tokens[forward.guess]), share: percent(forward.shares[forward.guess]), score: num(forward.scores[forward.guess]) }),
       body: (
         <Pick {...scored} unit="letter" picked={picked} onPick={onPick} onAdd={onAdd} onGuess={() => open('guess', 'guess')} onAnswer={onAnswer} onLoss={() => open('loss', 'loss')} />
       ),
