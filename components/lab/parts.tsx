@@ -2,7 +2,7 @@
 
 // The pieces the walk-through is drawn with: tables of numbers, scores, shares and the pick.
 
-import { CSSProperties, ReactNode, useState } from 'react'
+import { ReactNode, useState } from 'react'
 import { Count, Ruler, step } from './stage'
 import { heat, maxAbs, num, percent, pickAt, show, spoken } from '@/lib/util'
 import css from './lab.module.css'

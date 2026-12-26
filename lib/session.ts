@@ -20,8 +20,9 @@ export function session(model: Real) {
   }
 
   /** Reads `text`, going back only as far as it differs from the last one. `pause` is awaited between pieces. */
-  async function take(text: string, pause: () => Promise<boolean> | boolean = () => true): Promise<Reading | null | undefined> {
-    const all = model.encode(text)
+  async function take(text: string, pause: () => Promise<boolean> | boolean = () => true, extra: number[] = []): Promise<Reading | null | undefined> {
+    // `extra` are pieces the model wrote itself: half a letter cannot be written down as text and cut again
+    const all = model.encode(text).concat(extra)
     const ids = all.slice(-model.window)
     if (!ids.length) return null
     let same = 0
@@ -30,6 +31,7 @@ export function session(model: Real) {
     if (same === ids.length && (same < read.length || !last)) same--
     if (same < ids.length) {
       machine.rewind(same)
+      last = null
       read = ids.slice(0, same)
       while (read.length < ids.length) {
         if (!(await pause())) return undefined // newer text has arrived
@@ -39,6 +41,8 @@ export function session(model: Real) {
     }
     return {
       text,
+      extra,
+      written: model.decode(extra).replace(/\uFFFD+$/, ''),
       ids,
       pieces: ids.map((id) => model.decode([id])),
       guesses: topGuesses(last!.scores, 8).map((g) => ({ ...g, piece: model.decode([g.id]) })),

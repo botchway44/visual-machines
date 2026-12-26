@@ -336,6 +336,8 @@ export function Walk({ shell, machine, families, setup, flow, parts, drawer, she
 
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
+      // nothing to step through while another screen is on top
+      if (!stage.current?.getClientRects().length) return
       if (whole || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey || e.defaultPrevented) return
       // tables keep their own arrow keys, and so do the boxes that open over the page
       if ((e.target as HTMLElement).closest?.('input, select, textarea, dialog, [data-scroll], [data-flow], [role="slider"]')) return

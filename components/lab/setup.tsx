@@ -5,7 +5,7 @@
 import { KeyboardEvent, ReactNode, useEffect, useRef, useState } from 'react'
 import { AnyModel, Files, readWeights, uploads } from './files'
 import { useLibrary } from './library-context'
-import { forgetReal, keepReal, keptReals, openReal, RealFiles } from '@/lib/real-store'
+import { forgetReal, keptReals, openReal, RealFiles } from '@/lib/real-store'
 import css from './lab.module.css'
 
 type Props = {
@@ -55,22 +55,25 @@ export function MachinePicker({ model, base, onChoose, onLoad }: Pick<Props, 'mo
   const [reals, setReals] = useState<RealFiles[]>([])
   const look = () => keptReals().then(setReals, () => setReals([]))
   // known before the list is opened, so it opens in the right place
-  useEffect(() => { look() }, [])
+  useEffect(() => { look() }, [open])
   const upload = async (files: File[]) => {
     const file = files[0]
     if (!file) return
     // a real model comes as three files, and has its own screen
     if (files.some((f) => f.name.endsWith('.safetensors'))) {
-      const named = (end: string) => files.find((f) => f.name.endsWith(end))
-      const [weights, words, config, recipe] = [named('.safetensors'), named('tokenizer.json'), named('config.json'), named('recipe.json')]
+      const named = (name: string) => files.find((f) => f.name === name)
+      const [weights, words, config, recipe] = [files.find((f) => f.name.endsWith('.safetensors')), named('tokenizer.json'), named('config.json'), named('recipe.json')]
       if (!weights || !words || !config) return setWrong('Choose all three files together: the .safetensors file, tokenizer.json and config.json.')
       setWrong('')
       setOpen(false)
       // named after its size, since these files are all called model.safetensors
-      const kept = { name: `Downloaded model, ${(weights.size / 4e6).toFixed(1)} million weights`, weights, words, config, recipe }
-      // if the browser will not keep it (a private window, or no room), it still opens
-      await keepReal(kept).catch(() => {})
-      openReal(kept)
+      const base = `Downloaded model, ${(weights.size / 4e6).toFixed(1)} million weights`
+      // the same files again keep their name; different ones never replace an earlier model
+      const same = (r: RealFiles) => r.weights.size === weights.size && r.weights.lastModified === weights.lastModified && r.recipe?.size === recipe?.size
+      let name = reals.find(same)?.name ?? base
+      for (let n = 2; reals.some((r) => r.name === name && !same(r)); n++) name = `${base} (${n})`
+      // it is kept once it has loaded
+      openReal({ name, weights, words, config, recipe })
       return
     }
     if (!file.name.endsWith('.json')) return setWrong(ONLY_THESE)
@@ -79,7 +82,9 @@ export function MachinePicker({ model, base, onChoose, onLoad }: Pick<Props, 'mo
     setWrong('')
     setOpen(false)
     button()?.focus()
-    onLoad(got)
+    // a changed copy of a lesson's machine is the reader's own, so it gets its own name
+    const taken = lessons.some((l) => l.machines.some((m) => m.id === got.id))
+    onLoad(taken ? { ...got, id: `${got.id}-yours` } : got)
   }
   const box = useRef<HTMLDivElement>(null)
   const button = () => box.current?.querySelector<HTMLButtonElement>(`.${css.pickerButton}`)

@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
+import gpt2 from '@/lib/recipes/gpt2.json'
 
 const description = 'What Sankofa Lab can load, and how to get a model ready for it.'
 
@@ -51,7 +52,7 @@ export default function Page() {
       <p>Before you download one, open its <code>config.json</code> and check:</p>
       <ul className="my-3 list-disc pl-6">
         <li><code>model_type</code> is <code>gpt2</code></li>
-        <li><code>activation_function</code> is a GELU, such as <code>gelu_new</code></li>
+        <li><code>activation_function</code> is <code>gelu_new</code>, <code>gelu_pytorch_tanh</code> or <code>gelu</code></li>
         <li>it is small: around 10 million weights (a 40 MB file) is comfortable. Bigger ones are slow, because everything is done on one core of your computer.</li>
       </ul>
       <p>If you trained your own with Hugging Face <code>transformers</code>, this writes the three files (with a fast tokenizer):</p>
@@ -59,16 +60,9 @@ export default function Page() {
 tokenizer.save_pretrained("my-model")`}</Code>
 
       <H2>Another architecture: add a recipe</H2>
-      <p>A recipe is a JSON list saying which sums to do, in which order, on which grids. To try another architecture, write one, name it <code>recipe.json</code>, and choose it together with the other three files. Part of the GPT-2 recipe:</p>
-      <Code>{`"block": [
-  { "do": "rescale", "in": "x", "with": "h.{b}.ln_1", "out": "n" },
-  { "do": "grid", "in": "n", "with": "h.{b}.attn.c_attn", "out": "made" },
-  { "do": "cut", "in": "made", "out": ["ask", "label", "content"] },
-  { "do": "look", "ask": "ask", "label": "label",
-    "content": "content", "out": "found" },
-  ...
-]`}</Code>
-      <p>The sums the engine knows today are <code>card</code>, <code>place</code>, <code>rescale</code>, <code>grid</code>, <code>cut</code>, <code>look</code>, <code>add</code> and <code>bend</code> (GELU). A model that needs a different sum cannot run until that sum is added.</p>
+      <p>A recipe is a JSON list saying which sums to do, in which order, on which grids. To try another architecture, write one, name it <code>recipe.json</code>, and choose it together with the other three files. This is the whole GPT-2 recipe the lab uses, to start from:</p>
+      <Code>{JSON.stringify(gpt2, null, 2)}</Code>
+      <p>The sums the engine knows today are <code>card</code>, <code>place</code>, <code>join</code>, <code>average</code>, <code>rescale</code>, <code>grid</code>, <code>cut</code>, <code>look</code>, <code>add</code>, <code>copy</code> and <code>bend</code> (GELU or ReLU). A model that needs a different sum cannot run until that sum is added.</p>
 
       <H2>What does not run yet</H2>
       <ul className="my-3 list-disc pl-6">

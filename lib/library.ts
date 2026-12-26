@@ -17,7 +17,7 @@ type Extra = {
 export type CardMachine = Model & Extra
 export type TokenMachine = TokenModel & Extra
 
-export type Index = { start: string; startAttention?: string; suggest?: string; lessons: string[] }
+export type Index = { start: string; startAttention?: string; lessons: string[] }
 export type LessonFile = {
   lesson: string
   article?: string
@@ -32,8 +32,6 @@ export type Library = {
   tokens: TokenMachine[]
   /** the machine on screen first */
   start: CardMachine
-  /** the one a reader is invited to try next */
-  suggest: CardMachine | undefined
 }
 
 const isToken = (m: CardMachine | TokenMachine): m is TokenMachine => 'kind' in m && m.kind === 'transformer'
@@ -65,5 +63,5 @@ export async function loadLibrary(read: (file: string) => Promise<unknown>): Pro
   if (!start) throw new Error(`The first machine, “${index.start}”, is not in any lesson.`)
   // the attention side opens on the first of this list
   tokens.sort((a, b) => Number(b.id === index.startAttention) - Number(a.id === index.startAttention))
-  return { lessons, cards, tokens, start, suggest: cards.find((m) => m.id === index.suggest) }
+  return { lessons, cards, tokens, start }
 }

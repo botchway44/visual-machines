@@ -1,21 +1,18 @@
 'use client'
 
-import { ReactNode, useEffect, useMemo, useRef, useState } from 'react'
+import { ReactNode, useEffect, useMemo, useState } from 'react'
 import { CardMap } from './card-map'
 import { cardParts } from './card-parts'
 import { cardFlow } from './flow'
 import { MachinePicker, Setup } from './setup'
 import { Editor } from './stage'
-import { Composer, WriteMode } from './composer'
 import { Change, Debugger } from './debugger'
 import { engine, prepareClue, traceQuestions } from '@/lib/engine'
-import { Panel } from './panel'
-import { Focus, Pipeline } from './pipeline'
 import { useLibrary } from './library-context'
 import { Round, Train } from './train'
 import type { Model, TokenModel } from '@/lib/types'
 import { useDebugger } from './use-debugger'
-import { Cell, known, makeClue, percent, pickAt, rescore, setWeight, show, spoken, tidy, answerCards } from '@/lib/util'
+import { Cell, known, makeClue, rescore, setWeight, show, tidy, answerCards } from '@/lib/util'
 import { missingLetters, Shell, Start, Walk } from './walk'
 import { WeightEditor, Weights } from './weights'
 import css from './lab.module.css'
@@ -33,17 +30,13 @@ type Props = {
 }
 
 export function CardLab({ initial, onOther, families, shell, onLesson }: Props) {
-  const { cards, start: first, suggest: small } = useLibrary()
+  const { cards, start: first } = useLibrary()
   const [model, setModel] = useState<Model>(initial ?? first)
   const [base, setBase] = useState<Model>(initial ?? first) // what "reset" goes back to
   const [text, setText] = useState('the ')
   const [hover, setHover] = useState<number | null>(null)
   const [selected, setSelected] = useState<Cell | null>(null)
-  const [writing, setWriting] = useState(false)
-  const [mode, setMode] = useState<WriteMode>('top')
-  const [drawn, setDrawn] = useState<{ number: number; ch: string } | null>(null)
   const [debugging, setDebugging] = useState(false)
-  const [walked, setWalked] = useState(false)
   const [answer, setAnswer] = useState<string | null>(null)
   const [kept, setKept] = useState<{ before: Model; after: Model; change: Change } | null>(null)
   const [whole, setWhole] = useState(false) // step through a whole training round (worksheets)
@@ -51,7 +44,6 @@ export function CardLab({ initial, onOther, families, shell, onLesson }: Props) 
   const [rounds, setRounds] = useState<Round[]>([])
   const [trainError, setTrainError] = useState('')
   const [ready, setReady] = useState(false)
-  const writtenFrom = useRef(0)
 
   const clue = useMemo(() => makeClue(model, text), [model, text])
   const forward = useMemo(() => engine.forward(model, clue.letters), [model, clue.letters])
@@ -70,9 +62,6 @@ export function CardLab({ initial, onOther, families, shell, onLesson }: Props) 
     }
   }, [debugging, wholeOn, model, clue.letters, right])
   const dbg = useDebugger(steps)
-  const focus: Focus | null = dbg.node
-    ? { phase: dbg.node.step.phase, letter: dbg.node.step.letter ?? null, refs: dbg.node.step.refs ?? [] }
-    : null
 
   // What one change for this one question would do. It is worked out on a copy.
   const preview = useMemo(() => {
@@ -88,7 +77,6 @@ export function CardLab({ initial, onOther, families, shell, onLesson }: Props) 
 
   const load = (next: Model) => {
     setTraining(false)
-    setWriting(false)
     setModel(next)
     setBase(next)
     setSelected(null)
@@ -115,7 +103,7 @@ export function CardLab({ initial, onOther, families, shell, onLesson }: Props) 
   }, [])
 
   useEffect(() => {
-    if (!ready || writing) return
+    if (!ready) return
     const t = setTimeout(() => {
       const q = new URLSearchParams()
       if (cards.some((m) => m.id === model.id)) q.set('model', model.id)
@@ -123,33 +111,12 @@ export function CardLab({ initial, onOther, families, shell, onLesson }: Props) 
       window.history.replaceState(window.history.state, '', `${window.location.pathname}?${q}`)
     }, 400)
     return () => clearTimeout(t)
-  }, [ready, writing, model.id, text])
+  }, [ready, model.id, text])
 
   const accept = (letter: number) => {
-    setWriting(false)
     setText((t) => t + model.alphabet[letter])
   }
 
-  const write = (on: boolean) => {
-    if (on) writtenFrom.current = text.length
-    setWriting(on)
-  }
-
-  // "Write more": one letter at a time.
-  useEffect(() => {
-    if (!writing) return
-    const t = setTimeout(() => {
-      let letter = forward.guess
-      if (mode === 'draw') {
-        const number = Math.random()
-        letter = pickAt(forward.shares, number)
-        setDrawn({ number, ch: model.alphabet[letter] })
-      }
-      setText((s) => s + model.alphabet[letter])
-      if (text.length - writtenFrom.current >= 120) setWriting(false)
-    }, 450)
-    return () => clearTimeout(t)
-  }, [writing, mode, forward, model, text])
 
   const trainStep = (from: Model, many: boolean) => {
     let next = from
@@ -176,14 +143,6 @@ export function CardLab({ initial, onOther, families, shell, onLesson }: Props) 
     return () => clearTimeout(t)
   }, [training, model])
 
-  const showMe = () => {
-    setWhole(false)
-    setDebugging(true)
-    setWalked(true)
-    dbg.restart()
-    dbg.setPlaying(true)
-    focusDebugger()
-  }
 
   // Bring the debugger into view and give it the keyboard, so the arrow keys work at once.
   const focusDebugger = () => {
@@ -195,11 +154,6 @@ export function CardLab({ initial, onOther, families, shell, onLesson }: Props) 
     )
   }
 
-  const goPhase = (phase: string) => {
-    setWhole(false)
-    setDebugging(true)
-    dbg.toPhase(phase)
-  }
 
   const reset = () => {
     setTraining(false)
@@ -209,8 +163,6 @@ export function CardLab({ initial, onOther, families, shell, onLesson }: Props) 
     setKept(null)
   }
 
-  const isFirst = base.id === first.id
-  const lossStep = steps?.find((s) => s.id === 'loss')
 
   // Things the reader bends by hand in the walk-through. They are dropped when the machine or clue changes.
   const stamp = useMemo(() => ({}), [model, clue.letters])
@@ -225,7 +177,6 @@ export function CardLab({ initial, onOther, families, shell, onLesson }: Props) 
     setDebugging(false)
   }
   const goView = (view: Shell['view']) => {
-    setWriting(false)
     closeSheet()
     shell.setView(view)
   }
@@ -247,14 +198,6 @@ export function CardLab({ initial, onOther, families, shell, onLesson }: Props) 
         setDebugging(true)
         focusDebugger()
       }}
-      invite={
-        walked && !dbg.playing && small && base.id !== small.id ? (
-          <p className={css.note}>
-            Next: a machine with only 2 numbers on each card, where you can see the cards on a map.{' '}
-            <button type="button" className={css.link} onClick={() => load(small)}>Try “{small.name}”</button>
-          </p>
-        ) : null
-      }
       onClose={closeSheet}
       onAnswer={answerWith}
       onKeep={() => {
@@ -335,7 +278,7 @@ export function CardLab({ initial, onOther, families, shell, onLesson }: Props) 
         }}
         label="Type a few letters."
         value={text}
-        onChange={(t) => { setWriting(false); setText(tidy(model, t)) }}
+        onChange={(t) => { setText(tidy(model, t)) }}
         onEnter={() => accept(forward.guess)}
         mirror={Array.from(text).map((ch, i) => (clue.used.has(i) ? <span key={i} className={css.boxed}>{ch}</span> : ch))}
         ghost={show(model.alphabet[forward.guess])}

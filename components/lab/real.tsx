@@ -14,23 +14,30 @@ export function RealScreen({ files, onBack }: { files: RealFiles; onBack: () => 
   const { info: model, reading: seen, error, read } = useModel(files)
   const [text, setText] = useState('Once upon a time')
   const [more, setMore] = useState(0) // pieces it still has to write
+  const [extra, setExtra] = useState<number[]>([]) // pieces written after the typed text
   const [block, setBlock] = useState(0)
   const [head, setHead] = useState(0)
 
   // ask a moment after typing stops; at once while the model is writing
   useEffect(() => {
     if (!model) return
-    const wait = window.setTimeout(() => read(text), more > 0 ? 0 : 250)
+    const wait = window.setTimeout(() => read(text, extra), more > 0 ? 0 : 250)
     return () => clearTimeout(wait)
-  }, [model, text, read])
+  }, [model, text, extra, read])
 
   // when the answer for the newest text is in, write the next piece if asked to
   useEffect(() => {
-    if (more <= 0 || !seen || seen.text !== text) return
-    const next = seen.full ? '' : seen.guesses[0].piece
-    setMore(next ? more - 1 : 0)
-    if (next) setText(text + next)
+    if (more <= 0 || !seen || seen.text !== text || seen.extra.length !== extra.length) return
+    if (seen.full) return setMore(0)
+    setMore(more - 1)
+    setExtra([...extra, seen.guesses[0].id])
   }, [seen, more])
+
+  useEffect(() => { if (error || (!text && !extra.length)) setMore(0) }, [error, text, extra])
+
+  const whole = text + (seen && seen.text === text && extra.length ? seen.written : '')
+  const type = (value: string) => { setMore(0); setExtra([]); setText(value) }
+  const add = (id: number) => { setMore(0); setExtra([...extra, id]) }
 
   const guesses = seen?.guesses ?? []
   const look = seen?.looks[block]?.[head] ?? []
@@ -57,9 +64,9 @@ export function RealScreen({ files, onBack }: { files: RealFiles; onBack: () => 
               <p className={css.say}>
                 {model.blocks} blocks, {model.heads} heads, {model.size} numbers on a card, {count(model.vocab)} word pieces: {count(model.weights)} weights. Everything runs on this computer.
               </p>
-              <textarea className={css.realText} aria-label="Text for the model to continue" rows={4} value={text} spellCheck={false} onChange={(e) => { setMore(0); setText(e.target.value) }} />
+              <textarea className={css.realText} aria-label="Text for the model to continue" rows={4} value={whole} spellCheck={false} onChange={(e) => type(e.target.value)} />
               <div className={css.openAs}>
-                <button type="button" onClick={() => setMore(more > 0 ? 0 : 40)}>{more > 0 ? `Stop (${more} to go)` : 'Write 40 more pieces'}</button>
+                <button type="button" disabled={!whole} onClick={() => setMore(more > 0 ? 0 : 40)}>{more > 0 ? `Stop (${more} to go)` : 'Write 40 more pieces'}</button>
               </div>
 
               <h2 className={css.realStep}>1. The next piece</h2>
@@ -67,7 +74,7 @@ export function RealScreen({ files, onBack }: { files: RealFiles; onBack: () => 
               <ul className={css.guesses}>
                 {guesses.map((g, i) => (
                   <li key={g.id}>
-                    <button type="button" className={i === 0 ? css.best : undefined} onClick={() => { setMore(0); setText(text + g.piece) }}>
+                    <button type="button" className={i === 0 ? css.best : undefined} onClick={() => add(g.id)}>
                       <b>{shown(g.piece)}</b>
                       <span>{(g.share * 100).toFixed(1)}%</span>
                     </button>
@@ -100,7 +107,7 @@ export function RealScreen({ files, onBack }: { files: RealFiles; onBack: () => 
               <h2 className={css.realStep}>4. The recipe it follows</h2>
               <p className={css.note}>“{model.recipe.name}”: the sums for one piece, in order, with the size of each grid. The engine reads this list; nothing about this model is written into its code.</p>
               <ol className={css.realRecipe}>
-                <li><span>look up the card of the piece, and add the card of its place</span></li>
+                {model.recipe.start.filter((s) => s.say).map((s, i) => <li key={`start ${i}`}><span>{s.say}</span></li>)}
                 <li className={css.realBlock}>
                   <b>{model.blocks} blocks, each doing this</b>
                   <ol>
@@ -110,7 +117,8 @@ export function RealScreen({ files, onBack }: { files: RealFiles; onBack: () => 
                     })}
                   </ol>
                 </li>
-                <li><span>rescale once more, then score every piece against the list</span></li>
+                {model.recipe.end.filter((s) => s.say).map((s, i) => <li key={`end ${i}`}><span>{s.say}</span></li>)}
+                <li><span>score every piece against the list</span></li>
               </ol>
             </>
           )}

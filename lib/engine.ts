@@ -1,7 +1,7 @@
 // The maths of the card machines, with every step written out: guessing, explaining and training. It gives
 // the same numbers as the articles' Python (checked by tests/articles.mjs).
 
-import { cardMachine, reader } from './recipe'
+import { cardMachine, run as runRecipe } from './recipe'
 import type { Engine, Forward, Model, Step, Value } from './types'
 
 export type Question = { clue: string; answer: string }
@@ -109,35 +109,11 @@ function idsOf(model: Model, clue: string): number[] {
   return ids
 }
 
-function makePool(model: Model, ids: number[]): number[] {
-  const pool: number[] = []
-  if (model.pooling === 'join') {
-    for (let p = 0; p < ids.length; p++) {
-      const card = model.clue[ids[p]]
-      for (let d = 0; d < card.length; d++) pool.push(card[d])
-    }
-  } else {
-    for (let d = 0; d < model.clue[0].length; d++) {
-      let sum = 0
-      for (let p = 0; p < ids.length; p++) sum += model.clue[ids[p]][d]
-      pool.push(sum / ids.length)
-    }
-  }
-  return pool
-}
-
-function dot(a: number[], b: number[]): number {
-  let sum = 0
-  for (let i = 0; i < a.length; i++) sum += a[i] * b[i]
-  return sum
-}
-
 function run(model: Model, ids: number[]) {
   // the sums, and their order, come from this machine's recipe
-  const machine = reader(cardMachine(model))
-  const step = ids.map((id) => machine.read(id))[ids.length - 1]
-  const pool = Array.from(step.last)
-  const scores = Array.from(step.scores)
+  const pass = runRecipe(cardMachine(model), ids)
+  const pool = Array.from(pass.last)
+  const scores = Array.from(pass.scores)
   // Softmax: take the biggest score away first, so e^score never gets too large. The shares are the same.
   const top = Math.max.apply(null, scores)
   const e = scores.map((s) => Math.exp(s - top))

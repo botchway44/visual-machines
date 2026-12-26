@@ -4,7 +4,7 @@
 import { br, longSum, num, percent, tex, vector } from './engine'
 import { Machine, Nums, Recipe, run, Tensor } from './recipe'
 import lessonRecipe from './recipes/lesson.json'
-import type { Block, Norm, Step, TokenModel, Value } from './types'
+import type { Norm, Step, TokenModel, Value } from './types'
 
 export const TOKEN_LIMITS = { tokens: 200, window: 64, size: 64, hidden: 256, blocks: 8, numbers: 200000 }
 

@@ -2,7 +2,6 @@
 
 // The walk through a card machine: letters, cards, pool, scores, shares, pick.
 
-import type { ReactNode } from 'react'
 import { AllCards } from './all-cards'
 import { Numbers, OnRequest, Pick, Row, Scores, Shares, step } from './parts'
 import { Multiply } from './multiply'
@@ -94,7 +93,6 @@ export function cardParts(props: Props): Part[] {
         said: `Pool ${d + 1} (${num(v)}) × ${spoken(tokens[j])} (${num(answersOf[j][d])}) adds ${num(answersOf[j][d] * v)} to the score.`,
       }))
     )
-    const max = maxAbs(answersOf)
     return (
       <Wires
         leftTitle="pool"

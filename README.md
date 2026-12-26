@@ -33,19 +33,19 @@ pnpm build           # static site in out/
 
 ## Lessons
 
-A lesson is data, not code. Its file in `public/lessons/` holds the title, a link to the article, and the machines: their weights, practice text and the words shown about them. To add one, write the file and name it in `index.json`; to remove one, take its name out. The training scripts that made the weights live with the articles, not here.
+A lesson is data, not code. `index.json` also names the first machine (`start`) and the one the attention side opens on (`startAttention`), and the tests use the machines that are there now. Its file in `public/lessons/` holds the title, a link to the article, and the machines: their weights, practice text and the words shown about them. To add one, write the file and name it in `index.json`; to remove one, take its name out. The training scripts that made the weights live with the articles, not here.
 
 ## Recipes
 
-A recipe says what to do with a model's grids. The engine (`lib/recipe.ts`) knows these sums: `card`, `place`, `join`, `average`, `rescale`, `grid`, `cut`, `look`, `add` and `bend` (GELU). A new architecture built from these needs only a JSON file; one that needs a different sum needs that sum added once.
+A recipe says what to do with a model's grids. The engine (`lib/recipe.ts`) knows these sums: `card`, `place`, `join`, `average`, `rescale`, `grid`, `cut`, `look`, `add`, `copy` and `bend` (GELU or ReLU). A new architecture built from these needs only a JSON file; one that needs a different sum needs that sum added once.
 
 ### What uses recipes today, and what does not yet
 
 - Downloaded models (GPT-2 style) run entirely from their recipe.
-- The card machines, Sankofa-8 included, make their guesses from a recipe.
+- The card machines and the attention and transformer lesson machines make their guesses from a recipe too.
 - The step-by-step walk-through and training of the card machines are still written for card machines.
-- The attention and transformer lesson machines still use their own code (`lib/tokens.ts`).
+- The step-by-step explanations of the lesson machines are written in `lib/tokens.ts`.
 
 ## Releasing
 
-A merge to `main` deploys to Cloudflare as the `sankofa-lab` Worker at `lab.ebotwe.dev`. It needs two repository secrets, added under Settings → Secrets and variables → Actions: `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`.
+A merge to `main` deploys to Cloudflare as the `sankofa-lab` Worker at `lab.ebotwe.dev`. Deploying from your own computer needs Node 22.19 or newer (CI uses 22). It needs two repository secrets, added under Settings → Secrets and variables → Actions: `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`.

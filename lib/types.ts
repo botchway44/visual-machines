@@ -1,4 +1,4 @@
-// The contract between the maths (engine.ts, presets.ts) and the screen. Change it only together.
+// The shapes shared by the sums and the screens. Change them together.
 
 /** A set of weights. Anything in this shape can be loaded, typed in or pasted as JSON. */
 export type Model = {

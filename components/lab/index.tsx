@@ -118,6 +118,11 @@ function Screens({ library }: { library: Library }) {
     />
   )
 
-  if (real) return <RealScreen files={real} onBack={() => setReal(null)} />
-  return screen
+  return (
+    <>
+      {real && <RealScreen key={real.name} files={real} onBack={() => setReal(null)} />}
+      {/* hidden, not removed, so changed weights and training are still there on the way back */}
+      <div style={{ display: real ? 'none' : 'contents' }}>{screen}</div>
+    </>
+  )
 }

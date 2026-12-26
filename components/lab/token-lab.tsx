@@ -1,12 +1,9 @@
 'use client'
 
-import { ReactNode, useEffect, useMemo, useRef, useState } from 'react'
+import { ReactNode, useEffect, useMemo, useState } from 'react'
 import { Debugger } from './debugger'
-import { chipOf } from '@/lib/debug-tree'
 import type { AnyModel } from './files'
-import { Panel } from './panel'
-import { boxed, TokenComposer } from './token-composer'
-import { TokenPipeline } from './token-pipeline'
+import { boxed } from './boxed'
 import { TokenWeights } from './token-weights'
 import { tokenParts } from './token-parts'
 import { tokenFlow } from './flow'
@@ -17,7 +14,7 @@ import { missingLetters, Shell, Start, Walk } from './walk'
 import { forwardTokens, idOf, readClue, traceTokens } from '@/lib/tokens'
 import type { Model, TokenModel } from '@/lib/types'
 import { useDebugger } from './use-debugger'
-import { percent, pickAt, rescore, show, spoken } from '@/lib/util'
+import { rescore, show } from '@/lib/util'
 import css from './lab.module.css'
 
 type Props = { initial: TokenModel | null; onCards: (model: Model) => void; families: ReactNode; shell: Shell; lesson: string | null; onLesson: (id: string) => void }
@@ -36,14 +33,11 @@ export function TokenLab({ initial, onCards, families, shell, lesson, onLesson }
   const [model, setModel] = useState<TokenModel>(start)
   const [base, setBase] = useState<TokenModel>(start)
   const [text, setText] = useState(start.start)
-  const [writing, setWriting] = useState(false)
-  const [mode, setMode] = useState<'top' | 'draw'>('top')
   const [debugging, setDebugging] = useState(false)
   const [answer, setAnswer] = useState<string | null>(null)
   // the place of the asking letter or word, when a calculation is not about the last one
   const [upto, setUpto] = useState<number | null>(null)
   const [ready, setReady] = useState(false)
-  const written = useRef(0)
 
   const clue = useMemo(() => readClue(model, text), [model, text])
   const forward = useMemo(() => forwardTokens(model, clue.ids), [model, clue.ids])
@@ -53,11 +47,9 @@ export function TokenLab({ initial, onCards, families, shell, lesson, onLesson }
     [debugging, model, clue.ids, answerIndex, upto]
   )
   const dbg = useDebugger(steps)
-  const focus = dbg.node ? chipOf(dbg.node.step) : null
 
   const load = (next: AnyModel) => {
     if (!('kind' in next)) return onCards(next)
-    setWriting(false)
     setModel(next)
     setBase(next)
     setText(next.start)
@@ -80,7 +72,7 @@ export function TokenLab({ initial, onCards, families, shell, lesson, onLesson }
   }, [])
 
   useEffect(() => {
-    if (!ready || writing) return
+    if (!ready) return
     const t = setTimeout(() => {
       const q = new URLSearchParams()
       // a loaded file has no address of its own
@@ -91,22 +83,12 @@ export function TokenLab({ initial, onCards, families, shell, lesson, onLesson }
       window.history.replaceState(window.history.state, '', `${window.location.pathname}${q.size ? `?${q}` : ''}`)
     }, 400)
     return () => clearTimeout(t)
-  }, [ready, writing, base.id, text])
+  }, [ready, base.id, text])
 
   const accept = (id: number) => {
-    setWriting(false)
     setText((t) => join(model, t, id))
   }
 
-  useEffect(() => {
-    if (!writing) return
-    const t = setTimeout(() => {
-      const id = mode === 'draw' ? pickAt(forward.shares, Math.random()) : forward.guess
-      setText((s) => join(model, s, id))
-      if (++written.current >= (model.unit === 'word' ? 30 : 100)) setWriting(false)
-    }, 450)
-    return () => clearTimeout(t)
-  }, [writing, mode, forward, model, text])
 
   const focusDebugger = () => {
     requestAnimationFrame(() =>
@@ -131,7 +113,6 @@ export function TokenLab({ initial, onCards, families, shell, lesson, onLesson }
     setUpto(null)
   }
   const goView = (view: Shell['view']) => {
-    setWriting(false)
     closeSheet()
     shell.setView(view)
   }
@@ -144,8 +125,6 @@ export function TokenLab({ initial, onCards, families, shell, lesson, onLesson }
       guess={forward.guess}
       answer={answerIndex < 0 ? null : answer}
       change={null}
-      invite={null}
-      pickNote={`Pick the right ${model.unit} to see how wrong the machine is (the loss). How these machines learn from it is not shown here.`}
       onOpen={() => {
         setDebugging(true)
         focusDebugger()
@@ -235,7 +214,7 @@ export function TokenLab({ initial, onCards, families, shell, lesson, onLesson }
         }}
         label={`Type a few ${model.unit}s.`}
         value={text}
-        onChange={(t) => { setWriting(false); setText(tidy(model, t)) }}
+        onChange={(t) => { setText(tidy(model, t)) }}
         onEnter={() => accept(forward.guess)}
         mirror={boxed(model, text)}
         ghost={model.unit === 'word' ? `${text && !/\s$/.test(text) ? ' ' : ''}${next}` : show(next)}

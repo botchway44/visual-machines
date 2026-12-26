@@ -55,3 +55,29 @@ test('files it cannot run are refused with a plain message', () => {
   assert.throws(() => readReal(...files({ dtype: 'F16' })), /32-bit/)
   assert.throws(() => whole(readReal(...files({ without: 'h.1.mlp.c_fc.weight' })), 'a'), /h\.1\.mlp\.c_fc/)
 })
+
+test('after an interrupted reading, going back gives the right numbers', async () => {
+  const talk = session(fresh())
+  await talk.take('abc')
+  await talk.take('abd', () => false)
+  assert.deepStrictEqual((await talk.take('ab')).looks, whole(fresh(), 'ab').looks)
+  assert.strictEqual((await talk.take('ab')).guesses[0].share, (await session(fresh()).take('ab')).guesses[0].share)
+})
+
+test('written pieces are read as pieces, even half a letter', async () => {
+  const got = await session(fresh()).take('a', undefined, [0xe2, 0x80, 0x99])
+  assert.deepStrictEqual(got.ids, [97, 0xe2, 0x80, 0x99])
+  assert.strictEqual(got.written, '\u2019')
+})
+
+test('files that do not belong together say so', () => {
+  const [weights, words, config] = files()
+  const changed = (more) => JSON.stringify({ ...JSON.parse(config), ...more })
+  assert.throws(() => readReal(new ArrayBuffer(0), words, config), /whole safetensors/)
+  assert.throws(() => readReal(weights.slice(0, weights.byteLength - 8), words, config), /whole safetensors/)
+  assert.throws(() => readReal(weights, words, changed({ n_head: 3 })), /shared equally/)
+  assert.throws(() => readReal(weights, words, changed({ n_embd: 8 })), /does not agree/)
+  assert.throws(() => readReal(weights, words, changed({ n_positions: 16 })), /does not agree/)
+  assert.throws(() => readReal(weights, words, changed({ n_layer: 1 })), /more than the 1 blocks/)
+  assert.throws(() => readReal(weights, words, config, '{"name":"x","drop":"","words":"byte-bpe"}'), /shape/)
+})

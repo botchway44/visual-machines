@@ -18,14 +18,14 @@ async function load(ask: Extract<Ask, { type: 'load' }>) {
   say({ type: 'ready', info: loaded.info })
 }
 
-async function read(text: string, turn: number) {
+async function read(text: string, extra: number[], turn: number) {
   // between pieces, let a newer message in; if one came, leave this text unfinished
   const pause = () => new Promise<boolean>((go) => setTimeout(() => go(turn === newest), 0))
-  const reading = await loaded?.take(text, pause)
+  const reading = await loaded?.take(text, pause, extra)
   if (reading !== undefined && turn === newest) say({ type: 'reading', reading })
 }
 
 self.onmessage = ({ data }: MessageEvent<Ask>) => {
   const turn = data.type === 'read' ? ++newest : newest
-  queue = queue.then(() => (data.type === 'load' ? load(data) : read(data.text, turn))).catch(fail)
+  queue = queue.then(() => (data.type === 'load' ? load(data) : read(data.text, data.extra, turn))).catch(fail)
 }

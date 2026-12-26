@@ -4,7 +4,7 @@ const assert = require('node:assert')
 const { readFileSync } = require('node:fs')
 const { join } = require('node:path')
 const { loadLibrary } = require('../.test-build/library.js')
-const { cardMachine, reader } = require('../.test-build/recipe.js')
+const { cardMachine, run } = require('../.test-build/recipe.js')
 const { engine } = require('../.test-build/engine.js')
 const golden = require('./fixtures/card-scores.json')
 
@@ -15,8 +15,7 @@ for (const id of Object.keys(golden)) {
     const machine = (await library).cards.find((m) => m.id === id)
     assert.ok(golden[machine.id].length > 0)
     for (const { clue, scores } of golden[machine.id]) {
-      const run = reader(cardMachine(machine))
-      const step = Array.from(clue, (ch) => run.read(machine.alphabet.indexOf(ch))).at(-1)
+      const step = run(cardMachine(machine), Array.from(clue, (ch) => machine.alphabet.indexOf(ch)))
       assert.deepStrictEqual(Array.from(step.scores), scores)
       assert.deepStrictEqual(engine.forward(machine, clue).scores, scores)
     }

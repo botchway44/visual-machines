@@ -18,6 +18,9 @@ export type ModelInfo = {
 export type Reading = {
   /** the text this answers, so that old answers can be ignored */
   text: string
+  /** pieces written after the text, and what they spell */
+  extra: number[]
+  written: string
   ids: number[]
   pieces: string[]
   guesses: { id: number; share: number; piece: string }[]
@@ -27,5 +30,5 @@ export type Reading = {
   full: boolean
 }
 
-export type Ask = { type: 'load'; files: RealFiles } | { type: 'read'; text: string }
+export type Ask = { type: 'load'; files: RealFiles } | { type: 'read'; text: string; extra: number[] }
 export type Answer = { type: 'ready'; info: ModelInfo } | { type: 'reading'; reading: Reading | null } | { type: 'error'; message: string }

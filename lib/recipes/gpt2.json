@@ -5,8 +5,8 @@
   "drop": "transformer.",
   "words": "byte-bpe",
   "start": [
-    { "do": "card", "table": "wte", "out": "x" },
-    { "do": "place", "table": "wpe", "in": "x", "out": "x" }
+    { "do": "card", "table": "wte", "out": "x", "say": "look up the card of the piece" },
+    { "do": "place", "table": "wpe", "in": "x", "out": "x", "say": "add the card of its place" }
   ],
   "block": [
     { "do": "rescale", "in": "x", "with": "h.{b}.ln_1", "out": "n", "say": "rescale the list" },
@@ -21,6 +21,6 @@
     { "do": "grid", "in": "hidden", "with": "h.{b}.mlp.c_proj", "out": "thought", "say": "think, second grid" },
     { "do": "add", "in": ["x", "thought"], "out": "x", "say": "add it to the list" }
   ],
-  "end": [{ "do": "rescale", "in": "x", "with": "ln_f", "out": "x" }],
+  "end": [{ "do": "rescale", "in": "x", "with": "ln_f", "out": "x", "say": "rescale once more" }],
   "score": { "in": "x", "with": ["lm_head", "wte"] }
 }

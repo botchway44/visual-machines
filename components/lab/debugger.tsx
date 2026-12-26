@@ -1,6 +1,6 @@
 'use client'
 
-import { KeyboardEvent, ReactNode, useEffect, useRef, useState } from 'react'
+import { KeyboardEvent, useEffect, useRef, useState } from 'react'
 import { chipOf, Node, path } from '@/lib/debug-tree'
 import { Tex } from './tex'
 import type { Step, Value } from '@/lib/types'
@@ -36,8 +36,6 @@ type Props = {
   change: Change | null
   /** what picking the right answer will show */
   pickNote?: string
-  /** where to go after a first walk through */
-  invite: ReactNode
   onOpen: () => void
   onClose: () => void
   onAnswer: (answer: string | null) => void
@@ -207,7 +205,6 @@ export function Debugger(p: Props) {
             )}
           </div>
 
-          {p.invite}
           {roundButton}
           {!whole && picker}
 

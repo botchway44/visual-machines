@@ -1,5 +1,5 @@
 {
-  "name": "Card machine, cards joined (Sankofa-8)",
+  "name": "Card machine, cards joined",
   "match": {},
   "shape": { "blocks": "layers", "heads": "heads", "size": "size", "window": "context" },
   "drop": "",

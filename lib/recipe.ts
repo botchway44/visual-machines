@@ -4,7 +4,7 @@
 import averaged from './recipes/cards-average.json'
 import gpt2 from './recipes/gpt2.json'
 import lesson from './recipes/lesson.json'
-import joined from './recipes/sankofa-8.json'
+import joined from './recipes/cards-joined.json'
 
 export type Do = {
   do: 'card' | 'place' | 'join' | 'average' | 'rescale' | 'grid' | 'cut' | 'look' | 'add' | 'bend' | 'copy'
@@ -36,6 +36,28 @@ export type Recipe = {
   score: { in: string; with: string[] }
 }
 
+const SUMS = ['card', 'place', 'join', 'average', 'rescale', 'grid', 'cut', 'look', 'add', 'bend', 'copy']
+
+/** Says in plain words what is wrong with a recipe somebody wrote, or nothing. */
+export function validateRecipe(json: unknown): string | null {
+  const r = json as Partial<Recipe> | null
+  if (!r || typeof r !== 'object') return 'A recipe must be a JSON object.'
+  for (const key of ['name', 'drop', 'words'] as const) if (typeof r[key] !== 'string') return `The recipe needs "${key}" as text.`
+  for (const key of ['blocks', 'heads', 'size', 'window'] as const) if (typeof r.shape?.[key] !== 'string') return `The recipe needs "shape.${key}": the name of that setting in config.json.`
+  for (const part of ['start', 'block', 'end'] as const) {
+    const steps = r[part]
+    if (!Array.isArray(steps)) return `The recipe needs "${part}", a list of steps.`
+    for (let i = 0; i < steps.length; i++) {
+      const step = steps[i]
+      if (!step || !SUMS.includes(step.do)) return `Step ${i + 1} of "${part}" is not one of: ${SUMS.join(', ')}.`
+      if (typeof step.out !== 'string' && !Array.isArray(step.out)) return `Step ${i + 1} of "${part}" needs "out".`
+    }
+  }
+  if (r.start![0]?.do !== 'card' || !r.start![0].table) return 'The first step of "start" must be "card", with a "table".'
+  if (typeof r.score?.in !== 'string' || !Array.isArray(r.score.with)) return 'The recipe needs "score": { "in": a list, "with": the grids of answer cards }.'
+  return null
+}
+
 /** the recipes that come with the lab */
 export const RECIPES: Recipe[] = [gpt2 as Recipe, lesson as Recipe, joined as Recipe, averaged as Recipe]
 
@@ -56,6 +78,8 @@ export type Machine = {
   causal?: boolean
   /** false: look scores are not divided by the square root of the size of a head */
   divide?: boolean
+  /** the tiny number that keeps a rescale from dividing by nothing */
+  eps?: number
 }
 
 /** what has to be remembered to read one more piece */
@@ -80,6 +104,7 @@ export type Pass = {
 /** list x grid + shift */
 function times(v: Nums, grid: Tensor, shift?: Tensor): Nums {
   const [rows, cols] = grid.shape
+  if (grid.shape.length !== 2 || rows !== v.length || (shift && shift.data.length !== cols)) throw new Error(`A grid of ${grid.shape.join(' by ')} does not fit a list of ${v.length} numbers.`)
   const out = shift ? shift.data.slice() : sameKind(grid.data, cols)
   const g = grid.data
   for (let r = 0, at = 0; r < rows; r++, at += cols) {
@@ -90,13 +115,14 @@ function times(v: Nums, grid: Tensor, shift?: Tensor): Nums {
 }
 
 /** Take away the average, divide by the spread, then times scale plus shift. */
-function rescale(v: Nums, scale: Tensor, shift: Tensor) {
+function rescale(v: Nums, scale: Tensor, shift: Tensor, eps: number) {
+  if (scale.data.length !== v.length || shift.data.length !== v.length) throw new Error(`A rescale of ${scale.data.length} numbers does not fit a list of ${v.length}.`)
   let mean = 0
   for (let i = 0; i < v.length; i++) mean += v[i]
   mean /= v.length
   let spread = 0
   for (let i = 0; i < v.length; i++) spread += (v[i] - mean) ** 2
-  spread = Math.sqrt(spread / v.length + 1e-5)
+  spread = Math.sqrt(spread / v.length + eps)
   return v.map((x, i) => (scale.data[i] * (x - mean)) / spread + shift.data[i])
 }
 
@@ -137,7 +163,10 @@ export function run(machine: Machine, ids: number[], memory: Memory = emptyMemor
         case 'card':
         case 'place': {
           const table = need(`${step.table}.weight`).data
-          const row = (r: number) => table.subarray(r * size, (r + 1) * size)
+          const row = (r: number) => {
+            if (!(r >= 0 && (r + 1) * size <= table.length)) throw new Error(`The table “${step.table}” has no row ${r + 1}.`)
+            return table.subarray(r * size, (r + 1) * size)
+          }
           if (step.do === 'card') return put(ids.map((id) => row(id).slice()))
           return put(input().map((v, i) => { const p = row(memory.length + i); return v.map((x, d) => x + p[d]) }))
         }
@@ -158,7 +187,7 @@ export function run(machine: Machine, ids: number[], memory: Memory = emptyMemor
           return put(input())
         case 'rescale':
           if (step.optional && !has(named)) return put(input())
-          return put(input().map((v) => rescale(v, need(`${named}.weight`), need(`${named}.bias`))))
+          return put(input().map((v) => rescale(v, need(`${named}.weight`), need(`${named}.bias`), machine.eps ?? 1e-5)))
         case 'grid': {
           const grid = need(`${named}.weight`)
           const shift = machine.tensors.get(`${named}.bias`)
@@ -167,12 +196,14 @@ export function run(machine: Machine, ids: number[], memory: Memory = emptyMemor
         case 'cut': {
           const names = step.out as string[]
           const whole = input()
+          if (whole.some((v) => v.length % names.length)) throw new Error(`A list of ${whole[0].length} numbers cannot be cut into ${names.length} equal parts.`)
           names.forEach((n, i) => { lists[n] = whole.map((v) => v.slice((i * v.length) / names.length, ((i + 1) * v.length) / names.length)) })
           return
         }
         case 'add': {
           const [a, b] = (step.in as string[]).map(read)
           if (step.keep && !has(name(step.keep))) return put(b)
+          if (a.some((v, i) => v.length !== b[i]?.length)) throw new Error('Two lists of different lengths cannot be added.')
           return put(a.map((v, i) => v.map((x, d) => x + b[i][d])))
         }
         case 'bend': {
@@ -187,6 +218,8 @@ export function run(machine: Machine, ids: number[], memory: Memory = emptyMemor
           const asks = read(step.ask!)
           seen.labels.push(...read(step.label!))
           seen.contents.push(...read(step.content!))
+          if (!Number.isInteger(size / heads) || [asks[0], seen.labels[0], seen.contents[0]].some((v) => v.length !== size))
+            throw new Error(`Looking needs lists of ${size} numbers that ${heads} heads can share equally.`)
           const small = size / heads
           const root = machine.divide === false ? 1 : Math.sqrt(small)
           const found = asks.map((ask) => sameKind(ask, size))
@@ -239,10 +272,12 @@ export function run(machine: Machine, ids: number[], memory: Memory = emptyMemor
   const last = scored[scored.length - 1]
   // the first of the named grids that the model has holds the answer cards
   const answers = need(`${recipe.score.with.find((n) => machine.tensors.has(`${n}.weight`))}.weight`).data
+  if (answers.length !== machine.vocab * last.length) throw new Error('The answer cards do not fit the list that is scored.')
   const scores = new Float64Array(machine.vocab)
   for (let t = 0, at = 0; t < machine.vocab; t++, at += last.length) {
     let sum = 0
     for (let d = 0; d < last.length; d++) sum += answers[at + d] * last[d]
+    if (!Number.isFinite(sum)) throw new Error('The sums do not come out as numbers. The files are damaged or do not belong together.')
     scores[t] = sum
   }
   return { start, blocks, last, scores }

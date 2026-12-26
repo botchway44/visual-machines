@@ -1,7 +1,6 @@
 {
   "start": "final-8",
   "startAttention": "transformer-answer",
-  "suggest": "two-cards-2",
   "lessons": [
     "01-a-tiny-neural-net.json",
     "02-changing-the-numbers.json",
