@@ -757,3 +757,4 @@
 .guide[data-first='true'], .pickerList .pickerHelp[data-first='true'] { font-size: 0.9375rem; color: var(--pg-accent); }
 .guide small, .pickerList .pickerHelp small { display: block; font-size: 0.75rem; color: var(--color-muted); }
 .pickerList .pickerUpload[aria-disabled='true'], .drop[aria-disabled='true'] { opacity: 0.45; cursor: not-allowed; }
+.guide small, .pickerList .pickerHelp small { display: inline-block; width: 100%; text-decoration: none; }
