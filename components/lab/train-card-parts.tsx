@@ -79,13 +79,18 @@ function WayTwo({ show, g, open, say }: { show: CardShow; g: number; open: Props
   const n = q.ids.length
   return (
     <>
-      <Numbers title="1. Add each column downwards" rows={[
-        ...listed.map((j) => ({ name: <>{mark(letters[j])}<small>blame × its card</small></>, said: `blame of ${spoken(letters[j])} times its answer card`, values: cols.map((d) => product(j, d)) })),
+      <section className={css.block}>
+        <h2>1. Multiply each answer card by its letter's blame</h2>
+        {listed.map((j) => <Times key={j} wide={all} name={`card ${mark(letters[j])}`} values={show.answers[j]} by={q.blame[j]} byName={<>blame of {mark(letters[j])}</>} result={<>{mark(letters[j])} result</>} said={`blame of ${spoken(letters[j])} times its answer card`} />)}
+        {rest.length > 0 && <p className={css.note}>{rest.length} more letters are multiplied the same way. “Show all” shows each one.</p>}
+      </section>
+      <Numbers title="2. Add every letter's results, down each column" rows={[
+        ...listed.map((j) => ({ name: <>{mark(letters[j])} result</>, said: `blame of ${spoken(letters[j])} times its answer card`, values: cols.map((d) => product(j, d)) })),
         ...(rest.length ? [{ name: `other ${rest.length} letters`, said: 'the other letters, added', values: cols.map((d) => rest.reduce((sum, j) => sum + product(j, d), 0)), faded: true }] : []),
         { name: '= pool blame', said: 'pool blame', values: cols.map((d) => q.poolBlame[d]), strong: true, open: (d: number) => open(show.poolBlame(g, d)) },
       ]} />
       <p className={css.note}>{say(`train.way2.${join ? 'join' : 'average'}`)}</p>
-      <Numbers title={join ? '2. Cut it back into the clue cards' : `2. Share it between the ${n} clue cards`} rows={
+      <Numbers title={join ? '3. Cut it back into the clue cards' : `3. Share it between the ${n} clue cards`} rows={
         join
           ? q.ids.map((id, p) => ({ name: <>{mark(letters[id])}<small>pool {p * size + 1} to {(p + 1) * size}</small></>, said: `blame for the card of ${spoken(letters[id])}, letter ${p + 1}`, values: own.map((d) => q.poolBlame[p * size + d]) }))
           : [
@@ -278,8 +283,9 @@ export function cardTrainParts({ show, picks, open, writes }: Props): Part[] {
             rows={[
               { name: 'old number', said: 'old number', values: show.table(show.before, set)[row] },
               { name: 'average blame', said: 'average blame', values: places(show.table(show.before, set)[0].length).map((_, d) => show.weightBlame(set, row, d)), open: (d) => open(show.average(set, row, d, g)) },
-              { name: 'step × blame', said: 'step size times average blame', values: places(show.table(show.before, set)[0].length).map((_, d) => show.before.step * show.weightBlame(set, row, d)) },
-              { name: 'new number', said: 'new number', values: show.table(show.after, set)[row], strong: true, open: (d) => open(show.change(set, row, d)) },
+              { name: '× step size', said: 'step size', values: places(show.table(show.before, set)[0].length).map(() => show.before.step) },
+              { name: '= step × blame', said: 'step size times average blame', values: places(show.table(show.before, set)[0].length).map((_, d) => show.before.step * show.weightBlame(set, row, d)) },
+              { name: 'old − that = new', said: 'new number', values: show.table(show.after, set)[row], strong: true, open: (d) => open(show.change(set, row, d)) },
             ]}
           />
         </>
