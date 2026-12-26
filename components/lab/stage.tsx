@@ -167,7 +167,7 @@ export type Node = {
 
 export type Wire = { from: number; to: number; weight: number; said?: string }
 
-/** Two columns of boxes and the lines between them. A thick line is a big number; the colour is its sign.
+/** Two columns of boxes and the lines between them. A thick, strongly coloured line is a big number; blue or grey is its sign.
  *  Point at a box to see only its lines. */
 export function Wires({ left, right, wires, leftTitle, rightTitle, beside, besideTitle, focus }: {
   left: Node[]
@@ -265,7 +265,8 @@ export function Wires({ left, right, wires, leftTitle, rightTitle, beside, besid
                 key={i}
                 d={`M 0 ${a} C ${span / 2} ${a}, ${span / 2} ${b}, ${span} ${b}`}
                 className={`${css.line} ${w.weight < 0 ? css.lineNeg : css.linePos}`}
-                style={{ strokeWidth: 0.6 + size * 6, opacity: lit(w) ? 0.15 + size * 0.75 : 0.04 }}
+                
+                style={{ stroke: `color-mix(in srgb, var(${w.weight < 0 ? '--pg-neg' : '--pg-pos'}) ${Math.round(20 + size * 80)}%, var(--color-paper))`, strokeWidth: 0.6 + size * 6, opacity: lit(w) ? 1 : 0.06 }}
               />
             )
           })}
@@ -278,7 +279,7 @@ export function Wires({ left, right, wires, leftTitle, rightTitle, beside, besid
         </div>
       )}
       <p className={css.note} aria-live="polite">
-        {said ?? 'Thick line: a big number. Grey line: below zero. Point at a box, or tap it, to see only its lines.'}
+        {said ?? 'Thick, strong line: a big number. Grey line: below zero. Point at a box, or tap it, to see only its lines.'}
       </p>
     </div>
   )
