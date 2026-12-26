@@ -651,7 +651,9 @@
 .root .long .dial { font-size: inherit; letter-spacing: -0.03em; border-width: 0; }
 .long thead th { color: color-mix(in srgb, var(--color-ink) 70%, transparent); }
 /* past 32 numbers each column keeps its width and the line scrolls */
-.root .long table { min-width: max(54rem, calc(var(--n, 32) * 1.65rem)); }
+.root .long table { min-width: min(max(54rem, calc(var(--n, 32) * 1.65rem)), calc(4rem + var(--n, 32) * 3.2rem)); }
+/* the names stay on the left and nothing shows beside them */
+.root .long tr > th:first-child { left: -2px; width: 4.4rem; box-shadow: -4px 0 var(--color-paper); }
 .root .long .results td span { font-size: 0.9em; letter-spacing: -0.05em; }
 .closeX { flex: none; width: 2.75rem; height: 2.75rem; border: 0; background: none; color: var(--color-ink); font-size: 1.75rem; line-height: 1; cursor: pointer; }
 .closeX:hover { color: var(--pg-accent); }

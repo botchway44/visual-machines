@@ -2,7 +2,7 @@
 
 // The calm way in: one box to type in, then a walk through the machine, one part at a time.
 
-import { CSSProperties, ReactNode, useEffect, useRef, useState, useMemo } from 'react'
+import { CSSProperties, ReactNode, useEffect, useLayoutEffect, useRef, useState, useMemo } from 'react'
 import { flushSync } from 'react-dom'
 import { Flow, FlowSide, FlowStage, useNarrow } from './flow'
 import { PlayContext, SpeedContext, StillContext } from './stage'
@@ -314,11 +314,13 @@ type WalkProps = Sides & {
   hold?: boolean
   /** play has reached the last part. True when there is more after it, so play goes on. */
   onEnd?: () => boolean
+  /** by hand past the last part or before the first: where that leads, or nothing when there is no more */
+  beyond?: { back?: () => void; next?: () => void }
   /** changes when the same parts are about new numbers, so that play times them afresh */
   run?: number
 }
 
-export function Walk({ shell, machine, setup, flow, parts, drawer, sheet, onSheetClose, drawerTitle = 'Weights', head, top, playing: held, onPlaying, hold, onEnd, run }: WalkProps) {
+export function Walk({ shell, machine, setup, flow, parts, drawer, sheet, onSheetClose, drawerTitle = 'Weights', head, top, playing: held, onPlaying, hold, onEnd, beyond, run }: WalkProps) {
   const at = Math.min(shell.part, parts.length - 1)
   const part = parts[at]
   // "Show everything" is the same steps, one under another
@@ -356,8 +358,12 @@ export function Walk({ shell, machine, setup, flow, parts, drawer, sheet, onShee
       document.getElementById(`pg-step-${parts[to]?.key}`)?.scrollIntoView({ block: 'start' })
       return
     }
-    go(to)
+    const past = to < 0 ? beyond?.back : to >= parts.length ? beyond?.next : undefined
+    if (past) past()
+    else go(to)
   }
+  const first = at === 0 && !beyond?.back
+  const last = at === parts.length - 1 && !beyond?.next
 
   // Play runs the whole journey, one part after another, and stops at the pick.
   useEffect(() => {
@@ -386,7 +392,8 @@ export function Walk({ shell, machine, setup, flow, parts, drawer, sheet, onShee
     return () => clearTimeout(t)
   }, [playing, busy, hold, at, speed, parts.length, run])
 
-  useEffect(() => {
+  // before the new part is drawn, so that its bottom is never seen for a moment
+  useLayoutEffect(() => {
     if (stage.current) stage.current.scrollTop = 0
   }, [at])
 
@@ -454,7 +461,7 @@ export function Walk({ shell, machine, setup, flow, parts, drawer, sheet, onShee
       {/* A small floating pill, so the machine gets the whole screen. */}
       {!whole && (
         <nav className={css.walkFoot} aria-label="Parts of the walk-through">
-          <button type="button" className={css.pillBtn} aria-label="Back" title="Back" onClick={() => move(at - 1)} aria-disabled={at === 0}>←</button>
+          <button type="button" className={css.pillBtn} aria-label="Back" title="Back" onClick={() => move(at - 1)} aria-disabled={first}>←</button>
           <button
             type="button"
             className={css.pillBtn}
@@ -475,7 +482,7 @@ export function Walk({ shell, machine, setup, flow, parts, drawer, sheet, onShee
             <span className={css.pillCount}>{at + 1}/{parts.length}</span>
             <span className={css.pillTitle}>{part.title}</span>
           </button>
-          <button type="button" className={`${css.pillBtn} ${css.pillNext}`} aria-label="Next" title="Next" onClick={() => move(at + 1)} aria-disabled={at === parts.length - 1}>→</button>
+          <button type="button" className={`${css.pillBtn} ${css.pillNext}`} aria-label="Next" title="Next" onClick={() => move(at + 1)} aria-disabled={last}>→</button>
           <select className={css.pillSpeed} aria-label="Speed" value={speed} onChange={(e) => setSpeed(Number(e.target.value))}>
             <option value={0.5}>×0.5</option>
             <option value={1}>×1</option>

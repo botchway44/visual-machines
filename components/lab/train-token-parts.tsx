@@ -142,7 +142,7 @@ export function tokenTrainParts({ show, picks, open, writes }: Props): Part[] {
             ))}
           </div>
           <p className={css.note}>
-            We follow the guess made at place {i + 1}. What really came next: <b>{mark(model.tokens[y])}</b>.{asking.length > 1 && ' Tap another place to follow its guess.'}
+            We follow the guess made at place {i + 1}. What really came next: “<b>{mark(model.tokens[y])}</b>”.{asking.length > 1 && ' Tap another place to follow its guess.'}
           </p>
         </>
       ),
@@ -510,7 +510,7 @@ export function tokenTrainParts({ show, picks, open, writes }: Props): Part[] {
       say: 'The same piece, the same place, with the new weights.',
       body: (
         <>
-          <p className={css.note}>{names.slice(0, i + 1).join(unit === 'word' ? ' ' : '')} then {mark(model.tokens[y])}</p>
+          <p className={css.note}>{names.slice(0, i + 1).join(unit === 'word' ? ' ' : '')} then “{mark(model.tokens[y])}”</p>
           <TokenBeforeAfter show={show} e={e} i={i} />
           <p className={css.note}>What it writes now:</p>
           <p className={css.trainSaid}>{writes(show.after)}</p>

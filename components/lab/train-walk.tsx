@@ -188,7 +188,7 @@ export function TrainWalk({ model, text, onKeep, onClose }: {
           <Quick data={data!}>
             <p className={css.note}>What it writes now from “{text}”:</p>
             <p className={css.trainSaid}>{tokenWrites(tokens.after, ids)}</p>
-            <p className={css.note}>One guess of this round, piece {at.e + 1}, place {at.i + 1}. The right one is {mark(tokens.before.tokens[tokens.examples[at.e].targets[at.i]])}.</p>
+            <p className={css.note}>One guess of this round, piece {at.e + 1}, place {at.i + 1}. The right one is “{mark(tokens.before.tokens[tokens.examples[at.e].targets[at.i]])}”.</p>
             <TokenBeforeAfter show={tokens} e={at.e} i={at.i} />
             <TokenWeightChoice show={tokens} picks={picks} />
             <CalcView quiet calc={tokens.change(w.key, w.row, w.col).at(-1)!} />
@@ -206,7 +206,7 @@ export function TrainWalk({ model, text, onKeep, onClose }: {
   }
   const stage = data?.kind === 'token' && stages.length > 1 && random ? stages[data.stage] : null
   // only for a real wait: one more round is quick, and a word that comes and goes would flicker
-  const still = data && data.round !== round ? ` The numbers below are still those of round ${data.round.toLocaleString('en-US')}.` : ''
+  const still = data && data.round !== round ? ` The numbers on the screen are still those of round ${data.round.toLocaleString('en-US')}.` : ''
   const note = wrong || (busy ? `Every round before it has to be worked out first: ${busy.done.toLocaleString('en-US')} of ${busy.target.toLocaleString('en-US')} done.${timeLeft(busy)}${still}` : '')
 
   return (
@@ -275,6 +275,10 @@ export function TrainWalk({ model, text, onKeep, onClose }: {
         goRound(round + (quick ? jump : 1))
         setPart(0)
         return true
+      }}
+      beyond={{
+        back: round > 1 ? () => { goRound(round - (quick ? jump : 1)); setPart(parts.length - 1) } : undefined,
+        next: round < total ? () => { goRound(round + (quick ? jump : 1)); setPart(0) } : undefined,
       }}
       head={
         <header className={css.trainHead}>
