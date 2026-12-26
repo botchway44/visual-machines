@@ -747,3 +747,5 @@
 .walkStage .block > h2 { text-align: center; }
 .root .editBox { text-align: center; }
 .root .editBox .allCards table { margin-inline: auto; }
+.walkStage .block > p, .walkStage .mulTotal, .walkStage .lossLine { text-align: center; }
+.walkStage .block > .chips, .walkStage .multiply .chips { justify-content: center; }

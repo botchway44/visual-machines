@@ -30,7 +30,7 @@ type Props = {
 }
 
 export function CardLab({ initial, onOther, families, shell, onLesson }: Props) {
-  const { cards, start: first } = useLibrary()
+  const { cards, lessons, series, start: first } = useLibrary()
   const [model, setModel] = useState<Model>(initial ?? first)
   const [base, setBase] = useState<Model>(initial ?? first) // what "reset" goes back to
   const [text, setText] = useState('the ')
@@ -268,10 +268,20 @@ export function CardLab({ initial, onOther, families, shell, onLesson }: Props) 
   const change1 = (set: 'clue' | 'answer') => (row: number, col: number, v: number) => setModel((m) => setWeight(m, { set, row, col }, v))
   const putBack = model !== base ? reset : undefined
 
+  // the lesson this machine comes from; a reader's own file has none
+  const lesson = lessons.find((l) => l.machines.some((m) => m.id === base.id))
+  const link = (href: string, name: string) => <a className={css.link} href={href} target="_blank" rel="noreferrer">{name}<span className={css.srOnly}> (opens in a new tab)</span></a>
+  const learn = lesson && series && (
+    <p className={css.note}>
+      New to this? It is easier with the lesson: {lesson.href ? link(lesson.href, lesson.lesson) : <b>{lesson.lesson}</b>}, part of the {link(series.href, `${series.name} series`)}.
+    </p>
+  )
+
   if (shell.view === 'start') {
     return (
       <Start
         {...sides}
+        learn={learn}
         onJump={(key) => {
           shell.setPart(['all-clue', ...(model.answer ? ['all-answer'] : []), 'letters', 'cards', 'pool', 'scores', 'shares', 'pick'].indexOf(key))
           goView('walk')
