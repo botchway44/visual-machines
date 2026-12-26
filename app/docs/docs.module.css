@@ -18,6 +18,8 @@
 /* the chevron back link, as on ebotwe.dev: fixed in the left margin */
 .back { position: fixed; top: 1.25rem; left: max(0.75rem, calc(50vw - 24rem - 4.5rem)); z-index: 20; display: flex; align-items: center; gap: 0.15rem; height: 2.5rem; padding: 0 0.6rem 0 0.35rem; border-radius: 10px; color: var(--color-muted); background: var(--color-paper); }
 .back:hover { color: var(--color-ink); background: color-mix(in srgb, var(--color-ink) 6%, var(--color-paper)); }
+/* with no left margin to sit in, it scrolls away with the page instead of covering it */
+@media (max-width: 58rem) { .back { position: static; display: inline-flex; margin-bottom: 0.75rem; } }
 
 /* ---------- the top ---------- */
 .hero { padding: 0.5rem 0 0.25rem; }
