@@ -744,3 +744,8 @@
 .realRecipe .realBlock { display: block; border: 1px solid var(--color-line); border-radius: 12px; padding: 0.75rem 1rem; margin: 0.25rem 0; }
 .realRecipe .realBlock > b { font-family: inherit; }
 .realRecipe .realBlock li + li { border-top: 1px solid var(--color-line); }
+
+/* in the walk-through every block sits in the middle: its heading, its table and its button */
+.walkStage .block > h2 { text-align: center; }
+.root .editBox { text-align: center; }
+.root .editBox .allCards table { margin-inline: auto; }
