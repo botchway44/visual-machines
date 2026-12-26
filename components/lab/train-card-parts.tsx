@@ -6,7 +6,10 @@
 import { engine } from '@/lib/engine'
 import { CardSetName, CardShow, fmt } from '@/lib/train-show'
 import { num, percent, show as mark, spoken } from '@/lib/util'
-import { Multiply } from './multiply'
+import { wording } from '@/lib/wording'
+import defaults from '@/lib/wording/cards.json'
+import { Multiply, poolGroups, sweepMs } from './multiply'
+import { ScoreFan } from './score-fan'
 import { Numbers, Shares } from './parts'
 import { CalcView, Choose, Each, places, Small, TURN } from './train-bits'
 import type { Part } from './walk'
@@ -65,6 +68,7 @@ export function cardTrainParts({ show, picks, open, writes }: Props): Part[] {
   const many = show.questions.length
   const { set, row, col } = picks.weight
   const ofLetters = letters.map(mark)
+  const say = wording(defaults, show.before.wording, {})
 
   /** play shows the first few of a row of sums */
   const few = (n: number) => Math.min(3, n)
@@ -116,13 +120,13 @@ export function cardTrainParts({ show, picks, open, writes }: Props): Part[] {
       key: 'scores',
       title: 'Multiply and add: the scores',
       say: 'The pool stays the same, and each letter brings its own card. Multiply number by number, then add: that is the letter’s score. The biggest score is the guess.',
-      wait: 11000,
+      wait: sweepMs(q.pool.length, letters.length, 600),
       brief: 9000,
       body: (
         <Multiply
           key={`${g}`}
           tokens={letters}
-          groups={join ? q.ids.map((id, p) => ({ name: `letter ${p + 1}`, from: p * size, size, letter: mark(letters[id]) })) : [{ name: 'pool (the average)', from: 0, size }]}
+          groups={poolGroups(names, size, join)}
           pool={q.pool}
           cards={show.answers}
           scores={q.scores}
@@ -132,6 +136,7 @@ export function cardTrainParts({ show, picks, open, writes }: Props): Part[] {
           pace={600}
           unit="letter"
           poolName="Pool number"
+          diagram={(j, seen) => <ScoreFan tokens={letters} values={q.pool} cards={show.answers} scores={q.scores} shares={q.shares} say={say} leftTitle="pool" rightTitle="scores" chosen={j} answerCard seen={seen} />}
         />
       ),
     },

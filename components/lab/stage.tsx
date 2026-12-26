@@ -212,12 +212,14 @@ export function Wires({ left, right, wires, leftTitle, rightTitle, beside, besid
   const height = rows * gap
   const y = (n: number, i: number) => ((i + 0.5) * height) / n
   const node = Math.min(120, Math.max(84, width * 0.24))
+  // words on the right are given the room to be read whole
+  const end = Math.max(node, Math.min(width * 0.42, 60 + 10 * Math.max(0, ...rights.map((n) => n.name.length))))
   const top = maxAbs([wires.map((w) => w.weight)])
   const lit = (w: Wire) => (hot ? w[hot.side] === hot.i : focus === undefined || w.to === focus)
   const said = hot ? wires.filter(lit).sort((a, b) => Math.abs(b.weight) - Math.abs(a.weight))[0]?.said : undefined
 
   const extra = beside ? Math.min(74, node) : 0
-  const column = (list: Node[], side: 'from' | 'to', wide = node) => {
+  const column = (list: Node[], side: 'from' | 'to', wide = side === 'to' ? end : node) => {
     const max = maxAbs([list.map((n) => n.value)])
     return (
       <div className={css.wireCol} style={{ width: wide, height }}>
@@ -254,7 +256,7 @@ export function Wires({ left, right, wires, leftTitle, rightTitle, beside, besid
         <div className={css.wireTitles}>
           <span className={css.wireHead} style={{ width: node }}><span>{leftTitle}</span></span>
           <span className={css.wireHead} style={{ width: extra }}><span>{besideTitle}</span></span>
-          <span className={`${css.wireHead} ${css.wireHeadEnd}`} style={{ width: node }}><span>{rightTitle}</span></span>
+          <span className={`${css.wireHead} ${css.wireHeadEnd}`} style={{ width: end }}><span>{rightTitle}</span></span>
         </div>
       ) : (
         <div className={css.wireTitles}>
@@ -265,9 +267,9 @@ export function Wires({ left, right, wires, leftTitle, rightTitle, beside, besid
       <div className={css.wireBox} ref={box}>
         {column(lefts, 'from')}
         {beside && column(beside.slice(0, limit), 'from', extra)}
-        <svg width={Math.max(0, width - 2 * node - extra)} height={height} aria-hidden="true">
+        <svg width={Math.max(0, width - node - end - extra)} height={height} aria-hidden="true">
           {width > 0 && wires.filter((w) => w.from < lefts.length && w.to < rights.length).map((w, i) => {
-            const span = width - 2 * node - extra
+            const span = width - node - end - extra
             const a = y(lefts.length, w.from)
             const b = y(rights.length, w.to)
             const size = Math.abs(w.weight) / top

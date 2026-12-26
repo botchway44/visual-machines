@@ -31,8 +31,22 @@ type Props = {
   /** the longest wait between two pairs, in milliseconds */
   pace?: number
   /** a drawing of the same multiplication, for the letter being looked at */
-  diagram?: (j: number) => ReactNode
+  diagram?: (j: number, seen: ReadonlySet<number>) => ReactNode
 }
+
+/** the pool's rows: the numbers of each letter of the clue, or the one average */
+export const poolGroups = (letters: string[], size: number, join: boolean): PoolGroup[] =>
+  join ? letters.map((letter, p) => ({ name: `letter ${p + 1}`, from: p * size, size, letter })) : [{ name: 'pool (the average)', from: 0, size }]
+
+/** a long final list, eight numbers to a row */
+export const finalGroups = (length: number): PoolGroup[] =>
+  Array.from({ length: Math.ceil(length / 8) }, (_, g) => ({ name: `final list, numbers ${g * 8 + 1} to ${Math.min(length, g * 8 + 8)}`, from: g * 8, size: Math.min(8, length - g * 8) }))
+
+/** how long each pair of the first sum stays, and each of the others after it when training plays */
+const pairMs = (n: number, pace = 220) => Math.max(70, Math.min(pace, 5600 / n))
+const beatMs = (count: number) => Math.max(350, Math.min(900, 18000 / count))
+/** how long training's Play takes to go through all of them, to tell how long a round takes */
+export const sweepMs = (n: number, count: number, pace: number) => n * pairMs(n, pace) + 1500 + (count - 1) * beatMs(count) + 1500
 
 /** what the cards are multiplied with: "pool", or "final list" */
 const listOf = (p: Props) => p.poolName.replace(/ number$/, '').toLowerCase()
@@ -114,7 +128,7 @@ export function Multiply(p: Props) {
   const j = at.j < count ? at.j : 0
   const shown = Math.min(at.shown, n)
   const done = seen.size >= count
-  const drawing = useMemo(() => p.diagram?.(j), [p.diagram, j])
+  const drawing = useMemo(() => p.diagram?.(j, seen), [p.diagram, j, seen])
 
   const all = () => new Set(p.tokens.map((_, i) => i))
   const finish = () => { setSeen(all()); setAt({ j: p.guess, shown: n }); setPlaying(false) }
@@ -129,32 +143,62 @@ export function Multiply(p: Props) {
     let wait: number
     let then: () => void
     if (shown < n) {
-      wait = Math.max(70, Math.min(p.pace ?? 220, 5600 / n))
+      wait = pairMs(n, p.pace)
       then = () => setAt({ j, shown: shown + 1 })
     } else if (!seen.has(j)) {
       wait = 0
       then = () => { setSeen((old) => new Set(old).add(j)); if (!running) setPlaying(false) }
     } else {
       const next = p.tokens.findIndex((_, i) => !seen.has(i))
-      wait = next < 0 ? 1200 : 900
+      wait = next < 0 ? 1200 : p.pace === undefined ? 900 : beatMs(count)
       then = next < 0 ? () => { setAt({ j: p.guess, shown: n }); setPlaying(false) } : () => setAt({ j: next, shown: n })
     }
     const t = setTimeout(then, wait / speed)
     return () => clearTimeout(t)
   }, [playing, every, running, j, shown, n, seen, speed, p.tokens, p.guess])
 
-  // the training's own Play: when the first is worked out, go on to how all of them came out
-  const { mode } = useContext(PlayContext)
+  // the training's own Play: the first is worked out pair by pair, then every other in turn. Where one sum of a
+  // step is enough, it goes straight to how all of them came out
+  const { mode, brief } = useContext(PlayContext)
+  // stopped with the step's own button while the training plays: it stays stopped
+  const [stopped, setStopped] = useState(false)
+  const was = useRef(mode)
   useEffect(() => {
-    // a pause stops in the middle of the sum, and Play goes on from there
+    const before = was.current
+    was.current = mode
+    if (mode !== 'on') setStopped(false)
+    // a pause stops where it is, and Play goes on from there
     if (mode === 'paused') setPlaying(false)
-    if (mode === 'on' && !every && shown < n) setPlaying(true)
+    if (mode !== 'on' || every) return
+    // Play pressed again when all are done: once more
+    if (before === 'off' && done && !brief) { setSeen(new Set()); setAt({ j: p.first ?? 0, shown: 0 }); setRunning(false); setPlaying(true) }
+    else if (shown < n) setPlaying(true)
   }, [mode])
   useEffect(() => {
-    if (mode !== 'on' || playing || every || done || shown < n) return
-    const t = setTimeout(finish, 1500 / speed)
+    if (mode !== 'on' || playing || stopped || every || done || shown < n) return
+    const t = setTimeout(brief ? finish : () => { setRunning(true); setPlaying(true) }, (running ? 100 : 1500) / speed)
     return () => clearTimeout(t)
-  }, [mode, playing, every, done, shown, n, speed])
+  }, [mode, brief, playing, stopped, running, every, done, shown, n, speed])
+  // the training waits for this before it goes on
+  const busy = mode === 'on' && !brief && !stopped && !every && !done
+
+  // in training, bring the drawing and its scores into view, above the buttons that float at the bottom
+  const view = useRef<HTMLDivElement>(null)
+  const follow = p.pace !== undefined && !every && ((mode === 'on' && seen.size > 0) || (running && playing))
+  useEffect(() => {
+    const el = view.current
+    const stage = el?.closest<HTMLElement>(`.${css.walkStage}`)
+    if (!follow || !el || !stage) return
+    const room = stage.getBoundingClientRect()
+    const foot = document.querySelector(`.${css.walkFoot}`)?.getBoundingClientRect()
+    const bottom = Math.min(room.bottom, foot?.top ?? room.bottom) - 8
+    const box = el.getBoundingClientRect()
+    // when the score line and the drawing do not both fit, the drawing alone
+    const top = box.height <= bottom - room.top ? box.top : el.lastElementChild!.getBoundingClientRect().top
+    const end = top + Math.min(box.bottom - top, bottom - room.top)
+    const by = end > bottom ? end - bottom : top < room.top ? top - room.top : 0
+    if (by) stage.scrollBy({ top: by, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
+  }, [follow])
 
   const total = p.cards[j].slice(0, shown).reduce((sum, v, d) => sum + v * p.pool[d], 0)
   const best = Array.from(seen).reduce((top, i) => (top < 0 || p.scores[i] > p.scores[top] ? i : top), -1)
@@ -165,6 +209,7 @@ export function Multiply(p: Props) {
   const run = () => {
     if (done) { setSeen(new Set()); setAt({ j: p.first ?? 0, shown: 0 }); setRunning(false); setPlaying(true); return }
     if (seen.has(j)) setRunning(true)
+    setStopped(playing)
     setPlaying(!playing)
   }
   const label = playing ? '❚❚ Stop here' : done ? '↻ From the start' : seen.size === 0 ? '▶ Play' : `▶ Try the other ${count - seen.size}`
@@ -205,7 +250,7 @@ export function Multiply(p: Props) {
   // in training the sum comes first, so that it can be seen while it is worked out, on a phone too
   const sumFirst = p.pace !== undefined
   return (
-    <div className={css.multiply}>
+    <div className={css.multiply} data-pg-busy={busy || undefined}>
       {!sumFirst && (
         <>
           <p className={css.mulRule}>
@@ -218,12 +263,14 @@ export function Multiply(p: Props) {
       {!every && (
         <>
           <Pairs p={p} j={j} shown={shown} />
+          <div ref={view}>
           <p className={css.mulTotal}>
             Add the {n} results. Score of <b>{show(p.tokens[j])}</b>
             <output>{num(shown === n ? p.scores[j] : total)}</output>
             {shown < n && <small>{shown} of {n} added</small>}
           </p>
           {drawing}
+          </div>
         </>
       )}
       {sumFirst && choose}

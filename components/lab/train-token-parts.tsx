@@ -6,7 +6,10 @@
 import { forwardTokens } from '@/lib/tokens'
 import { Calc, fmt, TokenShow } from '@/lib/train-show'
 import { num, percent, show as mark, spoken } from '@/lib/util'
-import { Multiply } from './multiply'
+import { wording } from '@/lib/wording'
+import defaults from '@/lib/wording/tokens.json'
+import { finalGroups, Multiply, sweepMs } from './multiply'
+import { ScoreFan } from './score-fan'
 import { Numbers, Row, Shares } from './parts'
 import { CalcView, Choose, Each, Kind, Kinds, kindsWait, places, Small, TURN } from './train-bits'
 import type { Part } from './walk'
@@ -268,6 +271,7 @@ export function tokenTrainParts({ show, picks, open, writes }: Props): Part[] {
   const shares = show.sharesAt(e, i)
   const guess = shares.indexOf(Math.max(...shares))
   const last = f.last[i]
+  const say = wording(defaults, model.wording, { word: unit })
   if (model.lastNorm)
     parts.push({
       key: 'rescale',
@@ -291,13 +295,13 @@ export function tokenTrainParts({ show, picks, open, writes }: Props): Part[] {
       key: 'scores',
       title: 'Multiply and add: the scores',
       say: `The final list of “${names[i]}” stays the same, and each ${unit} brings its own answer card. Multiply number by number, then add: that is the ${unit}’s score. The biggest score is the guess.`,
-      wait: 11000,
+      wait: sweepMs(D, model.tokens.length, 600),
       brief: 9000,
       body: (
           <Multiply
             key={`${e} ${i}`}
             tokens={model.tokens}
-            groups={Array.from({ length: Math.ceil(D / 8) }, (_, k) => ({ name: `final list, numbers ${k * 8 + 1} to ${Math.min(D, k * 8 + 8)}`, from: k * 8, size: Math.min(8, D - k * 8) }))}
+            groups={finalGroups(D)}
             pool={last}
             cards={model.answers}
             scores={scores}
@@ -307,6 +311,7 @@ export function tokenTrainParts({ show, picks, open, writes }: Props): Part[] {
             poolName="Final list number"
             first={y}
             pace={600}
+            diagram={(j, seen) => <ScoreFan tokens={model.tokens} values={last} cards={model.answers} scores={scores} shares={shares} say={say} leftTitle="final list" rightTitle={say('walk.scores.wires.right')} chosen={j} seen={seen} />}
           />
       ),
     },

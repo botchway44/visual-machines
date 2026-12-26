@@ -391,9 +391,21 @@ export function Walk({ shell, machine, setup, flow, parts, drawer, sheet, onShee
       return
     }
     let page = 0
+    let waited = false
     const next = () => {
       const box = stage.current
       if (!box?.getClientRects().length) return setPlaying(false)
+      // a step that is still working through its sums says so; once it is done, leave a moment to read it
+      if (onEnd && box.querySelector('[data-pg-busy]')) {
+        waited = true
+        t = setTimeout(next, 500 / speed)
+        return
+      }
+      if (waited) {
+        waited = false
+        t = setTimeout(next, 1500 / speed)
+        return
+      }
       // in training the sums at the top have been shown; now what is under them, a screen at a time
       const left = box.scrollHeight - box.clientHeight - box.scrollTop
       if (onEnd && !brief && parts.length > 1 && left > 24) {

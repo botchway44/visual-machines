@@ -5,7 +5,8 @@
 import { Fragment } from 'react'
 import { AllCards } from './all-cards'
 import { Numbers, OnRequest, Pick, Row, Scores, Shares, step } from './parts'
-import { Multiply } from './multiply'
+import { Multiply, poolGroups } from './multiply'
+import { ScoreFan } from './score-fan'
 import { Dial, Ruler, Wire, Wires } from './stage'
 import type { Forward, Model } from '@/lib/types'
 import { wording } from '@/lib/wording'
@@ -52,7 +53,6 @@ export function cardParts(props: Props): Part[] {
   const answersOf = answerCards(model)
   const scored = { tokens, scores: forward.scores, shares: forward.shares, guess: forward.guess, answer }
   const cardMax = maxAbs(model.clue)
-  const top = tokens.map((_, j) => j).sort((a, b) => forward.shares[b] - forward.shares[a]).slice(0, 5)
 
   const cardRows: Row[] = ids.map((id, p) => ({
     name: <>{show(tokens[id])}<small>{p < filler ? 'filler' : `place ${p + 1}`}</small></>,
@@ -105,31 +105,9 @@ export function cardParts(props: Props): Part[] {
         : say('walk.pool.wire.average', { value: num(v), letter: spoken(tokens[id]), added: num(v / ids.length), number: d + 1 }),
     }))
   )
-  // the pool and the card being tried on the left, the biggest letters and the tried one on the right
-  const fan = (chosen: number) => {
-    const sixth = top.includes(chosen) ? tokens.map((_, j) => j).sort((a, b) => forward.shares[b] - forward.shares[a])[5] : chosen
-    const shownScores = sixth === undefined ? top : [...top, sixth]
-    const wires: Wire[] = shownScores.flatMap((j, at) =>
-      forward.pool.map((v, d) => ({
-        from: d,
-        to: at,
-        weight: answersOf[j][d] * v,
-        said: say('walk.scores.wire', { number: d + 1, value: num(v), letter: spoken(tokens[j]), weight: num(answersOf[j][d]), added: num(answersOf[j][d] * v) }),
-      }))
-    )
-    return (
-      <Wires
-        leftTitle="pool"
-        besideTitle={<><b className={css.fanLetter}>{show(tokens[chosen])}</b> card</>}
-        rightTitle="scores"
-        left={pool}
-        beside={answersOf[chosen].map((v, d) => ({ name: '×', value: v, onChange: (x: number) => onAnswerCard(chosen, d, x) }))}
-        focus={shownScores.indexOf(chosen)}
-        right={shownScores.map((j) => ({ name: show(tokens[j]), value: forward.scores[j], text: num(forward.scores[j]) }))}
-        wires={wires}
-      />
-    )
-  }
+  const fan = (chosen: number) => (
+    <ScoreFan tokens={tokens} values={forward.pool} cards={answersOf} scores={forward.scores} shares={forward.shares} say={say} leftTitle="pool" rightTitle="scores" chosen={chosen} answerCard onValue={onPool} onCard={onAnswerCard} />
+  )
 
   return [
     {
@@ -243,9 +221,7 @@ export function cardParts(props: Props): Part[] {
           <Multiply
             key={`${model.id} ${ids.join()}`}
             tokens={tokens}
-            groups={join
-              ? ids.map((id, p) => ({ name: `letter ${p + 1} is ${show(tokens[id])}: numbers ${p * size + 1} to ${(p + 1) * size}`, from: p * size, size, letter: show(tokens[id]) }))
-              : [{ name: 'pool (the average)', from: 0, size }]}
+            groups={poolGroups(ids.map((id) => show(tokens[id])), size, join)}
             pool={forward.pool}
             cards={answersOf}
             scores={forward.scores}
