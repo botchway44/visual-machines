@@ -11,7 +11,7 @@ import defaults from '@/lib/wording/cards.json'
 import { Multiply, poolGroups, sweepMs } from './multiply'
 import { ScoreFan } from './score-fan'
 import { Numbers, Shares } from './parts'
-import { CalcView, Choose, Each, places, Small, TURN } from './train-bits'
+import { CalcView, Choose, Each, places, Small, Times, TURN } from './train-bits'
 import type { Part } from './walk'
 import css from './lab.module.css'
 
@@ -187,19 +187,11 @@ export function cardTrainParts({ show, picks, open, writes }: Props): Part[] {
     {
       key: 'way1',
       title: say(`train.way1.title${one ? '.one' : ''}`),
-      wait: few(width) * TURN,
+      wait: 2 * TURN,
       say: say('train.way1.say'),
       body: (
         <Each label="letter" items={ofLetters} start={q.y}>
-          {(j) => (
-            <>
-              <Numbers rows={[
-                { name: 'pool', said: 'pool', values: q.pool },
-                { name: <>{mark(letters[j])}<small>blame × pool</small></>, said: `blame on the card of ${spoken(letters[j])}`, values: q.pool.map((v) => q.blame[j] * v), strong: true, open: (d) => open(show.way1(g, j, d)) },
-              ]} />
-              <Each items={places(width)} tour={3}>{(d) => <CalcView calc={show.way1(g, j, d)} />}</Each>
-            </>
-          )}
+          {(j) => <Times key={j} name="pool" values={q.pool} by={q.blame[j]} byName={<>blame of {mark(letters[j])}</>} result={<>for card {mark(letters[j])}</>} said={`blame on the card of ${spoken(letters[j])}`} open={(d) => open(show.way1(g, j, d))} />}
         </Each>
       ),
     },
@@ -250,6 +242,7 @@ export function cardTrainParts({ show, picks, open, writes }: Props): Part[] {
             rows={[
               { name: 'old number', said: 'old number', values: show.table(show.before, set)[row] },
               { name: 'average blame', said: 'average blame', values: places(show.table(show.before, set)[0].length).map((_, d) => show.weightBlame(set, row, d)), open: (d) => open(show.average(set, row, d, g)) },
+              { name: 'step × blame', said: 'step size times average blame', values: places(show.table(show.before, set)[0].length).map((_, d) => show.before.step * show.weightBlame(set, row, d)) },
               { name: 'new number', said: 'new number', values: show.table(show.after, set)[row], strong: true, open: (d) => open(show.change(set, row, d)) },
             ]}
           />

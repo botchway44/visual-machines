@@ -19,6 +19,8 @@ export type Row = {
   values: number[]
   strong?: boolean
   faded?: boolean
+  /** how its numbers are written, where not the usual way */
+  format?: (v: number) => string
   /** opens the calculation of number d */
   open?: (d: number) => void
 }
@@ -45,7 +47,7 @@ export function Numbers({ title, note, rows, from = 1, max }: { title?: string; 
                 <th scope="row">{typeof row.name === 'string' && row.name.length > 8 ? <span className={css.longName}>{row.name}</span> : row.name}</th>
                 {row.values.map((v, d) => (
                   <td key={d} style={{ background: heat(v, top) }}>
-                    <Num value={v} label={`${row.said}, number ${from + d}: ${num(v)}`} open={row.open && (() => row.open!(d))} />
+                    <Num value={v} text={row.format?.(v)} label={`${row.said}, number ${from + d}: ${row.format?.(v) ?? num(v)}`} open={row.open && (() => row.open!(d))} />
                   </td>
                 ))}
               </tr>

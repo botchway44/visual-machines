@@ -5,6 +5,8 @@
 
 import { ReactNode, useContext, useEffect, useRef, useState } from 'react'
 import { br, Calc, fmt } from '@/lib/train-show'
+import { maxAbs } from '@/lib/util'
+import { Numbers } from './parts'
 import { PlayContext, SpeedContext } from './stage'
 import css from './lab.module.css'
 
@@ -66,6 +68,27 @@ export function CalcView({ calc, quiet }: { calc: Calc; quiet?: boolean }) {
         <output>= {done || !terms.length ? fmt(calc.result) : calc.divide ? '…' : fmt(running)}</output>
       </p>
     </figure>
+  )
+}
+
+/** how many places of a long card are shown before the rest are asked for */
+const PLACES = 6
+
+/** One number times a whole row: the row, that number under every place of it, and the results under that. */
+export function Times({ name, values, by, byName, result, said, open }: { name: string; values: number[]; by: number; byName: ReactNode; result: ReactNode; said: string; open?: (d: number) => void }) {
+  const [all, setAll] = useState(false)
+  const shown = all || values.length <= PLACES + 2 ? values.length : PLACES
+  const row = values.slice(0, shown)
+  const results = row.map((v) => v * by)
+  return (
+    <>
+      <Numbers max={maxAbs([values, values.map((v) => v * by)])} rows={[
+        { name, said: name, values: row },
+        { name: <>× {byName}</>, said: 'times', values: row.map(() => by), format: fmt },
+        { name: <>= {result}</>, said, values: results, strong: true, open },
+      ]} />
+      {values.length > PLACES + 2 && <p className={css.note}><button type="button" className={css.link} aria-expanded={all} onClick={() => setAll(!all)}>{all ? `Show the first ${PLACES}` : `Show all ${values.length}`}</button></p>}
+    </>
   )
 }
 
