@@ -38,11 +38,20 @@ function tokenWrites(model: TokenModel, ids: number[]) {
   return words.slice(0, end < 0 ? words.length : end).map((w) => (w === '\n' ? mark(w) : w)).join(model.unit === 'word' ? ' ' : '')
 }
 
+type Busy = { done: number; target: number; from: number; at: number }
+
+function timeLeft({ done, target, from, at }: Busy) {
+  if (done <= from) return ''
+  const seconds = ((performance.now() - at) / 1000 / (done - from)) * (target - done)
+  if (seconds < 5) return ''
+  return ` About ${seconds < 55 ? `${Math.ceil(seconds / 10) * 10} seconds` : seconds < 90 ? '1 minute' : `${Math.round(seconds / 60)} minutes`} left.`
+}
+
 /** the worker, the round that was asked for, and the round that has come */
 function useRounds(model: Model | TokenModel, random: boolean, round: number) {
   const worker = useRef<Worker | null>(null)
   const [got, setGot] = useState<{ data: Done; key: string } | null>(null)
-  const [busy, setBusy] = useState<{ done: number; target: number } | null>(null)
+  const [busy, setBusy] = useState<Busy | null>(null)
   const [wrong, setWrong] = useState('')
   const key = `${model.id} ${random}`
 
@@ -53,7 +62,10 @@ function useRounds(model: Model | TokenModel, random: boolean, round: number) {
       if (data.type === 'error') {
         setBusy(null)
         setWrong(data.message)
-      } else if (data.type === 'busy') setBusy(data)
+      } else if (data.type === 'busy') {
+        // when this wait began, to say how long is left
+        setBusy((was) => (was && was.target === data.target ? { ...data, from: was.from, at: was.at } : { ...data, from: data.done, at: performance.now() }))
+      }
       else {
         setBusy(null)
         setGot({ data, key })
@@ -256,7 +268,7 @@ export function TrainWalk({ model, text, onKeep, onClose }: {
           )}
           <button type="button" className={css.btn} disabled={round >= total && quick} onClick={() => { setPlaying(false); setQuick(true); setPart(0); goRound(total) }}>Jump to the end</button>
           <p className={css.roundNote} role="status">
-            {wrong || (busy ? `Working out the rounds before: ${busy.done.toLocaleString('en-US')} of ${busy.target.toLocaleString('en-US')} done…` : waiting ? 'Working…' : stage ? `Practice stage ${data!.kind === 'token' ? data!.stage + 1 : 1} of ${stages.length}: ${stage.name ?? 'practice'}` : '')}
+            {wrong || (busy ? `Working out the rounds before: ${busy.done.toLocaleString('en-US')} of ${busy.target.toLocaleString('en-US')} done.${timeLeft(busy)}` : waiting ? 'Working…' : stage ? `Practice stage ${data!.kind === 'token' ? data!.stage + 1 : 1} of ${stages.length}: ${stage.name ?? 'practice'}` : '')}
           </p>
         </div>
       }

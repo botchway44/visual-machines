@@ -225,8 +225,6 @@ export function TokenLab({ initial, onCards, shell, lesson, onLesson }: Props) {
             {model.training && <button type="button" onClick={() => setRoom(true)}>Watch it train</button>}
           </ArchitectureButton>
         }
-        )}
-        </>}
         onJump={(key) => {
           const keys = ['ids', 'cards', ...model.blocks.flatMap((block, b) => [`b${b + 1}-look`, `b${b + 1}-mix`, ...(block.add ? [`b${b + 1}-add`] : []), ...(block.think ? [`b${b + 1}-think`] : [])]), 'scores', 'shares', 'pick']
           shell.setPart(Math.max(0, keys.indexOf(key)))

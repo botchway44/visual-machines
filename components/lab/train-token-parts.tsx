@@ -165,8 +165,8 @@ export function tokenTrainParts({ show, picks, open, writes }: Props): Part[] {
       say: model.places ? `Each ${unit} brings its card, and the card of its place is added to it, number by number.` : `Each ${unit} brings its card.`,
       body: (
         <>
-          <Numbers rows={rows(f.inputs, 'list', all, (p, d) => show.input(e, p, d))} />
           <Each items={places(D)}>{(d) => <CalcView calc={show.input(e, i, d)} />}</Each>
+          <Numbers rows={rows(f.inputs, 'list', all, (p, d) => show.input(e, p, d))} />
         </>
       ),
     },
@@ -181,6 +181,7 @@ export function tokenTrainParts({ show, picks, open, writes }: Props): Part[] {
       say: 'Every list is multiplied by three grids. That gives what it asks for, the label it wears, and what it hands over.',
       body: (
         <>
+          <Kinds kinds={(['ask', 'label', 'content'] as const).map((what) => ({ name: what, n: D, calc: (d: number) => show.made(e, what, b, i, d) }))} />
           {block.norms && (
             <>
               <Numbers title="First the list is rescaled" rows={rows(t.asked, 'rescaled list', all, (p, d) => show.rescaled(e, 'look', b, p, d))} />
@@ -190,7 +191,6 @@ export function tokenTrainParts({ show, picks, open, writes }: Props): Part[] {
           <Numbers title="Ask" rows={rows(t.ask, 'ask', all, (p, d) => show.made(e, 'ask', b, p, d))} />
           <Numbers title="Label" rows={rows(t.label, 'label', all, (p, d) => show.made(e, 'label', b, p, d))} />
           <Numbers title="Content" rows={rows(t.content, 'content', all, (p, d) => show.made(e, 'content', b, p, d))} />
-          <Kinds kinds={(['ask', 'label', 'content'] as const).map((what) => ({ name: what, n: D, calc: (d: number) => show.made(e, what, b, i, d) }))} />
         </>
       ),
     })
@@ -203,6 +203,10 @@ export function tokenTrainParts({ show, picks, open, writes }: Props): Part[] {
         <Each key={`${e} ${i}`} label="head" items={places(model.heads)}>
           {(h) => (
             <>
+              <Kinds kinds={[
+                { name: 'score', n: looked.length, of: 'looked at', items: looked.map((j) => names[j]), calc: (j) => show.lookScore(e, b, h, i, looked[j]) },
+                { name: 'share', n: looked.length, of: 'looked at', items: looked.map((j) => names[j]), calc: (j) => show.lookShare(e, b, h, i, looked[j]) },
+              ]} />
               <Small
                 label="Look scores and shares"
                 head={['looks at', 'score', 'share']}
@@ -214,10 +218,6 @@ export function tokenTrainParts({ show, picks, open, writes }: Props): Part[] {
                   ],
                 }))}
               />
-              <Kinds kinds={[
-                { name: 'score', n: looked.length, of: 'looked at', items: looked.map((j) => names[j]), calc: (j) => show.lookScore(e, b, h, i, looked[j]) },
-                { name: 'share', n: looked.length, of: 'looked at', items: looked.map((j) => names[j]), calc: (j) => show.lookShare(e, b, h, i, looked[j]) },
-              ]} />
             </>
           )}
         </Each>
@@ -229,13 +229,13 @@ export function tokenTrainParts({ show, picks, open, writes }: Props): Part[] {
       say: `Each content is multiplied by its share and they are added.${block.add ? ' Then the list that came in is added back.' : ''}`,
       body: (
         <>
-          <Numbers rows={[
-            ...looked.map((j) => ({ name: <>{names[j]}<small>{model.heads === 1 ? `share ${Math.round(t.looks[0][i][j] * 100)}%` : `place ${j + 1}`}</small></>, said: 'content', values: t.content[j] })),
-            ...one(t.looked, 'mix', (p, d) => show.mix(e, b, p, d)).map((r) => ({ ...r, name: <>got<small>added up</small></>, strong: true })),
-          ]} />
           <Kinds kinds={[
             { name: 'what it got', n: D, calc: (d) => show.mix(e, b, i, d) },
             ...(block.add ? [{ name: 'added to what came in', n: D, calc: (d: number) => show.middle(e, b, i, d) }] : []),
+          ]} />
+          <Numbers rows={[
+            ...looked.map((j) => ({ name: <>{names[j]}<small>{model.heads === 1 ? `share ${Math.round(t.looks[0][i][j] * 100)}%` : `place ${j + 1}`}</small></>, said: 'content', values: t.content[j] })),
+            ...one(t.looked, 'mix', (p, d) => show.mix(e, b, p, d)).map((r) => ({ ...r, name: <>got<small>added up</small></>, strong: true })),
           ]} />
         </>
       ),
@@ -248,6 +248,11 @@ export function tokenTrainParts({ show, picks, open, writes }: Props): Part[] {
         say: `The list is made ${H} numbers long by a grid, everything below 0 becomes 0, and a second grid makes it ${D} long again.`,
         body: (
           <>
+            <Kinds kinds={[
+              { name: 'middle numbers', n: H, calc: (k) => show.hidden(e, b, i, k) },
+              { name: 'thought', n: D, calc: (d) => show.thought(e, b, i, d) },
+              ...(block.add ? [{ name: 'added back', n: D, calc: (d: number) => show.out(e, b, i, d) }] : []),
+            ]} />
             {block.norms && (
               <>
                 <Numbers title="Rescaled first" rows={one(t.thinker, 'rescaled list', (p, d) => show.rescaled(e, 'think', b, p, d))} />
@@ -257,11 +262,6 @@ export function tokenTrainParts({ show, picks, open, writes }: Props): Part[] {
             <Numbers title="Middle numbers" rows={one(t.hidden, 'middle numbers', (p, d) => show.hidden(e, b, p, d))} />
             <Numbers title="Below 0 becomes 0" rows={one(t.hidden.map((v) => v.map((x) => Math.max(0, x))), 'middle numbers')} />
             <Numbers title="The thought" rows={one(t.thought, 'thought', (p, d) => show.thought(e, b, p, d))} />
-            <Kinds kinds={[
-              { name: 'middle numbers', n: H, calc: (k) => show.hidden(e, b, i, k) },
-              { name: 'thought', n: D, calc: (d) => show.thought(e, b, i, d) },
-              ...(block.add ? [{ name: 'added back', n: D, calc: (d: number) => show.out(e, b, i, d) }] : []),
-            ]} />
           </>
         ),
       })
@@ -369,16 +369,16 @@ export function tokenTrainParts({ show, picks, open, writes }: Props): Part[] {
         say: 'The blame goes back through the second grid, stops at the numbers that became 0, then goes back through the first grid.',
         body: (
           <>
-            <Numbers title="Blame of the block’s result" rows={one(back.out, 'blame of the result')} />
-            <Numbers title="Blame of the middle numbers" rows={one(back.kept, 'middle blame', (p, d) => show.keptBlame(e, b, p, d))} />
-            <Numbers title="Blame of what went into think" rows={one(back.thinker, 'blame', (p, d) => show.thinkerBlame(e, b, p, d))} />
-            <Numbers title="Blame of the list after looking" rows={one(back.middle, 'blame', (p, d) => show.middleBlame(e, b, p, d))} />
             <Kinds kinds={[
               { name: 'middle numbers', n: H, calc: (k) => show.keptBlame(e, b, i, k) },
               { name: 'into think', n: D, calc: (d) => show.thinkerBlame(e, b, i, d) },
               ...(block.norms ? [{ name: 'back through the rescale', n: D, calc: (d: number) => show.rescaleBlame(e, 'think', b, i, d) }] : []),
               { name: 'after looking', n: D, calc: (d) => show.middleBlame(e, b, i, d) },
             ]} />
+            <Numbers title="Blame of the block’s result" rows={one(back.out, 'blame of the result')} />
+            <Numbers title="Blame of the middle numbers" rows={one(back.kept, 'middle blame', (p, d) => show.keptBlame(e, b, p, d))} />
+            <Numbers title="Blame of what went into think" rows={one(back.thinker, 'blame', (p, d) => show.thinkerBlame(e, b, p, d))} />
+            <Numbers title="Blame of the list after looking" rows={one(back.middle, 'blame', (p, d) => show.middleBlame(e, b, p, d))} />
           </>
         ),
       })
@@ -390,22 +390,22 @@ export function tokenTrainParts({ show, picks, open, writes }: Props): Part[] {
       say: 'What a place got was share times content. So the blame goes two ways: to the contents, and to the look scores that set the shares.',
       body: (
         <>
-          <Numbers title="Blame of each content, from every place that looked at it" rows={rows(back.content, 'content blame', all, (p, d) => show.contentBlame(e, b, p, d))} />
           <Each key={`${e} ${i}`} label="head" items={places(model.heads)}>
             {(h) => (
               <>
+                <Kinds kinds={[
+                  { name: 'content', n: D, calc: (d) => show.contentBlame(e, b, i, d) },
+                  { name: 'look score', n: looked.length, of: 'looked at', items: looked.map((j) => names[j]), calc: (j) => show.scoreBlame(e, b, h, i, looked[j]) },
+                ]} />
                 <Small
                   label="Blame of the look scores"
                   head={[`${names[i]} looked at`, 'share', 'blame of the score']}
                   rows={looked.map((j) => ({ name: names[j], cells: [percent(t.looks[h][i][j]), <button key="b" type="button" className={css.num} onClick={() => open(show.scoreBlame(e, b, h, i, j))}>{fmt(back.score[h][i][j])}</button>] }))}
                 />
-                <Kinds kinds={[
-                  { name: 'content', n: D, calc: (d) => show.contentBlame(e, b, i, d) },
-                  { name: 'look score', n: looked.length, of: 'looked at', items: looked.map((j) => names[j]), calc: (j) => show.scoreBlame(e, b, h, i, looked[j]) },
-                ]} />
               </>
             )}
           </Each>
+          <Numbers title="Blame of each content, from every place that looked at it" rows={rows(back.content, 'content blame', all, (p, d) => show.contentBlame(e, b, p, d))} />
           {model.heads > 1 && <p className={css.note}>Each head has {small} numbers of the list, and its own shares.</p>}
         </>
       ),
@@ -416,10 +416,6 @@ export function tokenTrainParts({ show, picks, open, writes }: Props): Part[] {
       say: 'The look scores were ask times label. Their blame goes to both, and from all three lists back to the list they were made from.',
       body: (
         <>
-          <Numbers title="Blame of each ask" rows={rows(back.ask, 'ask blame', all, (p, d) => show.askBlame(e, b, p, d))} />
-          <Numbers title="Blame of each label" rows={rows(back.label, 'label blame', all, (p, d) => show.labelBlame(e, b, p, d))} />
-          <Numbers title="Blame of the list that was looked at" rows={rows(back.asked, 'blame', all, (p, d) => show.askedBlame(e, b, p, d))} />
-          <Numbers title="Blame of what came into the block" rows={rows(back.in, 'blame', all, (p, d) => show.inBlame(e, b, p, d))} />
           <Kinds kinds={[
             { name: 'ask', n: D, calc: (d) => show.askBlame(e, b, i, d) },
             { name: 'label', n: D, calc: (d) => show.labelBlame(e, b, i, d) },
@@ -427,6 +423,10 @@ export function tokenTrainParts({ show, picks, open, writes }: Props): Part[] {
             ...(block.norms ? [{ name: 'back through the rescale', n: D, calc: (d: number) => show.rescaleBlame(e, 'look', b, i, d) }] : []),
             { name: 'into the block', n: D, calc: (d) => show.inBlame(e, b, i, d) },
           ]} />
+          <Numbers title="Blame of each ask" rows={rows(back.ask, 'ask blame', all, (p, d) => show.askBlame(e, b, p, d))} />
+          <Numbers title="Blame of each label" rows={rows(back.label, 'label blame', all, (p, d) => show.labelBlame(e, b, p, d))} />
+          <Numbers title="Blame of the list that was looked at" rows={rows(back.asked, 'blame', all, (p, d) => show.askedBlame(e, b, p, d))} />
+          <Numbers title="Blame of what came into the block" rows={rows(back.in, 'blame', all, (p, d) => show.inBlame(e, b, p, d))} />
         </>
       ),
     })
@@ -440,10 +440,10 @@ export function tokenTrainParts({ show, picks, open, writes }: Props): Part[] {
       say: `What is left of the blame lands on the ${unit} cards${model.places ? ' and, the same, on the place cards' : ''}.`,
       body: (
         <>
-          <Numbers rows={rows(blame.cards, 'blame on the card', all, (p, d) => show.cardBlame(e, ids[p], d))} />
           <Each key={`${e} ${i}`} label="card of" items={names} start={i}>
             {(p) => <Each items={places(D)}>{(d) => <CalcView calc={show.cardBlame(e, ids[p], d)} />}</Each>}
           </Each>
+          <Numbers rows={rows(blame.cards, 'blame on the card', all, (p, d) => show.cardBlame(e, ids[p], d))} />
         </>
       ),
     },

@@ -110,6 +110,7 @@ export function cardTrainParts({ show, picks, open, writes }: Props): Part[] {
       say: join ? 'Each letter brings its card, and the cards are put side by side. That is the pool.' : 'Each letter brings its card, and the cards are averaged, number by number. That is the pool.',
       body: (
         <>
+          <Each label="pool number" items={places(q.pool.length)}>{(d) => <CalcView calc={show.pool(g, d)} />}</Each>
           <Numbers
             rows={[
               ...q.ids.map((id, p) => ({ name: <>{mark(letters[id])}<small>letter {p + 1}</small></>, said: `card of ${spoken(letters[id])}`, values: show.before.clue[id] })),
@@ -117,7 +118,6 @@ export function cardTrainParts({ show, picks, open, writes }: Props): Part[] {
             ]}
           />
           {join && <Numbers title="The pool: the cards side by side" rows={[{ name: 'pool', said: 'pool', values: q.pool, strong: true, open: (d) => open(show.pool(g, d)) }]} />}
-          <Each label="pool number" items={places(q.pool.length)}>{(d) => <CalcView calc={show.pool(g, d)} />}</Each>
         </>
       ),
     },
