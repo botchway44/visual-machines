@@ -5,7 +5,7 @@ import { idOf } from '@/lib/tokens'
 import type { TokenForward } from '@/lib/tokens'
 import type { TokenModel } from '@/lib/types'
 import { num, percent, show, spoken } from '@/lib/util'
-import css from './playground.module.css'
+import css from './lab.module.css'
 
 type Props = {
   model: TokenModel

@@ -1,7 +1,8 @@
 // One loaded model and what it has read so far. No page and no worker in here, so it can be tested.
 
 import type { ModelInfo, Reading } from './model-messages'
-import { Real, reader, topGuesses } from './recipe'
+import type { Real } from './model-files'
+import { reader, topGuesses } from './recipe'
 
 export function session(model: Real) {
   const machine = reader(model)

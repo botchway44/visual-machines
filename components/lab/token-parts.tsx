@@ -10,7 +10,7 @@ import type { TokenForward } from '@/lib/tokens'
 import type { TokenModel } from '@/lib/types'
 import { maxAbs, num, percent, show, spoken } from '@/lib/util'
 import type { Part } from './walk'
-import css from './playground.module.css'
+import css from './lab.module.css'
 
 /** open one step of the calculation; `upto` is the place of the asking letter or word, when it is not the last */
 type Open = (id: string, phase: string, upto?: number) => void

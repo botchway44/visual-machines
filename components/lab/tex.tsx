@@ -1,7 +1,7 @@
 import katex from 'katex'
 import 'katex/dist/katex.min.css'
 import { memo } from 'react'
-import css from './playground.module.css'
+import css from './lab.module.css'
 
 /** One formula. A broken one is shown as its source, never a crash. Wide ones scroll inside their own box. */
 export const Tex = memo(function Tex({ tex }: { tex: string }) {

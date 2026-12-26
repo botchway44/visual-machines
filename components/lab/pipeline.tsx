@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import type { Forward, Model, Step } from '@/lib/types'
 import { answerCards, Cell, Clue, heat, maxAbs, num, percent, show, spoken } from '@/lib/util'
-import css from './playground.module.css'
+import css from './lab.module.css'
 
 export type Focus = { phase: Step['phase']; letter: number | null; refs: NonNullable<Step['refs']> }
 

@@ -4,7 +4,7 @@ import { ReactNode, useState } from 'react'
 import type { TokenForward } from '@/lib/tokens'
 import type { TokenModel } from '@/lib/types'
 import { heat, maxAbs, num, percent, show } from '@/lib/util'
-import css from './playground.module.css'
+import css from './lab.module.css'
 
 type Props = {
   model: TokenModel

@@ -1,4 +1,4 @@
-// Proves the playground's TypeScript maths matches the article's Python.
+// Proves the lab's TypeScript maths matches the article's Python.
 //   pnpm check:articles
 import { execFileSync } from 'node:child_process'
 import { readFileSync, rmSync } from 'node:fs'

@@ -6,7 +6,7 @@ import { Tex } from './tex'
 import type { Step, Value } from '@/lib/types'
 import type { DebuggerState } from './use-debugger'
 import { num, percent, show, spoken } from '@/lib/util'
-import css from './playground.module.css'
+import css from './lab.module.css'
 
 const PHASES: Record<Step['phase'], { name: string; usual: string }> = {
   ids: { name: 'IDs', usual: 'token IDs' },

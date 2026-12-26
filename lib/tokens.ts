@@ -1,7 +1,9 @@
-// The maths of the attention and transformer machines. The same calculations as the article scripts
-// reference/article/attention_*.py and transformer_*.py, checked by scripts/check-python.mjs.
+// The attention and transformer lesson machines: their guesses come from the engine and recipes/lesson.json.
+// What is here besides explains those numbers step by step, and checks a pasted file.
 
 import { br, longSum, num, percent, tex, vector } from './engine'
+import { Machine, Nums, Recipe, run, Tensor } from './recipe'
+import lessonRecipe from './recipes/lesson.json'
 import type { Block, Norm, Step, TokenModel, Value } from './types'
 
 export const TOKEN_LIMITS = { tokens: 200, window: 64, size: 64, hidden: 256, blocks: 8, numbers: 200000 }
@@ -13,12 +15,6 @@ const dot = (a: number[], b: number[]) => {
   return sum
 }
 const add = (a: number[], b: number[]) => a.map((x, i) => x + b[i])
-/** list x grid: one "multiply the pairs and add" for every column of the grid */
-const times = (v: number[], grid: number[][]) => {
-  const out = new Array<number>(grid[0].length).fill(0)
-  for (let row = 0; row < v.length; row++) for (let col = 0; col < out.length; col++) out[col] += v[row] * grid[row][col]
-  return out
-}
 
 function softmax(scores: number[]) {
   const top = Math.max(...scores)
@@ -62,54 +58,73 @@ export type TokenForward = {
 
 const smallOf = (model: TokenModel) => model.cards[0].length / model.heads
 
-function runBlock(model: TokenModel, block: Block, input: number[][]): BlockTrace {
-  const n = input.length
-  const small = smallOf(model)
-  const root = model.divide ? Math.sqrt(small) : 1
-  const asked = block.norms ? input.map((v) => rescale(v, block.norms![0]).out) : input
-  const [ask, label, content] = [block.ask, block.label, block.content].map((grid) => asked.map((v) => times(v, grid)))
-  const looked: number[][] = range(n).map(() => [])
-  const looks = range(model.heads).map((h) => {
-    const piece = (v: number[]) => v.slice(h * small, (h + 1) * small)
-    const labels = label.map(piece)
-    return range(n).map((i) => {
-      const asking = piece(ask[i])
-      const seen = model.mask ? i + 1 : n
-      const { shares } = softmax(range(seen).map((j) => dot(asking, labels[j]) / root))
-      for (let d = 0; d < small; d++) looked[i].push(shares.reduce((sum, s, j) => sum + s * content[j][h * small + d], 0))
-      return shares
-    })
-  })
-  const middle = block.add ? input.map((v, i) => add(v, looked[i])) : looked
-  let thinker: number[][] | null = null
-  let hidden: number[][] | null = null
-  let thought: number[][] | null = null
-  let out = middle
-  if (block.think) {
-    thinker = block.norms ? middle.map((v) => rescale(v, block.norms![1]).out) : middle
-    hidden = thinker.map((v) => times(v, block.think![0]))
-    thought = hidden.map((v) => times(v.map((x) => (x > 0 ? x : 0)), block.think![1]))
-    out = block.add ? middle.map((v, i) => add(v, thought![i])) : thought
+/** The machine's tables under the names its recipe uses. */
+export function lessonMachine(model: TokenModel): Machine {
+  const tensors = new Map<string, Tensor>()
+  const table = (name: string, rows: number[][]) => {
+    const data = new Float64Array(rows.length * rows[0].length)
+    rows.forEach((row, i) => data.set(row, i * row.length))
+    tensors.set(`${name}.weight`, { data, shape: [rows.length, rows[0].length] })
   }
-  return { input, asked, ask, label, content, looks, looked, middle, thinker, hidden, thought, out }
+  const norm = (name: string, n: Norm) => {
+    tensors.set(`${name}.weight`, { data: Float64Array.from(n.scale), shape: [n.scale.length] })
+    tensors.set(`${name}.bias`, { data: Float64Array.from(n.shift), shape: [n.shift.length] })
+  }
+  const flags = new Set<string>()
+  table('cards', model.cards)
+  table('answers', model.answers)
+  if (model.places) table('places', model.places)
+  if (model.lastNorm) norm('last', model.lastNorm)
+  model.blocks.forEach((block, b) => {
+    table(`b.${b}.ask`, block.ask)
+    table(`b.${b}.label`, block.label)
+    table(`b.${b}.content`, block.content)
+    if (block.add) flags.add(`b.${b}.add`)
+    if (block.norms) {
+      norm(`b.${b}.norm_look`, block.norms[0])
+      norm(`b.${b}.norm_think`, block.norms[1])
+    }
+    if (block.think) {
+      table(`b.${b}.think_in`, block.think[0])
+      table(`b.${b}.think_out`, block.think[1])
+    }
+  })
+  return {
+    recipe: lessonRecipe as Recipe,
+    blocks: model.blocks.length, heads: model.heads, size: model.cards[0].length, window: model.window,
+    vocab: model.tokens.length, tensors, flags, causal: model.mask, divide: model.divide,
+  }
 }
 
-/** ids: at most `window` token numbers, the first one is at place 1. */
+/** ids: at most `window` token numbers, the first one is at place 1. The sums follow recipes/lesson.json. */
 export function forwardTokens(model: TokenModel, ids: number[]): TokenForward {
   if (!ids.length || ids.length > model.window) throw new Error('The clue has the wrong length.')
-  const inputs = ids.map((id, p) => (model.places ? add(model.cards[id], model.places[p]) : model.cards[id].slice()))
-  const blocks: BlockTrace[] = []
-  let x = inputs
-  for (const block of model.blocks) {
-    blocks.push(runBlock(model, block, x))
-    x = blocks[blocks.length - 1].out
-  }
-  const last = model.lastNorm ? x.map((v) => rescale(v, model.lastNorm!).out) : x
-  const final = last[last.length - 1]
-  const scores = model.answers.map((card) => dot(card, final))
+  const pass = run(lessonMachine(model), ids)
+  const plain = (lists: Nums[]) => lists.map((v) => Array.from(v))
+  const inputs = plain(pass.start.x)
+  const blocks: BlockTrace[] = pass.blocks.map(({ lists, looks }) => ({
+    input: plain(lists.input),
+    asked: plain(lists.asked),
+    ask: plain(lists.ask),
+    label: plain(lists.label),
+    content: plain(lists.content),
+    // a masked piece sees only as far as itself, so these rows have different lengths
+    looks,
+    looked: plain(lists.looked),
+    middle: plain(lists.middle),
+    thinker: lists.thinker ? plain(lists.thinker) : null,
+    hidden: lists.hidden ? plain(lists.hidden) : null,
+    thought: lists.thought ? plain(lists.thought) : null,
+    out: plain(lists.x),
+  }))
+  const out = blocks[blocks.length - 1].out
+  const final = Array.from(pass.last)
+  const last = model.lastNorm ? out.map((v) => rescale(v, model.lastNorm!).out) : out
+  const scores = Array.from(pass.scores)
   const { shares } = softmax(scores)
   let guess = 0
   for (let j = 1; j < shares.length; j++) if (shares[j] > shares[guess]) guess = j
+  last[last.length - 1] = final
   return { ids, inputs, blocks, last, final, scores, shares, guess }
 }
 

@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { count } from '@/lib/engine'
 import type { Forward, Model } from '@/lib/types'
 import { Clue, num, percent, show, spoken, tidy } from '@/lib/util'
-import css from './playground.module.css'
+import css from './lab.module.css'
 
 export type WriteMode = 'top' | 'draw'
 

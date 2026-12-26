@@ -18,7 +18,7 @@ import { useDebugger } from './use-debugger'
 import { Cell, known, makeClue, percent, pickAt, rescore, setWeight, show, spoken, tidy, answerCards } from '@/lib/util'
 import { missingLetters, Shell, Start, Walk } from './walk'
 import { WeightEditor, Weights } from './weights'
-import css from './playground.module.css'
+import css from './lab.module.css'
 
 // Start with the trained 8-number machine, and invite the reader to a 2-number one later.
 
@@ -32,7 +32,7 @@ type Props = {
   onLesson: (id: string) => void
 }
 
-export function CardPlayground({ initial, onOther, families, shell, onLesson }: Props) {
+export function CardLab({ initial, onOther, families, shell, onLesson }: Props) {
   const { cards, start: first, suggest: small } = useLibrary()
   const [model, setModel] = useState<Model>(initial ?? first)
   const [base, setBase] = useState<Model>(initial ?? first) // what "reset" goes back to

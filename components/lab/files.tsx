@@ -5,7 +5,7 @@ import { engine } from '@/lib/engine'
 import { useLibrary } from './library-context'
 import { validateTokens } from '@/lib/tokens'
 import type { Model, TokenModel } from '@/lib/types'
-import css from './playground.module.css'
+import css from './lab.module.css'
 
 export type AnyModel = Model | TokenModel
 

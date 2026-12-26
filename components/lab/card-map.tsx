@@ -3,7 +3,7 @@
 import { useRef, useState } from 'react'
 import type { Forward, Model } from '@/lib/types'
 import { answerCards, Cell, num, setWeight, show, spoken } from '@/lib/util'
-import css from './playground.module.css'
+import css from './lab.module.css'
 
 type Props = {
   model: Model

@@ -1,12 +1,13 @@
-// Runs a downloaded model from its own files and a recipe: a JSON list saying which sums to do, in which
-// order, on which grids. The code here only knows the sums. A new architecture is a new recipe.
+// The engine. A recipe is a JSON list saying which sums to do, in which order, on which grids. The code here
+// only knows the sums, so a new architecture built from them is a new recipe and no new code.
 
-import gpt2 from './recipes/gpt2.json'
-import joined from './recipes/sankofa-8.json'
 import averaged from './recipes/cards-average.json'
+import gpt2 from './recipes/gpt2.json'
+import lesson from './recipes/lesson.json'
+import joined from './recipes/sankofa-8.json'
 
 export type Do = {
-  do: 'card' | 'place' | 'join' | 'average' | 'rescale' | 'grid' | 'cut' | 'look' | 'add' | 'bend'
+  do: 'card' | 'place' | 'join' | 'average' | 'rescale' | 'grid' | 'cut' | 'look' | 'add' | 'bend' | 'copy'
   in?: string | string[]
   out: string | string[]
   table?: string
@@ -15,6 +16,12 @@ export type Do = {
   label?: string
   content?: string
   kind?: string
+  /** skip the step when the machine does not have this */
+  if?: string
+  /** "rescale": pass the list on unchanged when the machine has no such grid */
+  optional?: boolean
+  /** "add": add only when the machine has this, otherwise the second list takes the place of the first */
+  keep?: string
   say?: string
 }
 export type Recipe = {
@@ -29,112 +36,51 @@ export type Recipe = {
   score: { in: string; with: string[] }
 }
 
-/** the recipes that come with the playground */
-export const RECIPES: Recipe[] = [gpt2 as Recipe]
+/** the recipes that come with the lab */
+export const RECIPES: Recipe[] = [gpt2 as Recipe, lesson as Recipe, joined as Recipe, averaged as Recipe]
 
-type Nums = Float32Array | Float64Array
-type Tensor = { shape: number[]; data: Nums }
+export type Nums = Float32Array | Float64Array
+export type Tensor = { shape: number[]; data: Nums }
 
-/** safetensors: 8 bytes of length, that much JSON saying where each grid is, then the raw numbers. */
-function readTensors(buffer: ArrayBuffer, drop: string) {
-  const length = Number(new DataView(buffer).getBigUint64(0, true))
-  if (!(length > 0 && length < buffer.byteLength)) throw new Error('This is not a safetensors file.')
-  const header = JSON.parse(new TextDecoder().decode(new Uint8Array(buffer, 8, length))) as Record<string, { dtype: string; shape: number[]; data_offsets: [number, number] }>
-  const out = new Map<string, Tensor>()
-  for (const [name, t] of Object.entries(header)) {
-    if (name === '__metadata__') continue
-    if (t.dtype !== 'F32') throw new Error(`Only 32-bit numbers are read for now, and “${name}” is ${t.dtype}.`)
-    // copied out, because the numbers may not start on a multiple of 4
-    const data = new Float32Array(buffer.slice(8 + length + t.data_offsets[0], 8 + length + t.data_offsets[1]))
-    out.set(name.startsWith(drop) ? name.slice(drop.length) : name, { shape: t.shape, data })
-  }
-  return out
-}
-
-/** Every byte written as one visible character, the way GPT-2's word pieces are stored. */
-function byteChars() {
-  const chars: string[] = []
-  let spare = 0
-  for (let b = 0; b < 256; b++) {
-    const visible = (b >= 33 && b <= 126) || (b >= 161 && b <= 172) || b >= 174
-    chars.push(String.fromCharCode(visible ? b : 256 + spare++))
-  }
-  return chars
-}
-
-function tokenizer(json: { model: { type: string; vocab: Record<string, number>; merges: (string | [string, string])[] }; added_tokens?: { id: number; content: string }[] }) {
-  if (json.model?.type !== 'BPE') throw new Error('Only GPT-2 style (BPE) word pieces are read for now.')
-  const { vocab, merges } = json.model
-  const chars = byteChars()
-  const byteOf = new Map(chars.map((c, b) => [c, b]))
-  const rank = new Map(merges.map((m, i) => [typeof m === 'string' ? m : m.join(' '), i]))
-  const pieces = new Map<number, string>(Object.entries(vocab).map(([p, id]) => [id, p]))
-  const special = new Set((json.added_tokens ?? []).map((t) => t.id))
-  const split = /'s|'t|'re|'ve|'m|'ll|'d| ?\p{L}+| ?\p{N}+| ?[^\s\p{L}\p{N}]+|\s+(?!\S)|\s+/gu
-  const utf8 = new TextEncoder()
-
-  const encode = (text: string) => (text.match(split) ?? []).flatMap((word) => {
-    const parts = Array.from(utf8.encode(word), (b) => chars[b])
-    for (;;) {
-      // glue the neighbouring pair that was learned first, until no pair is known
-      let best = -1
-      let at = -1
-      for (let i = 0; i + 1 < parts.length; i++) {
-        const r = rank.get(`${parts[i]} ${parts[i + 1]}`)
-        if (r !== undefined && (best < 0 || r < best)) { best = r; at = i }
-      }
-      if (at < 0) break
-      parts.splice(at, 2, parts[at] + parts[at + 1])
-    }
-    return parts.map((p) => vocab[p]).filter((id) => id !== undefined)
-  })
-
-  const decode = (ids: number[]) => new TextDecoder().decode(new Uint8Array(
-    ids.filter((id) => !special.has(id)).flatMap((id) => Array.from(pieces.get(id) ?? '', (c) => byteOf.get(c) ?? 63)),
-  ))
-  return { encode, decode }
-}
-
-export type Real = {
+export type Machine = {
   recipe: Recipe
   blocks: number
   heads: number
   size: number
   window: number
   vocab: number
-  weights: number
   tensors: Map<string, Tensor>
-  encode: (text: string) => number[]
-  decode: (ids: number[]) => string
+  /** yes-or-no settings a recipe can ask about, besides the grids */
+  flags?: Set<string>
+  /** false: every piece may look at later ones too. Then a text has to be read all at once. */
+  causal?: boolean
+  /** false: look scores are not divided by the square root of the size of a head */
+  divide?: boolean
 }
 
-/** A recipe handed over with the files wins; otherwise the one whose "match" fits config.json. */
-export function readReal(weights: ArrayBuffer, tokenizerJson: string, configJson: string, recipeJson?: string): Real {
-  const config = JSON.parse(configJson)
-  const recipe = recipeJson
-    ? (JSON.parse(recipeJson) as Recipe)
-    : RECIPES.find((r) => Object.entries(r.match).every(([k, v]) => config[k] === v))
-  if (!recipe) throw new Error(`There is no recipe for “${config.model_type}” yet. Add a recipe.json with the files.`)
-  if (recipe.words !== 'byte-bpe') throw new Error(`The way of cutting text called “${recipe.words}” is not known yet.`)
-  const bend = config.activation_function
-  if (bend && !/gelu/.test(bend) && recipe.block.some((s) => s.kind === 'gelu')) throw new Error(`This recipe bends numbers with GELU, and this model uses “${bend}”.`)
-  const tensors = readTensors(weights, recipe.drop)
-  const table = tensors.get(`${recipe.start[0].table}.weight`)
-  if (!table) throw new Error('The word cards this recipe asks for are not in this file.')
-  return {
-    recipe,
-    blocks: config[recipe.shape.blocks], heads: config[recipe.shape.heads], size: config[recipe.shape.size], window: config[recipe.shape.window],
-    vocab: table.shape[0],
-    weights: Array.from(tensors.values()).reduce((sum, t) => sum + t.data.length, 0),
-    tensors,
-    ...tokenizer(JSON.parse(tokenizerJson)),
-  }
+/** what has to be remembered to read one more piece */
+export type Memory = {
+  length: number
+  seen: Map<string, { labels: Nums[]; contents: Nums[] }>
+  recent: Nums[]
+}
+export const emptyMemory = (): Memory => ({ length: 0, seen: new Map(), recent: [] })
+
+export type Lists = Record<string, Nums[]>
+export type Pass = {
+  /** every list after the start steps, one per piece */
+  start: Lists
+  /** for each block: what came in, and every list it made */
+  blocks: { lists: Lists; looks: number[][][] }[]
+  /** the list the scores were made from */
+  last: Nums
+  scores: Float64Array
 }
 
 /** list x grid + shift */
-function times(v: Nums, grid: Tensor, shift?: Tensor) {
+function times(v: Nums, grid: Tensor, shift?: Tensor): Nums {
   const [rows, cols] = grid.shape
-  const out = shift ? shift.data.slice() : new Float32Array(cols)
+  const out = shift ? shift.data.slice() : sameKind(grid.data, cols)
   const g = grid.data
   for (let r = 0, at = 0; r < rows; r++, at += cols) {
     const x = v[r]
@@ -156,96 +102,116 @@ function rescale(v: Nums, scale: Tensor, shift: Tensor) {
 
 const gelu = (x: number) => 0.5 * x * (1 + Math.tanh(Math.sqrt(2 / Math.PI) * (x + 0.044715 * x ** 3)))
 
-export type Step = {
-  /** the list the scores were made from */
-  last: Nums
-  scores: Float64Array
-  /** [block][head]: how much the newest piece looks at each piece so far */
-  looks: number[][][]
-}
+const bends: Record<string, (x: number) => number> = { gelu, relu: (x) => (x > 0 ? x : 0) }
 
-/** Reads one piece at a time by following the recipe, remembering the labels and contents of earlier pieces. */
-export function reader(model: Omit<Real, 'weights' | 'encode' | 'decode'>) {
-  const { recipe, size, heads } = model
+const sameKind = (like: Nums, length: number): Nums => (like instanceof Float64Array ? new Float64Array(length) : new Float32Array(length))
+
+/** Reads the pieces `ids`, which follow whatever `memory` already holds, and remembers them. */
+export function run(machine: Machine, ids: number[], memory: Memory = emptyMemory()): Pass {
+  const { recipe, size, heads } = machine
+  const causal = machine.causal !== false
+  if (!ids.length) throw new Error('There is nothing to read.')
+  if (memory.length + ids.length > machine.window) throw new Error('The model cannot read further than this.')
+  if (!causal && memory.length) throw new Error('This machine has to read its whole text at once.')
+
   const need = (name: string) => {
-    const found = model.tensors.get(name)
-    if (!found) throw new Error(`The recipe asks for “${name}”, which is not in this file.`)
+    const found = machine.tensors.get(name)
+    if (!found) throw new Error(`The recipe asks for “${name}”, which this model does not have.`)
     return found
   }
-  // [block][look step inside the block]
-  const memory = Array.from({ length: model.blocks }, () => recipe.block.map(() => ({ labels: [] as Nums[], contents: [] as Nums[] })))
-  let place = 0
-  /** the last few lists, for recipes that join or average them */
-  const recent: Nums[] = []
+  const has = (name: string) => machine.tensors.has(`${name}.weight`) || !!machine.flags?.has(name)
 
-  const run = (steps: Do[], lists: Map<string, Nums>, id: number, block: number, looks: number[][][]) => {
-    steps.forEach((step, at) => {
-      const list = (name = step.in as string) => lists.get(name)!
-      const named = step.with?.replace('{b}', String(block))
-      const put = (value: Nums) => lists.set(step.out as string, value)
+  const steps = (list: Do[], lists: Lists, block: number, looks: number[][][]) => {
+    list.forEach((step, at) => {
+      const name = (n: string) => n.replace('{b}', String(block))
+      if (step.if && !has(name(step.if))) return
+      const read = (n: string) => {
+        const found = lists[n]
+        if (!found) throw new Error(`The recipe uses “${n}” before making it.`)
+        return found
+      }
+      const input = () => read(step.in as string)
+      const named = step.with ? name(step.with) : ''
+      const put = (value: Nums[]) => { lists[step.out as string] = value }
       switch (step.do) {
         case 'card':
         case 'place': {
-          const row = step.do === 'card' ? id : place
-          const card = need(`${step.table}.weight`).data.subarray(row * size, (row + 1) * size)
-          put(step.do === 'card' ? card.slice() : list().map((v, d) => v + card[d]))
-          return
+          const table = need(`${step.table}.weight`).data
+          const row = (r: number) => table.subarray(r * size, (r + 1) * size)
+          if (step.do === 'card') return put(ids.map((id) => row(id).slice()))
+          return put(input().map((v, i) => { const p = row(memory.length + i); return v.map((x, d) => x + p[d]) }))
         }
         case 'join':
         case 'average': {
-          recent.push(list())
-          const last = recent.slice(-model.window)
-          const long = step.do === 'join' ? last.reduce((n, l) => n + l.length, 0) : size
-          const whole = new Float64Array(long)
-          if (step.do === 'join') last.reduce((at, l) => (whole.set(l, at), at + l.length), 0)
+          memory.recent.push(...input())
+          const last = memory.recent.slice(-machine.window)
+          const whole = new Float64Array(step.do === 'join' ? last.reduce((n, l) => n + l.length, 0) : size)
+          if (step.do === 'join') last.reduce((from, l) => (whole.set(l, from), from + l.length), 0)
           else for (let d = 0; d < size; d++) {
             let sum = 0
             for (let p = 0; p < last.length; p++) sum += last[p][d]
             whole[d] = sum / last.length
           }
-          return put(whole)
+          return put([whole])
         }
+        case 'copy':
+          return put(input())
         case 'rescale':
-          return put(rescale(list(), need(`${named}.weight`), need(`${named}.bias`)))
-        case 'grid':
-          return put(times(list(), need(`${named}.weight`), model.tensors.get(`${named}.bias`)))
+          if (step.optional && !has(named)) return put(input())
+          return put(input().map((v) => rescale(v, need(`${named}.weight`), need(`${named}.bias`))))
+        case 'grid': {
+          const grid = need(`${named}.weight`)
+          const shift = machine.tensors.get(`${named}.bias`)
+          return put(input().map((v) => times(v, grid, shift)))
+        }
         case 'cut': {
-          const whole = list()
           const names = step.out as string[]
-          const each = whole.length / names.length
-          names.forEach((name, i) => lists.set(name, whole.slice(i * each, (i + 1) * each)))
+          const whole = input()
+          names.forEach((n, i) => { lists[n] = whole.map((v) => v.slice((i * v.length) / names.length, ((i + 1) * v.length) / names.length)) })
           return
         }
         case 'add': {
-          const [a, b] = (step.in as string[]).map((n) => list(n))
-          return put(a.map((v, d) => v + b[d]))
+          const [a, b] = (step.in as string[]).map(read)
+          if (step.keep && !has(name(step.keep))) return put(b)
+          return put(a.map((v, i) => v.map((x, d) => x + b[i][d])))
         }
-        case 'bend':
-          if (step.kind !== 'gelu') throw new Error(`The bend called “${step.kind}” is not known yet.`)
-          return put(list().map(gelu))
+        case 'bend': {
+          const bend = bends[step.kind ?? '']
+          if (!bend) throw new Error(`The bend called “${step.kind}” is not known yet.`)
+          return put(input().map((v) => v.map(bend)))
+        }
         case 'look': {
-          const seen = memory[block][at]
-          const ask = list(step.ask)
-          seen.labels.push(list(step.label))
-          seen.contents.push(list(step.content))
+          const key = `${block}:${at}`
+          const seen = memory.seen.get(key) ?? { labels: [], contents: [] }
+          memory.seen.set(key, seen)
+          const asks = read(step.ask!)
+          seen.labels.push(...read(step.label!))
+          seen.contents.push(...read(step.content!))
           const small = size / heads
-          const found = new Float32Array(size)
-          looks.push(Array.from({ length: heads }, (_, head) => {
+          const root = machine.divide === false ? 1 : Math.sqrt(small)
+          const found = asks.map((ask) => sameKind(ask, size))
+          for (let head = 0; head < heads; head++) {
             const from = head * small
-            const scores = seen.labels.map((label) => {
-              let sum = 0
-              for (let d = from; d < from + small; d++) sum += ask[d] * label[d]
-              return sum / Math.sqrt(small)
-            })
-            const top = Math.max(...scores)
-            const e = scores.map((s) => Math.exp(s - top))
-            const total = e.reduce((a, s) => a + s, 0)
-            const shares = e.map((s) => s / total)
-            shares.forEach((share, j) => {
-              for (let d = from; d < from + small; d++) found[d] += share * seen.contents[j][d]
-            })
-            return shares
-          }))
+            looks.push(asks.map((ask, i) => {
+              // a piece sees itself and the ones before it, or everything
+              const many = causal ? seen.labels.length - asks.length + i + 1 : seen.labels.length
+              const scores: number[] = []
+              for (let j = 0; j < many; j++) {
+                let sum = 0
+                for (let d = from; d < from + small; d++) sum += ask[d] * seen.labels[j][d]
+                scores.push(sum / root)
+              }
+              let top = -Infinity
+              for (const s of scores) if (s > top) top = s
+              const e = scores.map((s) => Math.exp(s - top))
+              const total = e.reduce((a, s) => a + s, 0)
+              const shares = e.map((s) => s / total)
+              shares.forEach((share, j) => {
+                for (let d = from; d < from + small; d++) found[i][d] += share * seen.contents[j][d]
+              })
+              return shares
+            }))
+          }
           return put(found)
         }
         default:
@@ -254,30 +220,54 @@ export function reader(model: Omit<Real, 'weights' | 'encode' | 'decode'>) {
     })
   }
 
-  const read = (id: number): Step => {
-    if (place >= model.window) throw new Error('The model cannot read further than this.')
-    const lists = new Map<string, Nums>()
+  const lists: Lists = {}
+  steps(recipe.start, lists, 0, [])
+  const start = { ...lists }
+  const blocks = Array.from({ length: machine.blocks }, (_, b) => {
+    const input = lists.x
+    const made: Lists = { x: input }
     const looks: number[][][] = []
-    run(recipe.start, lists, id, 0, looks)
-    for (let b = 0; b < model.blocks; b++) run(recipe.block, lists, id, b, looks)
-    run(recipe.end, lists, id, 0, looks)
-    place++
-    const last = lists.get(recipe.score.in)!
-    // the first of the named grids that the file has holds the answer cards
-    const answers = need(`${recipe.score.with.find((n) => model.tensors.has(`${n}.weight`))}.weight`).data
-    const scores = new Float64Array(model.vocab)
-    for (let t = 0, at = 0; t < model.vocab; t++, at += last.length) {
-      let sum = 0
-      for (let d = 0; d < last.length; d++) sum += answers[at + d] * last[d]
-      scores[t] = sum
-    }
-    return { last, scores, looks }
+    steps(recipe.block, made, b, looks)
+    lists.x = made.x
+    return { lists: { ...made, input }, looks }
+  })
+  steps(recipe.end, lists, 0, [])
+  memory.length += ids.length
+
+  const scored = lists[recipe.score.in]
+  if (!scored) throw new Error(`The recipe scores “${recipe.score.in}”, which it never makes.`)
+  const last = scored[scored.length - 1]
+  // the first of the named grids that the model has holds the answer cards
+  const answers = need(`${recipe.score.with.find((n) => machine.tensors.has(`${n}.weight`))}.weight`).data
+  const scores = new Float64Array(machine.vocab)
+  for (let t = 0, at = 0; t < machine.vocab; t++, at += last.length) {
+    let sum = 0
+    for (let d = 0; d < last.length; d++) sum += answers[at + d] * last[d]
+    scores[t] = sum
+  }
+  return { start, blocks, last, scores }
+}
+
+export type Step = {
+  last: Nums
+  scores: Float64Array
+  /** [block][head]: how much the newest piece looks at each piece so far */
+  looks: number[][][]
+}
+
+/** Reads one piece at a time, remembering what it needs of the earlier ones. */
+export function reader(machine: Machine) {
+  let memory = emptyMemory()
+  const read = (id: number): Step => {
+    const pass = run(machine, [id], memory)
+    return { last: pass.last, scores: pass.scores, looks: pass.blocks.flatMap((b) => (b.looks.length ? [b.looks.map((head) => head[0])] : [])) }
   }
   /** forget every piece after the first `keep`, so only what changed is read again */
   const rewind = (keep: number) => {
-    place = Math.min(keep, place)
-    recent.length = Math.min(recent.length, place)
-    for (const block of memory) for (const seen of block) { seen.labels.length = Math.min(seen.labels.length, place); seen.contents.length = seen.labels.length }
+    const length = Math.min(keep, memory.length)
+    memory.seen.forEach((seen) => { seen.labels.length = Math.min(seen.labels.length, length); seen.contents.length = seen.labels.length })
+    memory.recent.length = Math.min(memory.recent.length, length)
+    memory.length = length
   }
   return { read, rewind }
 }

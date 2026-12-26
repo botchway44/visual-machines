@@ -1,7 +1,8 @@
 // The engine following the GPT-2 recipe, and the session that remembers what it has read.
 const test = require('node:test')
 const assert = require('node:assert')
-const { readReal, reader } = require('../.test-build/recipe.js')
+const { readReal } = require('../.test-build/model-files.js')
+const { reader } = require('../.test-build/recipe.js')
 const { session } = require('../.test-build/session.js')
 const { files } = require('./tiny-gpt2.js')
 

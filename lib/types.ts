@@ -57,7 +57,7 @@ export type Engine = {
 
 /** The second kind of machine: tokens (letters or words) look at each other. One block of looking is the
  *  Stage 5 attention machine; blocks with adding, rescaling and a think step are the Stage 6 transformer.
- *  This is exactly the JSON that scripts/export_weights.py writes. */
+ *  This is exactly the JSON a lesson file holds for such a machine. */
 export type TokenModel = {
   kind: 'transformer'
   version: 1

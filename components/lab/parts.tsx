@@ -5,7 +5,7 @@
 import { CSSProperties, ReactNode, useState } from 'react'
 import { Count, Ruler, step } from './stage'
 import { heat, maxAbs, num, percent, pickAt, show, spoken } from '@/lib/util'
-import css from './playground.module.css'
+import css from './lab.module.css'
 
 export { step }
 

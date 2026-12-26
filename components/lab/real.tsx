@@ -5,7 +5,7 @@
 import { useEffect, useState } from 'react'
 import type { RealFiles } from '@/lib/real-store'
 import { useModel } from './use-model'
-import css from './playground.module.css'
+import css from './lab.module.css'
 
 const shown = (piece: string) => piece.replace(/ /g, '␣').replace(/\n/g, '⏎')
 const count = (n: number) => n.toLocaleString('en-US')

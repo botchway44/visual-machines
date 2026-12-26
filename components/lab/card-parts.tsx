@@ -10,7 +10,7 @@ import { Dial, Ruler, Wire, Wires } from './stage'
 import type { Forward, Model } from '@/lib/types'
 import { answerCards, Clue, maxAbs, num, percent, show, spoken } from '@/lib/util'
 import type { Part } from './walk'
-import css from './playground.module.css'
+import css from './lab.module.css'
 
 type Props = {
   model: Model

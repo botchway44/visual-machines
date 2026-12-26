@@ -1,7 +1,7 @@
 'use client'
 
 import { ReactNode, useEffect, useState } from 'react'
-import css from './playground.module.css'
+import css from './lab.module.css'
 
 /** A section that can fold away. On a phone it starts folded. */
 export function Panel({ title, className, children }: { title: string; className?: string; children: ReactNode }) {

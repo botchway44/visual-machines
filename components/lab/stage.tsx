@@ -6,7 +6,7 @@
 import { CSSProperties, PointerEvent, ReactNode, useEffect, useRef, useState, createContext } from 'react'
 import { heat, maxAbs, num, percent, pickAt, show, spoken } from '@/lib/util'
 import { AllCards } from './all-cards'
-import css from './playground.module.css'
+import css from './lab.module.css'
 
 /** Delays one item of an entrance, so things arrive one after another. */
 export const step = (i: number) => ({ '--i': Math.min(i, 24) }) as CSSProperties

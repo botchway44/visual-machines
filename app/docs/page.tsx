@@ -1,7 +1,7 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 
-const description = 'What the playground can load, and how to get a model ready for it.'
+const description = 'What Sankofa Lab can load, and how to get a model ready for it.'
 
 export const metadata: Metadata = {
   title: 'Bring your own model',
@@ -20,12 +20,12 @@ export default function Page() {
     <div className="mx-auto max-w-2xl px-4 py-10 leading-relaxed">
       <p><Link href="/" className="underline">← Sankofa Lab</Link></p>
       <h1 className="mt-6 mb-3 text-3xl font-medium">Bring your own model</h1>
-      <p>For now two kinds of model run in the playground: our own small machines, saved as one <code>.json</code> file, and downloaded models that have a recipe (GPT-2 style ones have one built in). Your files are read in your browser and are not sent anywhere.</p>
+      <p>For now two kinds of model run in Sankofa Lab: our own small machines, saved as one <code>.json</code> file, and downloaded models that have a recipe (GPT-2 style ones have one built in). Your files are read in your browser and are not sent anywhere.</p>
 
       <H2>1. One of our machines (.json)</H2>
       <p>The easiest way to get a correct file is to change one of ours:</p>
       <ol className="my-3 list-decimal pl-6">
-        <li>Open the playground, open settings, then <b>Your own weights</b>.</li>
+        <li>Open the lab, open settings, then <b>Your own weights</b>.</li>
         <li>Press <b>Download these weights</b>.</li>
         <li>Change the numbers, or put in your own.</li>
         <li>In the <b>machine</b> list at the top, press <b>Upload your own weights</b>.</li>

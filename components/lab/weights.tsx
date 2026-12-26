@@ -7,7 +7,7 @@ import { flatten } from '@/lib/debug-tree'
 import { Tex } from './tex'
 import type { Forward, Model, TokenModel } from '@/lib/types'
 import { answerCards, Cell, heat, maxAbs, num, ordinal, percent, show, spoken } from '@/lib/util'
-import css from './playground.module.css'
+import css from './lab.module.css'
 
 type Props = {
   model: Model

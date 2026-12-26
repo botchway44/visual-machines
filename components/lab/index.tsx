@@ -3,16 +3,16 @@
 import dynamic from 'next/dynamic'
 import { useEffect, useState } from 'react'
 import { Library, loadLibrary } from '@/lib/library'
-import { CardPlayground } from './playground'
+import { CardLab } from './card-lab'
 import type { RealFiles } from '@/lib/real-store'
 import { LibraryContext } from './library-context'
 import type { Model, TokenModel } from '@/lib/types'
 import type { Shell, View } from './walk'
-import css from './playground.module.css'
+import css from './lab.module.css'
 
 // only fetched when someone hands over a downloaded model
 const RealScreen = dynamic(() => import('./real').then((m) => m.RealScreen), { ssr: false })
-const TokenPlayground = dynamic(() => import('./token-playground').then((m) => m.TokenPlayground), {
+const TokenLab = dynamic(() => import('./token-lab').then((m) => m.TokenLab), {
   ssr: false,
   loading: () => <div className={css.root}><p className={css.top}>Loading…</p></div>,
 })
@@ -26,7 +26,7 @@ const fromFolder = async (file: string) => {
 }
 
 /** Fetches the lessons, then shows the screens. */
-export function Playground() {
+export function Lab() {
   const [library, setLibrary] = useState<Library | null>(null)
   const [wrong, setWrong] = useState('')
   useEffect(() => {
@@ -94,7 +94,7 @@ function Screens({ library }: { library: Library }) {
   )
 
   const screen = family === 'cards' || tokens.length === 0 ? (
-    <CardPlayground
+    <CardLab
       shell={shell}
       initial={card}
       families={families}
@@ -105,7 +105,7 @@ function Screens({ library }: { library: Library }) {
       }}
     />
   ) : (
-    <TokenPlayground
+    <TokenLab
       shell={shell}
       initial={token}
       families={families}

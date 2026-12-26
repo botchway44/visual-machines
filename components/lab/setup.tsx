@@ -5,9 +5,8 @@
 import { KeyboardEvent, ReactNode, useEffect, useRef, useState } from 'react'
 import { AnyModel, Files, readWeights, uploads } from './files'
 import { useLibrary } from './library-context'
-import { RunYourOwn } from './run-your-own'
 import { forgetReal, keepReal, keptReals, openReal, RealFiles } from '@/lib/real-store'
-import css from './playground.module.css'
+import css from './lab.module.css'
 
 type Props = {
   model: AnyModel
@@ -241,7 +240,6 @@ export function Setup({ model, base, changed, families, onChoose, onLoad, onRese
           </>
         )}
       </details>
-      {tokens.length > 0 && <RunYourOwn />}
       </>}
     </>
   )

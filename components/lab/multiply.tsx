@@ -6,7 +6,7 @@
 import { ReactNode, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { Dial, SpeedContext, StillContext } from './stage'
 import { maxAbs, num, percent, show, spoken } from '@/lib/util'
-import css from './playground.module.css'
+import css from './lab.module.css'
 
 /** One row of the pool: the numbers of one clue letter, or the whole pool when it was averaged. */
 export type PoolGroup = { name: string; from: number; size: number; letter?: string }

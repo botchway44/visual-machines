@@ -1,5 +1,5 @@
-// The maths of the playground. Pure TypeScript, the same calculations as the article scripts in
-// reference/article (checked by scripts/check-python.mjs).
+// The maths of the card machines, with every step written out: guessing, explaining and training. It gives
+// the same numbers as the articles' Python (checked by tests/articles.mjs).
 
 import { cardMachine, reader } from './recipe'
 import type { Engine, Forward, Model, Step, Value } from './types'

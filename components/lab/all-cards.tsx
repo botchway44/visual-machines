@@ -5,7 +5,7 @@
 import { Dial } from './stage'
 import { step } from './parts'
 import { maxAbs, show, spoken } from '@/lib/util'
-import css from './playground.module.css'
+import css from './lab.module.css'
 
 export function AllCards({ tokens, cards, name, groups, onChange, picked }: {
   tokens: string[]

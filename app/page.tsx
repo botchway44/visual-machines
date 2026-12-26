@@ -1,5 +1,5 @@
-import { Playground } from '@/components/lab'
+import { Lab } from '@/components/lab'
 
 export default function Page() {
-  return <Playground />
+  return <Lab />
 }

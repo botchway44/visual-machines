@@ -1,4 +1,4 @@
-import css from './playground.module.css'
+import css from './lab.module.css'
 import { num } from '@/lib/util'
 import type { Model } from '@/lib/types'
 

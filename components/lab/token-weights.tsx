@@ -2,10 +2,9 @@
 
 import { useState } from 'react'
 import { AnyModel, Files } from './files'
-import { RunYourOwn } from './run-your-own'
 import type { TokenModel } from '@/lib/types'
 import { heat, maxAbs, num, show } from '@/lib/util'
-import css from './playground.module.css'
+import css from './lab.module.css'
 
 type Props = {
   model: TokenModel
@@ -130,7 +129,6 @@ export function TokenWeights({ model, models, changed, onChange, onLoad, onReset
         </div>
       )}
       <Files model={model} onLoad={onLoad} />
-      <RunYourOwn />
     </>
   )
 }

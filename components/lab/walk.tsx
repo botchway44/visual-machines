@@ -6,7 +6,7 @@ import { CSSProperties, ReactNode, useEffect, useRef, useState, useMemo } from '
 import { flushSync } from 'react-dom'
 import { Flow, FlowSide, FlowStage, useNarrow } from './flow'
 import { SpeedContext, StillContext } from './stage'
-import css from './playground.module.css'
+import css from './lab.module.css'
 
 export type View = 'start' | 'walk' | 'all'
 
@@ -170,7 +170,7 @@ export function Start({ guesses, onPick, warn, missing, onGo, shell, machine, fa
   const shown = !all ? ranked.slice(0, 5) : az ? [...ranked].sort(byName) : ranked
   return (
     <div className={`${css.root} ${css.screen}`} data-pg-screen="">
-      <h1 className={css.srOnly}>Playground: inside a tiny language model</h1>
+      <h1 className={css.srOnly}>Sankofa Lab: inside a tiny language model</h1>
       <Beside shell={shell} families={families} setup={setup} flow={flow} current={null} onGo={onJump}>
       <div className={css.startMain}>
       <Header shell={shell} machine={machine} />

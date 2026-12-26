@@ -18,7 +18,7 @@ import { forwardTokens, idOf, readClue, traceTokens } from '@/lib/tokens'
 import type { Model, TokenModel } from '@/lib/types'
 import { useDebugger } from './use-debugger'
 import { percent, pickAt, rescore, show, spoken } from '@/lib/util'
-import css from './playground.module.css'
+import css from './lab.module.css'
 
 type Props = { initial: TokenModel | null; onCards: (model: Model) => void; families: ReactNode; shell: Shell; lesson: string | null; onLesson: (id: string) => void }
 
@@ -30,7 +30,7 @@ export function join(model: TokenModel, text: string, id: number): string {
   return model.unit === 'word' && text && !/\s$/.test(text) ? `${text} ${token}` : text + token
 }
 
-export function TokenPlayground({ initial, onCards, families, shell, lesson, onLesson }: Props) {
+export function TokenLab({ initial, onCards, families, shell, lesson, onLesson }: Props) {
   const { tokens: released } = useLibrary()
   const start = initial ?? released.find((m) => m.id === lesson) ?? released[0]
   const [model, setModel] = useState<TokenModel>(start)

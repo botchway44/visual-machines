@@ -5,7 +5,7 @@ export type RealFiles = { name: string; weights: File; words: File; config: File
 
 function store<T>(mode: IDBTransactionMode, act: (s: IDBObjectStore) => IDBRequest<T>) {
   return new Promise<T>((done, fail) => {
-    const open = indexedDB.open('playground-models', 1)
+    const open = indexedDB.open('sankofa-lab-models', 1)
     open.onupgradeneeded = () => open.result.createObjectStore('models', { keyPath: 'name' })
     open.onerror = () => fail(open.error)
     open.onsuccess = () => {

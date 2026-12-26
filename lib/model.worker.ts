@@ -1,7 +1,7 @@
 // The model lives here, away from the page.
 
 import type { Answer, Ask } from './model-messages'
-import { readReal } from './recipe'
+import { readReal } from './model-files'
 import { session } from './session'
 
 let loaded: ReturnType<typeof session> | null = null

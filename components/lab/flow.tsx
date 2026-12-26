@@ -6,7 +6,7 @@ import { Fragment, ReactNode, useEffect, useRef, useState } from 'react'
 import type { TokenForward } from '@/lib/tokens'
 import type { Forward, Model, TokenModel } from '@/lib/types'
 import { answerCards, heat, maxAbs, num, percent, show, spoken } from '@/lib/util'
-import css from './playground.module.css'
+import css from './lab.module.css'
 
 /** the letter or word whose path is lit */
 type Hot = { id: number | null; set: (id: number | null) => void }
