@@ -87,22 +87,10 @@ function Screens({ library }: { library: Library }) {
     else setCard(library.cards.find((m) => m.id === id) ?? null)
   }
 
-  const families = tokens.length === 0 ? null : (
-    <div className={`${css.tabs} ${css.families}`} role="group" aria-label="Which kind of machine">
-      <button type="button" aria-pressed={family === 'cards'} onClick={() => family !== 'cards' && show('cards')}>
-        Cards
-      </button>
-      <button type="button" aria-pressed={family === 'tokens'} onClick={() => family !== 'tokens' && show('tokens')}>
-        Attention and transformer
-      </button>
-    </div>
-  )
-
   const screen = family === 'cards' || tokens.length === 0 ? (
     <CardLab
       shell={shell}
       initial={card}
-      families={families}
       onLesson={(id) => other('tokens', id)}
       onOther={(m) => {
         setToken(m)
@@ -113,7 +101,6 @@ function Screens({ library }: { library: Library }) {
     <TokenLab
       shell={shell}
       initial={token}
-      families={families}
       lesson={lesson}
       onLesson={(id) => other('cards', id)}
       onCards={(m) => {

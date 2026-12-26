@@ -23,13 +23,12 @@ type Props = {
   /** a file that was loaded while the other family was on screen */
   initial: Model | null
   onOther: (model: TokenModel) => void
-  families: ReactNode
   shell: Shell
   /** a lesson's machine of the other family was chosen */
   onLesson: (id: string) => void
 }
 
-export function CardLab({ initial, onOther, families, shell, onLesson }: Props) {
+export function CardLab({ initial, onOther, shell, onLesson }: Props) {
   const { cards, start: first } = useLibrary()
   const [model, setModel] = useState<Model>(initial ?? first)
   const [base, setBase] = useState<Model>(initial ?? first) // what "reset" goes back to
@@ -249,14 +248,12 @@ export function CardLab({ initial, onOther, families, shell, onLesson }: Props) 
   }
   const sides = {
     shell,
-    families,
     machine: <MachinePicker model={model} base={base.id} onChoose={choose} onLoad={(m) => { shell.setPart(0); if ('kind' in m) onOther(m); else load(m) }} />,
     setup: (
       <Setup
         model={model}
         base={base.id}
         changed={model !== base}
-        families={families}
         onChoose={choose}
         onLoad={(m) => { shell.setPart(0); if ('kind' in m) onOther(m); else load(m) }}
         onReset={reset}

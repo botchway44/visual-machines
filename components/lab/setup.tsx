@@ -2,7 +2,7 @@
 
 // Which machine is on screen: a lesson's, or the reader's own file.
 
-import { KeyboardEvent, ReactNode, useEffect, useRef, useState } from 'react'
+import { KeyboardEvent, useEffect, useRef, useState } from 'react'
 import { AnyModel, Files, readWeights, uploads } from './files'
 import { useLibrary } from './library-context'
 import { forgetReal, keptReals, openReal, RealFiles } from '@/lib/real-store'
@@ -14,7 +14,6 @@ type Props = {
   base: string
   changed: boolean
   /** the switch between the kinds of machine, when there is more than one */
-  families: ReactNode
   onChoose: (id: string) => void
   onLoad: (model: AnyModel) => void
   onReset: () => void
@@ -194,12 +193,11 @@ export function MachinePicker({ model, base, onChoose, onLoad }: Pick<Props, 'mo
   )
 }
 
-export function Setup({ model, base, changed, families, onChoose, onLoad, onReset }: Props) {
+export function Setup({ model, base, changed, onChoose, onLoad, onReset }: Props) {
   const { lessons, tokens } = useLibrary()
   const [own, setOwn] = useState(false)
   return (
     <>
-      {families}
       <p className={css.note}>
         On screen: <strong>{model.name}</strong>
         {changed ? ' (you changed some weights)' : ''}. {model.about}

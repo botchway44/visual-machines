@@ -164,7 +164,6 @@
 }
 
 /* ---------- which family, and the attention and transformer view ---------- */
-.families { max-width: 22rem; margin: 0.5rem auto; }
 
 .code { overflow-x: auto; font-family: var(--pg-mono); font-size: 0.6875rem; border: 1px solid var(--color-line); border-radius: 8px; padding: 0.6rem; }
 .files a { text-decoration: underline; text-underline-offset: 2px; }
@@ -368,7 +367,6 @@
 /* ========== which machine ========== */
 .startMain { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
 
-.walkHead .families { margin: 0; width: 18rem; max-width: 100%; }
 .lessons { list-style: none; padding: 0; margin: 0; }
 .lessons li { margin-bottom: 0.75rem; }
 .lessons li > p { font-size: 0.8125rem; font-weight: 500; margin-bottom: 0.25rem; }
@@ -457,12 +455,6 @@
 }
 
 /* The switch between the two kinds of machine: plain words, with a line under the chosen one. */
-.root .families.families { display: flex; justify-content: center; gap: 2rem; border: 0; border-radius: 0; overflow: visible; }
-.walkHead .families.families { width: auto; }
-.root .families.families button { flex: none; background: none; min-height: 2.5rem; padding: 0.4rem 0.1rem; font-size: 0.9375rem; color: var(--color-muted); border-bottom: 2px solid transparent; }
-.root .families.families button:hover { color: var(--color-ink); }
-.root .families.families button[aria-pressed='true'] { background: none; color: var(--color-ink); border-bottom-color: var(--pg-accent); }
-@media (max-width: 640px) { .root .families.families { gap: 1.25rem; } .root .families.families button { font-size: 0.875rem; } }
 
 /* In the walk-through, the lines of text and the rows of the pool sit in the middle. */
 .part .note { text-align: center; }

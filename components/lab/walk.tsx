@@ -33,18 +33,16 @@ type Sides = {
   /** the dropdown that says which machine is on screen */
   machine: ReactNode
   /** the switch between the kinds of machine; nothing when only one kind is released */
-  families: ReactNode
   /** choosing and loading a machine */
   setup: ReactNode
   flow: FlowStage[]
 }
 
 /** The pieces at the side of both screens: the flow panel with its handle, and the machine chooser. */
-function Beside({ shell, families, setup, flow, current, onGo, children }: Omit<Sides, 'machine'> & { current: string | null; onGo: (key: string) => void; children: ReactNode }) {
+function Beside({ shell, setup, flow, current, onGo, children }: Omit<Sides, 'machine'> & { current: string | null; onGo: (key: string) => void; children: ReactNode }) {
   const narrow = useNarrow()
   const list = (
     <>
-      {families}
       <Flow stages={flow} current={current} onGo={(key) => { if (narrow) shell.setFlow(false); onGo(key) }} />
     </>
   )
@@ -153,7 +151,7 @@ function Header({ shell, machine, children }: { shell: Shell; machine: ReactNode
   )
 }
 
-export function Start({ scores, guesses, onPick, warn, missing, onGo, shell, machine, families, setup, flow, onJump, ...type }: TypeProps & Sides & {
+export function Start({ scores, guesses, onPick, warn, missing, onGo, shell, machine, setup, flow, onJump, ...type }: TypeProps & Sides & {
   guesses: Guess[]
   /** what rides along the lines out: each guess's score */
   scores: number[]
@@ -177,7 +175,7 @@ export function Start({ scores, guesses, onPick, warn, missing, onGo, shell, mac
   return (
     <div className={`${css.root} ${css.screen}`} data-pg-screen="">
       <h1 className={css.srOnly}>Visual Machines: see how a tiny language model guesses</h1>
-      <Beside shell={shell} families={families} setup={setup} flow={flow} current={null} onGo={onJump}>
+      <Beside shell={shell} setup={setup} flow={flow} current={null} onGo={onJump}>
       <div className={css.startMain}>
       <Header shell={shell} machine={machine} />
       <div className={css.middle}>
@@ -289,7 +287,7 @@ type WalkProps = Sides & {
   onSheetClose: () => void
 }
 
-export function Walk({ shell, machine, families, setup, flow, parts, drawer, sheet, onSheetClose }: WalkProps) {
+export function Walk({ shell, machine, setup, flow, parts, drawer, sheet, onSheetClose }: WalkProps) {
   const at = Math.min(shell.part, parts.length - 1)
   const part = parts[at]
   // "Show everything" is the same steps, one under another
@@ -370,7 +368,7 @@ export function Walk({ shell, machine, families, setup, flow, parts, drawer, she
         </button>
       </Header>
 
-      <Beside shell={shell} families={families} setup={
+      <Beside shell={shell} setup={
         <>
           <div className={css.openAs}>
             <button type="button" onClick={() => { shell.setSetup(false); shell.setFlow(true) }}>Flow</button>
