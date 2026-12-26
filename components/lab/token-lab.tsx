@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Debugger } from './debugger'
 import type { AnyModel } from './files'
 import { boxed } from './boxed'
+import { ArchitectureButton } from './diagram-button'
 import { TokenWeights } from './token-weights'
 import { tokenParts } from './token-parts'
 import { tokenFlow } from './flow'
@@ -208,7 +209,9 @@ export function TokenLab({ initial, onCards, shell, lesson, onLesson }: Props) {
     return (
       <Start
         {...sides}
-        learn={model.training && (
+        learn={<>
+        <ArchitectureButton model={model} />
+        {model.training && (
           <>
             <div className={css.openAs} style={{ justifyContent: 'center' }}>
               <button type="button" onClick={() => setRoom(true)}>Watch it train</button>
@@ -223,6 +226,7 @@ export function TokenLab({ initial, onCards, shell, lesson, onLesson }: Props) {
             )}
           </>
         )}
+        </>}
         onJump={(key) => {
           const keys = ['ids', 'cards', ...model.blocks.flatMap((block, b) => [`b${b + 1}-look`, `b${b + 1}-mix`, ...(block.add ? [`b${b + 1}-add`] : []), ...(block.think ? [`b${b + 1}-think`] : [])]), 'scores', 'shares', 'pick']
           shell.setPart(Math.max(0, keys.indexOf(key)))

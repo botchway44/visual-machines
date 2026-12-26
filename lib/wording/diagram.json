@@ -1,0 +1,77 @@
+{
+  "diagram.title": "How this machine is built",
+  "diagram.read": "Read it from top to bottom. The colour of a box says what kind of part it is.",
+
+  "diagram.in.title": "The last {context} letters",
+  "diagram.in.title.tokens": "Up to {window} {word}s",
+  "diagram.in.note": "the clue",
+
+  "diagram.card.title": "Each letter takes its {card}",
+  "diagram.card.note": "{count} letters × {size} {numberWord}",
+
+  "diagram.join.title": "Join the cards side by side: the pool",
+  "diagram.join.note": "{context} × {size} = {width} numbers. The order of the letters is kept.",
+  "diagram.average.title": "Average the cards: the pool",
+  "diagram.average.note": "{width} {numberWord}. The order of the letters is lost.",
+
+  "diagram.word-card.title": "Each {word} takes its card",
+  "diagram.word-card.note": "{count} {word}s × {size} numbers",
+  "diagram.place-card.title": "Add its place card",
+  "diagram.place-card.note": "{window} places × {size} numbers. So the machine knows where each {word} is.",
+  "diagram.no-places.title": "No place cards",
+  "diagram.no-places.note": "So the machine cannot know the order.",
+
+  "diagram.block.title": "One block",
+  "diagram.block.title.numbered": "Block {block}",
+  "diagram.block.times": "× {blocks}",
+  "diagram.block.note.times": "{blocks} blocks, one after the other. Each has its own grids.",
+
+  "diagram.rescale.title": "Rescale the list",
+  "diagram.rescale.note": "so the numbers stay a normal size, with a learned scale and shift",
+
+  "diagram.ask.title": "Ask",
+  "diagram.ask.note": "What am I looking for?",
+  "diagram.label.title": "Label",
+  "diagram.label.note": "This is what I am.",
+  "diagram.content.title": "Content",
+  "diagram.content.note": "What I give.",
+  "diagram.grid": "grid {rows} × {cols}",
+
+  "diagram.look.title": "Look",
+  "diagram.look.note": "Ask × label gives a look score. The scores become shares, and the contents are taken by those shares.",
+  "diagram.look.note.divide": "Ask × label, divided by √{small}, gives a look score. The scores become shares, and the contents are taken by those shares.",
+  "diagram.look.who.every": "Every {word} asks.",
+  "diagram.look.who.last": "The last {word} asks.",
+  "diagram.look.mask": "No {word} may look at a later one.",
+  "diagram.look.all": "A {word} may look at later ones too.",
+  "diagram.look.heads": "{heads} heads: each one does this with its own {small} numbers, and the results are put side by side.",
+
+  "diagram.add.title": "Add it to the list that came in",
+  "diagram.add.note": "The line at the side is the list that came in. It skips past.",
+  "diagram.replace.title": "What was found becomes the list",
+  "diagram.replace.note": "Nothing is added back.",
+
+  "diagram.think.title": "Think: first grid",
+  "diagram.think.note": "{size} numbers become {hidden}",
+  "diagram.bend.title": "Negative numbers become 0",
+  "diagram.think-back.title": "Think: second grid",
+  "diagram.think-back.note": "{hidden} numbers become {size} again",
+
+  "diagram.score.title": "Score every letter",
+  "diagram.score.note.two": "the pool × each letter's answer card ({count} cards of {width} numbers)",
+  "diagram.score.note.one": "the pool × each letter's card again: one card does both jobs",
+  "diagram.score.title.tokens": "Score every {word}",
+  "diagram.score.note.tokens": "the last {word}'s list × each answer card ({count} cards of {size} numbers)",
+
+  "diagram.share.title": "Scores become shares",
+  "diagram.share.note": "All the shares together make 100%.",
+
+  "diagram.guess.title": "The guess",
+  "diagram.guess.note": "the {word} with the biggest share",
+
+  "diagram.kind.cards": "cards",
+  "diagram.kind.look": "looking",
+  "diagram.kind.think": "thinking",
+
+  "diagram.total": "Learned numbers in all: {total}."
+}

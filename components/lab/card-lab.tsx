@@ -1,5 +1,6 @@
 'use client'
 
+import { ArchitectureButton } from './diagram-button'
 import { ReactNode, useEffect, useMemo, useState } from 'react'
 import { CardMap } from './card-map'
 import { cardParts } from './card-parts'
@@ -273,6 +274,7 @@ export function CardLab({ initial, onOther, shell, onLesson }: Props) {
   const trainable = !!(model.questions?.length || (model.text && model.text.length > model.context))
   const learn = (
     <>
+      <ArchitectureButton model={model} />
       {trainable && (
         <div className={css.openAs} style={{ justifyContent: 'center' }}>
           <button type="button" onClick={() => setRoom(true)}>Watch it train</button>
