@@ -81,11 +81,11 @@ export default function Page() {
         <p>
           The small machines are the ones built step by step in{' '}
           {series ? <a href={series.href}>{series.name}</a> : 'the lessons'}. Pick one in the <b>machine</b> list at the top of the lab.
-          A lesson with an article links to it here.
+          A name in blue is a link: to its article, or for the Christmas messages, to the machine in the lab.
         </p>
         <ol className={css.lessons}>
           {lessons.map((l) => (
-            <li key={l.lesson}>{l.article ? <a href={l.article}>{l.lesson}</a> : <span>{l.lesson}</span>}</li>
+            <li key={l.lesson}>{l.article ? <a href={l.article}>{l.lesson}</a> : l.lesson === 'Christmas messages' ? <a href="/?model=christmas-cards">{l.lesson}</a> : <span>{l.lesson}</span>}</li>
           ))}
         </ol>
       </Section>
