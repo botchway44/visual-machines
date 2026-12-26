@@ -57,7 +57,7 @@ def add(story=None):
                 made_block = block(500, 0.01, text=text, test=test,
                     note=SAME % "the first 16,000 letters of the story file, 32 windows a round, step size 0.01, 500 rounds")
             elif i == "transformer-answer":
-                made_block = block(3000, 0.003, name="much plain text", **made("pet-sentences"),
+                made_block = block(3000, 0.003, name="a lot of plain text", **made("pet-sentences"),
                     then=[dict(name="30 questions with their answers", rounds=300, step=0.001, **made("pet-questions", count=30))],
                     test=[dict(name="new stories: continues \"ann has\"", **made("pet-new-continued")),
                           dict(name="new stories: answers \"ann ?\"", **made("pet-new-questions"))],

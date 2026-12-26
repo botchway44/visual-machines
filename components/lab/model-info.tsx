@@ -41,7 +41,8 @@ function rows(model: AnyModel): [string, string][] {
     out.push(['questions cut from the text (training examples)', many(Math.max(0, text.length - context))])
   }
   out.push(['step size (learning rate)', String(step)])
-  if (questions || text) {
+  // a file may hold a text that is too short to cut one question from
+  if (questions || (text && text.length > context)) {
     // one round on a copy, only to measure: the machine itself is not changed
     const { loss, right, total } = engine.trainRound(model)
     if (total) out.push(['right out of 100, on practice text', String(Math.round((100 * right) / total))], ['loss, on practice text', loss.toFixed(3)])
@@ -61,7 +62,7 @@ export function ModelInfo({ model }: { model: AnyModel }) {
             <dd>{value}</dd>
           </div>
         ))}
-        {'kind' in model && model.practice?.startsWith('/lessons/') && (
+        {'kind' in model && typeof model.practice === 'string' && model.practice.startsWith('/lessons/') && (
           <div>
             <dt>practice text (training data)</dt>
             <dd><a className={css.link} href={model.practice} target="_blank" rel="noreferrer">read it<span className={css.srOnly}> (opens in a new tab)</span></a></dd>

@@ -11,7 +11,7 @@ The small machines are the ones built step by step in [LLM from scratch](https:/
 ## What you can do
 
 - Watch each step: cards, places, who looks at whom, heads, scores, shares and the pick.
-- Drag any weight and see the guesses change. Train the card machines in the page.
+- Drag any weight and see the guesses change. Press **Watch it train** to follow the training of any lesson machine, step by step.
 - Upload one of our `.json` machines, or a downloaded model (GPT-2, GPT-Neo and Gemma 3 text styles). See [Bring your own model](https://visualmachines.app/docs#your-own).
 - Fetch a small ready-to-try model. Its files come straight from Hugging Face to your browser.
 

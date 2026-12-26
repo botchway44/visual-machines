@@ -30,7 +30,7 @@ const CARD_SHAPE = `{
   "clue": [[0.1, -0.2], ...],   // one row for each letter
   "answer": [[0.3, 0.4], ...],  // or null: one card does both jobs
   "step": 1.5,
-  "text": "the cat ..."      // for training (not needed)
+  "text": "he etched the deed"  // for training (not needed)
 }`
 
 const TOKEN_SHAPE = `{
@@ -267,7 +267,7 @@ export function Setup({ model, base, changed, onChoose, onLoad, onReset }: Props
       <Files model={model} onLoad={onLoad} open />
       <details className={css.files}>
         <summary>The shape of the JSON file</summary>
-        <p className={css.note}>“Download these weights” gives you a full example.</p>
+        <p className={css.note}>“Download these weights” gives you a full example. The notes after {'//'} only explain: leave them out of a real file.</p>
         <pre className={css.code} tabIndex={0} data-scroll>{CARD_SHAPE}</pre>
         {tokens.length > 0 && (
           <>

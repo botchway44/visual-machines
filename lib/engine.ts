@@ -322,6 +322,12 @@ function validate(json: unknown): string | null {
     }
     practice = m.questions.length
   }
+  if (m.training !== undefined) {
+    const { rounds, seed } = m.training ?? {}
+    if (!m.training || typeof m.training !== 'object') return '"training" must be an object.'
+    if (rounds !== undefined && !(Number.isInteger(rounds) && rounds >= 1 && rounds <= 100000)) return '"training.rounds" must be a whole number from 1 to 100000.'
+    if (seed !== undefined && !Number.isInteger(seed)) return '"training.seed" must be a whole number.'
+  }
   if (practice * letters * width > LIMITS.work) return 'This model and its practice text are too large to train on this page.'
   return null
 }

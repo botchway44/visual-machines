@@ -206,7 +206,7 @@ export default async function Page() {
   // how big each training step is
   "step": 1.5,
   // what it practises on (not needed)
-  "text": "he etched the ..."
+  "text": "he etched the deed"
 }`}</Code>
         <p>The shape of an attention or transformer file is in the lab’s settings, under <b>Your own weights</b>.</p>
         <p>A machine file can also change the titles and sentences shown about it. Add <code>wording</code> with only the entries you want to replace. Names in braces are filled in with live values. All the entries are in the <code>lib/wording</code> folder of the code.</p>
