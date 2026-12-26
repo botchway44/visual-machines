@@ -50,7 +50,7 @@ function cardDiagram(model: Model): Diagram {
       box('plain', say('diagram.in.title'), say('diagram.in.note')),
       box('cards', say('diagram.card.title'), say('diagram.card.note')),
       box('plain', say(`diagram.${model.pooling}.title`), say(`diagram.${model.pooling}.note`, { numberWord: width === 1 ? 'number' : 'numbers' })),
-      box(model.answer ? 'cards' : 'plain', say('diagram.score.title'), say(`diagram.score.note.${model.answer ? 'two' : 'one'}`)),
+      box('cards', say('diagram.score.title'), say(`diagram.score.note.${model.answer ? 'two' : 'one'}`)),
       box('plain', say('diagram.share.title'), say('diagram.share.note')),
       box('plain', say('diagram.guess.title'), say('diagram.guess.note')),
     ],
@@ -76,7 +76,7 @@ function tokenDiagram(model: TokenModel): Diagram {
       { type: 'row', boxes: (['ask', 'label', 'content'] as const).map((what): Box => ({ kind: 'look', title: say(`diagram.${what}.title`), note: `${say(`diagram.${what}.note`)}\n${grid}` })) },
       box('look', say('diagram.look.title'), [
         say(`diagram.look.note${model.divide ? '.divide' : ''}`),
-        `${say(`diagram.look.who.${model.everyAsks ? 'every' : 'last'}`)} ${say(`diagram.look.${model.mask ? 'mask' : 'all'}`)}`,
+        say(`diagram.look.${!model.everyAsks ? 'last' : model.mask ? 'every.mask' : 'every.all'}`),
         model.heads > 1 ? say('diagram.look.heads') : '',
       ].filter(Boolean).join('\n')),
     ]
@@ -99,8 +99,8 @@ function tokenDiagram(model: TokenModel): Diagram {
   const same = model.blocks.every((b) => shape(b) === shape(model.blocks[0]))
   const many = model.blocks.length > 1
   const blocks: Piece[] = same
-    ? [{ type: 'block', title: say('diagram.block.title'), times: many ? say('diagram.block.times') : undefined, note: many ? say('diagram.block.note.times') : undefined, inside: inside(model.blocks[0]) }]
-    : model.blocks.map((b, i): Piece => ({ type: 'block', title: say('diagram.block.title.numbered', { block: i + 1 }), inside: inside(b) }))
+    ? [{ type: 'block', title: say('diagram.block.title'), times: many ? say('diagram.block.times') : undefined, note: [many ? say('diagram.block.note.times') : '', say('diagram.block.note')].filter(Boolean).join(' '), inside: inside(model.blocks[0]) }]
+    : model.blocks.map((b, i): Piece => ({ type: 'block', title: say('diagram.block.title.numbered', { block: i + 1 }), note: say('diagram.block.note'), inside: inside(b) }))
 
   const cells = (grid: number[][]) => grid.length * grid[0].length
   let total = cells(model.cards) + cells(model.answers) + (model.places ? cells(model.places) : 0) + (model.lastNorm ? 2 * size : 0)
@@ -117,10 +117,8 @@ function tokenDiagram(model: TokenModel): Diagram {
     total: say('diagram.total', { total: count(total) }),
     pieces: [
       box('plain', say('diagram.in.title.tokens'), say('diagram.in.note')),
-      box('cards', say('diagram.word-card.title'), say('diagram.word-card.note')),
-      model.places
-        ? box('cards', say('diagram.place-card.title'), say('diagram.place-card.note'))
-        : box('plain', say('diagram.no-places.title'), say('diagram.no-places.note')),
+      box('cards', say('diagram.word-card.title'), say(model.places ? 'diagram.word-card.note' : 'diagram.no-places.note')),
+      ...(model.places ? [box('cards', say('diagram.place-card.title'), say('diagram.place-card.note'))] : []),
       ...blocks,
       ...(model.lastNorm ? [box('plain', say('diagram.rescale.title'), say('diagram.rescale.note'))] : []),
       box('cards', say('diagram.score.title.tokens'), say('diagram.score.note.tokens')),

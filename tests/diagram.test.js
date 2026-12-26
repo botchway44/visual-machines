@@ -33,3 +33,14 @@ test('only the parts a machine has are drawn', async () => {
     assert.strictEqual(has('Add its place card'), !!model.places, model.id)
   }
 })
+
+test('the look box says who asks and what may be seen, as the sums do it', async () => {
+  const { tokens } = await library()
+  for (const model of tokens) {
+    const look = boxes(diagram(model).pieces).find((b) => b.title === 'Look').note
+    assert.strictEqual(look.includes('Only the last'), !model.everyAsks, model.id)
+    assert.strictEqual(look.includes('never at a later one'), model.everyAsks && model.mask, model.id)
+    assert.strictEqual(look.includes(`square root of ${model.cards[0].length / model.heads}:`), model.divide, model.id)
+    assert.strictEqual(look.includes(`${model.heads} heads`), model.heads > 1, model.id)
+  }
+})

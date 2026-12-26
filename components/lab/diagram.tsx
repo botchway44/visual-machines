@@ -11,7 +11,7 @@ function Part({ box }: { box: Box }) {
   return (
     <div className={`${css.box} ${css[box.kind]}`}>
       <b>{box.title}</b>
-      {box.note && <span>{box.note}</span>}
+      {box.note?.split('\n').map((line) => <span key={line}>{line}</span>)}
     </div>
   )
 }

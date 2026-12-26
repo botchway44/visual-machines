@@ -1,9 +1,9 @@
 'use client'
 
-import { ArchitectureButton } from './diagram-button'
 import { ReactNode, useEffect, useMemo, useState } from 'react'
 import { CardMap } from './card-map'
 import { cardParts } from './card-parts'
+import { ArchitectureButton } from './diagram-button'
 import { cardFlow } from './flow'
 import { MachinePicker, Setup } from './setup'
 import { Editor } from './stage'
