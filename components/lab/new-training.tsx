@@ -4,7 +4,7 @@
 // practises on and for how long. The sums and a small drawing follow every choice.
 
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Choices, firstWords, isSlow, practiceText, ROUNDS, newMachine, sizesOf, SIZES, stepOf, TEXT, textProblem, WINDOWS } from '@/lib/new-machine'
+import { Choices, firstWords, isSlow, practiceText, ROUNDS, MOST_ROUNDS, newMachine, sizesOf, SIZES, stepOf, TEXT, textProblem, WINDOWS } from '@/lib/new-machine'
 import { show } from '@/lib/util'
 import { ArchitectureDiagram } from './diagram'
 import { useLibrary } from './library-context'
@@ -27,6 +27,25 @@ function Pick({ label, items, value, onChange }: { label: string; items: number[
   return (
     <div className={css.makePick} role="group" aria-label={label}>
       {items.map((n) => <button key={n} type="button" aria-pressed={n === value} onClick={() => onChange(n)}>{many(n)}</button>)}
+    </div>
+  )
+}
+
+/** any number of rounds, a step at a time or typed; the usual numbers are the buttons above it */
+function Rounds({ value, onChange }: { value: number; onChange: (n: number) => void }) {
+  const [typed, setTyped] = useState<string | null>(null)
+  const set = (n: number) => { setTyped(null); onChange(Math.max(1, Math.min(MOST_ROUNDS, Math.round(n)))) }
+  const take = () => {
+    const n = Number((typed ?? '').replace(/[,\s]/g, ''))
+    if (typed?.trim() && Number.isFinite(n)) set(n)
+    else setTyped(null)
+  }
+  return (
+    <div className={css.makeStep}>
+      <button type="button" aria-label="One round fewer" disabled={value <= 1} onClick={() => set(value - 1)}>−</button>
+      <input type="text" inputMode="numeric" aria-label="Number of rounds" value={typed ?? many(value)} onFocus={(e) => e.target.select()} onChange={(e) => setTyped(e.target.value)} onBlur={take} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); take() } }} />
+      <button type="button" aria-label="One round more" disabled={value >= MOST_ROUNDS} onClick={() => set(value + 1)}>+</button>
+      <span>{value === 1 ? 'round' : 'rounds'}</span>
     </div>
   )
 }
@@ -130,7 +149,8 @@ export function NewTraining({ draft, onDraft, onStart, onBack }: { draft: Draft;
               </section>
               <section>
                 <h2>4. How many rounds</h2>
-                <Pick label="How many rounds" items={ROUNDS} value={rounds} onChange={(n) => set({ rounds: n })} />
+                <Pick label="Usual numbers of rounds" items={ROUNDS} value={rounds} onChange={(n) => set({ rounds: n })} />
+                <Rounds value={rounds} onChange={(n) => set({ rounds: n })} />
                 <p className={css.note}>
                   In one round (epoch) it answers all its practice questions, and then changes every number once, a little. You can go to any round, or jump to the end.
                   {!problem && isSlow(choices) && ' This is a large machine with many rounds, so jumping to the end takes a while. The screen says how long is left.'}

@@ -109,3 +109,17 @@ test('Play goes on to the next step by itself', async ({ page }) => {
   await lab.play.click()
   await expect(lab.count).toHaveText(/^2\//)
 })
+
+test('any number of rounds can be chosen', async ({ page }) => {
+  await new Lab(page).open()
+  await page.getByRole('button', { name: 'Start a new training' }).click()
+  const rounds = page.getByLabel('Number of rounds')
+  await page.getByRole('button', { name: '1', exact: true }).last().click()
+  await expect(rounds).toHaveValue('1')
+  await expect(page.getByLabel('One round fewer')).toBeDisabled()
+  await page.getByLabel('One round more').click()
+  await expect(rounds).toHaveValue('2')
+  await rounds.fill('37')
+  await rounds.press('Enter')
+  await expect(rounds).toHaveValue('37')
+})

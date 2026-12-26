@@ -916,6 +916,12 @@
 .root .makePick button { min-width: 2.25rem; min-height: 2.25rem; padding: 0.2rem 0.6rem; border: 1px solid var(--color-line); border-radius: 8px; background: none; font-size: 0.875rem; }
 .root .makePick button:hover { border-color: var(--color-muted); }
 .root .makePick button[aria-pressed='true'] { border-color: var(--pg-accent); background: var(--pg-soft); color: var(--pg-accent); box-shadow: inset 0 0 0 1px var(--pg-accent); }
+.makeStep { display: flex; align-items: center; gap: 0.35rem; margin-top: 0.6rem; }
+.root .makeStep button { min-width: 2.25rem; min-height: 2.25rem; border: 1px solid var(--color-line); border-radius: 8px; background: none; font-size: 1.1rem; }
+.root .makeStep button:hover:not(:disabled) { border-color: var(--color-muted); }
+.root .makeStep button:disabled { opacity: 0.4; }
+.root .makeStep input { width: 5.5rem; min-height: 2.25rem; border: 1px solid var(--color-line); border-radius: 8px; background: none; text-align: center; font-size: 1rem; }
+.makeStep span { color: var(--color-muted); font-size: 0.875rem; }
 .root .makeText { display: block; width: 100%; height: 8rem; overflow-y: auto; margin-top: 0.6rem; padding: 0.6rem 0.75rem; border: 1px solid var(--color-line); border-radius: 10px; background: none; color: var(--color-ink); font-family: var(--pg-mono); font-size: 0.8125rem; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
 /* what these machines are not */
 .makeTiny { max-width: 40rem; margin: 0 auto 1.5rem; padding: 0.6rem 0.9rem; border: 1px solid var(--color-line); border-radius: 10px; background: var(--pg-soft); font-size: 0.875rem; text-align: center; }

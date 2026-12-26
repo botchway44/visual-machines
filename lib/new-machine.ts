@@ -8,6 +8,7 @@ import type { Model } from './types'
 export const WINDOWS = [1, 2, 3, 4, 5, 6, 7, 8]
 export const SIZES = [2, 4, 8, 12, 16]
 export const ROUNDS = [1, 10, 50, 100, 200, 400, 1000]
+export const MOST_ROUNDS = 10000
 /** practice text: at most this many characters and different ones. The least is one question: the letters it reads and one more */
 export const TEXT = { most: 1500, letters: 32 }
 /** the seed everyone's random start is drawn from */
