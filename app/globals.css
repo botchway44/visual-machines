@@ -1,0 +1,95 @@
+@import 'tailwindcss';
+
+::selection {
+  background-color: #47a3f3;
+  color: #fefefe;
+}
+
+@media (prefers-color-scheme: dark) {
+  html { color-scheme: dark; }
+}
+
+html { min-width: 360px; }
+
+/* Design tokens: warm off-white paper, near-black ink, soft gray for secondary text */
+@theme {
+  --color-paper: #fcfcfb;
+  --color-ink: #111111;
+  --color-muted: #6b6b68; /* 5.2:1 on paper (AA) */
+  --color-line: #e4e4e1;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-paper: #0e0e0d;
+    --color-ink: #f2f2ef;
+    --color-muted: #7d7d79;
+    --color-line: #262624;
+  }
+}
+
+body {
+  font-size: 0.9375rem; /* 15px, but follows the reader's browser font size */
+  line-height: 1.4;
+  letter-spacing: -0.01em;
+}
+
+table {
+  display: block;
+  max-width: fit-content;
+  overflow-x: auto;
+  white-space: nowrap;
+}
+
+/* ---------- accessibility ---------- */
+
+/* Skip link: hidden until focused */
+.skip-link {
+  position: absolute;
+  left: 1rem;
+  top: -4rem;
+  z-index: 50;
+  padding: 0.5rem 0.75rem;
+  background: var(--color-paper);
+  color: var(--color-ink);
+  border: 1px solid var(--color-ink);
+  border-radius: 6px;
+}
+.skip-link:focus {
+  top: 1rem;
+}
+
+/* Visible keyboard focus everywhere */
+a:focus-visible,
+button:focus-visible {
+  outline: 2px solid var(--color-ink);
+  outline-offset: 3px;
+  border-radius: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * { scroll-behavior: auto !important; }
+}
+
+/* Interaction polish */
+/* Years and dates line up in a column, and don't jitter. */
+.tabular-nums,
+.text-muted {
+  font-variant-numeric: tabular-nums;
+}
+/* Wrapped lines break cleanly: no single orphan word on the last line. */
+li,
+p {
+  text-wrap: pretty;
+}
+/* Taps respond at once: no double-tap delay, no grey flash, and an immediate pressed state. */
+a,
+button {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+a:active,
+button:active {
+  opacity: 0.6;
+  transition-duration: 0s;
+}

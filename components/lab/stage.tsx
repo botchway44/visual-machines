@@ -1,0 +1,372 @@
+'use client'
+
+// The moving pictures of the walk-through. Everything here can be touched, and everything
+// follows the numbers at once. The styles switch the movement off for people who ask for less.
+
+import { CSSProperties, PointerEvent, ReactNode, useEffect, useRef, useState, createContext } from 'react'
+import { heat, maxAbs, num, percent, pickAt, show, spoken } from '@/lib/util'
+import { AllCards } from './all-cards'
+import css from './playground.module.css'
+
+/** Delays one item of an entrance, so things arrive one after another. */
+export const step = (i: number) => ({ '--i': Math.min(i, 24) }) as CSSProperties
+
+const still = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
+
+/** A number that counts to its new value. */
+export function Count({ value, text = (v: number) => num(v) }: { value: number; text?: (v: number) => string }) {
+  const [shown, setShown] = useState(value)
+  const from = useRef(0)
+  useEffect(() => {
+    if (still()) {
+      from.current = value
+      setShown(value)
+      return
+    }
+    const start = from.current
+    const began = performance.now()
+    let frame = 0
+    const tick = (now: number) => {
+      const t = Math.min(1, (now - began) / 600)
+      from.current = start + (value - start) * (1 - (1 - t) ** 3)
+      setShown(from.current)
+      if (t < 1) frame = requestAnimationFrame(tick)
+    }
+    frame = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(frame)
+  }, [value])
+  return <>{text(shown)}</>
+}
+
+const clamp = (v: number) => Math.round(Math.max(-10, Math.min(10, v)) * 100) / 100
+
+/** the speed chosen at the bottom of the walk-through, shared with the animations inside a part */
+/** true where every step is on one page: nothing starts to move until it is asked to */
+export const StillContext = createContext(false)
+export const SpeedContext = createContext<[number, (speed: number) => void]>([1, () => {}])
+
+/** A number you can change: drag it left or right, press it to type, or use the arrow keys. */
+export function Dial({ value, max, label, onChange, under }: { value: number; max: number; label: string; onChange?: (v: number) => void; under?: ReactNode }) {
+  const drag = useRef<{ x: number; value: number; moved: boolean } | null>(null)
+  const [draft, setDraft] = useState<string | null>(null)
+  const box = useRef<HTMLSpanElement>(null)
+  const body = (
+    <>
+      <span>{num(value)}</span>
+      {under && <small>{under}</small>}
+    </>
+  )
+  if (!onChange) return <span className={css.dial} style={{ background: heat(value, max) }} title={label}>{body}</span>
+  const done = (keep: boolean) => {
+    const v = Number((draft ?? '').replace('−', '-').replace(',', '.'))
+    if (keep && draft?.trim() && Number.isFinite(v)) onChange(Math.max(-1000, Math.min(1000, v)))
+    setDraft(null)
+  }
+  if (draft !== null)
+    return (
+      <input
+        className={`${css.dial} ${css.dialInput}`}
+        autoFocus
+        inputMode="text"
+        aria-label={`${label}. Type a number.`}
+        value={draft}
+        onFocus={(e) => e.target.select()}
+        onChange={(e) => setDraft(e.target.value)}
+        onBlur={() => done(true)}
+        onKeyDown={(e) => {
+          if (e.key !== 'Enter' && e.key !== 'Escape') return
+          e.preventDefault()
+          e.stopPropagation()
+          done(e.key === 'Enter')
+          requestAnimationFrame(() => box.current?.focus())
+        }}
+      />
+    )
+  const type = () => setDraft(String(Number(value.toFixed(3))))
+  return (
+    <span
+      ref={box}
+      className={`${css.dial} ${css.dialLive}`}
+      style={{ background: heat(value, max) }}
+      role="slider"
+      tabIndex={0}
+      aria-label={label}
+      aria-valuemin={Math.min(-10, clamp(value))}
+      aria-valuemax={Math.max(10, clamp(value))}
+      aria-valuenow={clamp(value)}
+      title="Drag, or press to type a number"
+      onPointerDown={(e: PointerEvent<HTMLSpanElement>) => {
+        drag.current = { x: e.clientX, value, moved: false }
+        e.currentTarget.setPointerCapture(e.pointerId)
+      }}
+      onPointerMove={(e) => {
+        const d = drag.current
+        if (!d || (!d.moved && Math.abs(e.clientX - d.x) < 4)) return
+        d.moved = true
+        onChange(clamp(d.value + (e.clientX - d.x) / 40))
+      }}
+      onPointerUp={(e) => {
+        const d = drag.current
+        drag.current = null
+        if (d && !d.moved) {
+          e.preventDefault()
+          type()
+        }
+      }}
+      onPointerCancel={() => (drag.current = null)}
+      // the press that opens the box must not take the focus back from it
+      onMouseDown={(e) => e.preventDefault()}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault()
+          type()
+          return
+        }
+        const by = { ArrowRight: 0.1, ArrowUp: 0.1, ArrowLeft: -0.1, ArrowDown: -0.1, PageUp: 1, PageDown: -1 }[e.key]
+        if (by === undefined) return
+        e.preventDefault()
+        onChange(clamp(value + by))
+      }}
+    >
+      {body}
+    </span>
+  )
+}
+
+/** Change any row of a table of weights: every letter, every word, every row of a grid. */
+export function Editor({ title, note, names, rows, onChange, onReset }: {
+  title: string
+  note?: string
+  names: string[]
+  rows: number[][]
+  onChange: (row: number, col: number, v: number) => void
+  /** the row that matters at this step */
+  first?: number
+  /** there when something was changed */
+  onReset?: () => void
+}) {
+  return (
+    <section className={`${css.block} ${css.editBox}`} style={{ ['--n' as string]: rows[0].length }}>
+      <h2>✎ {title}</h2>
+      <p className={css.note}>{note ?? 'One row for each. Drag a number, or press it and type.'} The scores and shares change at once.</p>
+      <AllCards tokens={names} cards={rows} name={title} groups={rows[0].length > 8 ? 8 : rows[0].length} onChange={onChange} />
+      {onReset && <button type="button" className={css.btn} onClick={onReset}>Put all weights back</button>}
+    </section>
+  )
+}
+
+export type Node = {
+  name: string
+  /** shown in the box; drag to change it when onChange is there */
+  value: number
+  text?: string
+  onChange?: (v: number) => void
+  /** the name under which this number glides here from the step before */
+  moves?: string
+}
+
+export type Wire = { from: number; to: number; weight: number; said?: string }
+
+/** Two columns of boxes and the lines between them. A thick line is a big number; the colour is its sign.
+ *  Point at a box to see only its lines. */
+export function Wires({ left, right, wires, leftTitle, rightTitle, beside, besideTitle, focus }: {
+  left: Node[]
+  right: Node[]
+  wires: Wire[]
+  leftTitle: ReactNode
+  rightTitle: string
+  /** a second column next to the left one: what each left number is multiplied with */
+  beside?: Node[]
+  besideTitle?: ReactNode
+  /** the right box whose lines are lit while nothing is pointed at */
+  focus?: number
+}) {
+  const box = useRef<HTMLDivElement>(null)
+  const [width, setWidth] = useState(0)
+  const [hot, setHot] = useState<{ side: 'from' | 'to'; i: number } | null>(null)
+  useEffect(() => {
+    const el = box.current!
+    const see = new ResizeObserver(() => setWidth(el.clientWidth))
+    see.observe(el)
+    return () => see.disconnect()
+  }, [])
+
+  const [all, setAll] = useState(false)
+  const limit = all ? Infinity : 16
+  const long = Math.max(left.length, right.length)
+  const lefts = left.slice(0, limit)
+  const rights = right.slice(0, limit)
+  const rows = Math.max(lefts.length, rights.length)
+  const gap = rows > 24 ? 22 : rows > 16 ? 24 : 36
+  const height = rows * gap
+  const y = (n: number, i: number) => ((i + 0.5) * height) / n
+  const node = Math.min(120, Math.max(84, width * 0.24))
+  const top = maxAbs([wires.map((w) => w.weight)])
+  const lit = (w: Wire) => (hot ? w[hot.side] === hot.i : focus === undefined || w.to === focus)
+  const said = hot ? wires.filter(lit).sort((a, b) => Math.abs(b.weight) - Math.abs(a.weight))[0]?.said : undefined
+
+  const extra = beside ? Math.min(74, node) : 0
+  const column = (list: Node[], side: 'from' | 'to', wide = node) => {
+    const max = maxAbs([list.map((n) => n.value)])
+    return (
+      <div className={css.wireCol} style={{ width: wide, height }}>
+        {list.map((n, i) => (
+          <div
+            key={i}
+            className={`${css.wireNode} ${hot?.side === side && hot.i === i ? css.hot : ''} ${side === 'to' && focus === i ? css.focused : ''}`}
+            style={{ top: y(list.length, i) - (gap - 4) / 2, height: gap - 4, ...step(i) }}
+            onPointerEnter={() => setHot({ side, i })}
+            onPointerLeave={(e) => e.pointerType === 'mouse' && setHot(null)}
+            onPointerDown={() => setHot({ side, i })}
+            onFocus={() => setHot({ side, i })}
+            onBlur={() => setHot(null)}
+            tabIndex={n.onChange ? -1 : 0}
+          >
+            <b>{n.name}</b>
+            {n.text !== undefined ? (
+              <span className={css.dial} style={{ background: heat(n.value, max) }}>{n.text}</span>
+            ) : (
+              <span className={css.moves} style={n.moves ? { viewTransitionName: n.moves } : undefined}>
+                <Dial value={n.value} max={max} label={`${n.name}: ${num(n.value)}`} onChange={n.onChange} />
+              </span>
+            )}
+          </div>
+        ))}
+      </div>
+    )
+  }
+
+  return (
+    <div className={`${css.wires} ${beside ? css.paired : ''}`}>
+      {beside ? (
+        // each heading sits over its own column of boxes
+        <div className={css.wireTitles}>
+          <span className={css.wireHead} style={{ width: node }}><span>{leftTitle}</span></span>
+          <span className={css.wireHead} style={{ width: extra }}><span>{besideTitle}</span></span>
+          <span className={`${css.wireHead} ${css.wireHeadEnd}`} style={{ width: node }}><span>{rightTitle}</span></span>
+        </div>
+      ) : (
+        <div className={css.wireTitles}>
+          <span>{leftTitle}</span>
+          <span>{rightTitle}</span>
+        </div>
+      )}
+      <div className={css.wireBox} ref={box}>
+        {column(lefts, 'from')}
+        {beside && column(beside.slice(0, limit), 'from', extra)}
+        <svg width={Math.max(0, width - 2 * node - extra)} height={height} aria-hidden="true">
+          {width > 0 && wires.filter((w) => w.from < lefts.length && w.to < rights.length).map((w, i) => {
+            const span = width - 2 * node - extra
+            const a = y(lefts.length, w.from)
+            const b = y(rights.length, w.to)
+            const size = Math.abs(w.weight) / top
+            return (
+              <path
+                key={i}
+                d={`M 0 ${a} C ${span / 2} ${a}, ${span / 2} ${b}, ${span} ${b}`}
+                className={`${css.line} ${w.weight < 0 ? css.lineNeg : css.linePos}`}
+                style={{ strokeWidth: 0.6 + size * 6, opacity: lit(w) ? 0.15 + size * 0.75 : 0.04 }}
+              />
+            )
+          })}
+        </svg>
+        {column(rights, 'to')}
+      </div>
+      {long > 16 && (
+        <div className={css.actions}>
+          <button type="button" className={css.btn} aria-expanded={all} onClick={() => setAll(!all)}>{all ? 'Show the first 16 rows' : `Show all ${long} rows`}</button>
+        </div>
+      )}
+      <p className={css.note} aria-live="polite">
+        {said ?? 'Thick line: a big number. Grey line: below zero. Point at a box, or tap it, to see only its lines.'}
+      </p>
+    </div>
+  )
+}
+
+/** Signed bars, one for every place in a list. */
+export function Columns({ title, values, max, mode }: { title: string; values: number[]; max?: number; mode?: 'drop' | 'fly' }) {
+  const top = max ?? maxAbs([values])
+  return (
+    <div className={css.columnsRow}>
+      <p>{title}</p>
+      <div className={`${css.columns} ${mode === 'fly' ? css.fly : ''}`} role="img" aria-label={`${title}: ${values.map((v) => num(v)).join(', ')}`}>
+        {values.map((v, i) => (
+          <span key={i} title={`${i + 1}: ${num(v)}`} style={step(i)}>
+            <i
+              className={`${v < 0 ? css.colNeg : css.colPos} ${mode === 'drop' && v < 0 ? css.vanish : ''}`}
+              style={{ height: `${((Math.abs(v) / top) * 50).toFixed(2)}%` }}
+            />
+          </span>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+/** The biggest scores as a race. The rows change places when the numbers change. */
+export function Race({ tokens, scores, shares, onPick }: { tokens: string[]; scores: number[]; shares: number[]; onPick?: (j: number) => void }) {
+  const order = tokens.map((_, i) => i).sort((a, b) => scores[b] - scores[a]).slice(0, 7)
+  const low = Math.min(0, ...order.map((j) => scores[j]))
+  const high = Math.max(...order.map((j) => scores[j]), low + 1e-9)
+  return (
+    <div className={css.race} style={{ height: order.length * 34 }} role="list" aria-label="The biggest scores">
+      {[...order].sort((a, b) => a - b).map((j) => (
+        <button
+          key={j}
+          type="button"
+          role="listitem"
+          className={css.lane}
+          style={{ transform: `translateY(${order.indexOf(j) * 34}px)` }}
+          onClick={() => onPick?.(j)}
+          aria-label={`${spoken(tokens[j])}: score ${num(scores[j])}, share ${percent(shares[j])}`}
+        >
+          <b>{show(tokens[j])}</b>
+          <span className={css.track}>
+            <span className={css.grow} style={{ width: `${(4 + (96 * (scores[j] - low)) / (high - low)).toFixed(2)}%`, ...step(order.indexOf(j)) }} />
+          </span>
+          <span><Count value={scores[j]} /></span>
+        </button>
+      ))}
+    </div>
+  )
+}
+
+/** All the shares side by side make one line from 0 to 1. A marker drops on the pick. */
+export function Ruler({ tokens, shares, picked, onPick, drop }: {
+  tokens: string[]
+  shares: number[]
+  picked: number
+  onPick: (j: number) => void
+  /** show the marker, at this place between 0 and 1 */
+  drop: number | null
+}) {
+  const middle = shares.slice(0, picked).reduce((a, b) => a + b, 0) + shares[picked] / 2
+  const at = drop !== null && pickAt(shares, drop) === picked ? drop : middle
+  return (
+    <div className={css.rulerWrap}>
+      <div className={css.marker} style={{ left: `${(at * 100).toFixed(2)}%`, visibility: drop === null ? 'hidden' : 'visible' }} aria-hidden="true">
+        <b key={picked}>{show(tokens[picked])}</b>
+        <span>▼</span>
+      </div>
+      <div className={css.ruler}>
+        {shares.map((s, j) => (
+          <button
+            key={j}
+            type="button"
+            tabIndex={s > 0.02 ? 0 : -1}
+            className={j === picked ? css.picked : ''}
+            style={{ width: `${(s * 100).toFixed(3)}%` }}
+            title={`${spoken(tokens[j])}: ${percent(s)}`}
+            aria-label={`${spoken(tokens[j])}: ${percent(s)}. Pick it.`}
+            aria-pressed={j === picked}
+            onClick={() => onPick(j)}
+          >
+            {s > 0.05 ? show(tokens[j]) : ''}
+          </button>
+        ))}
+      </div>
+      <div className={css.ends} aria-hidden="true"><span>0</span><span>1</span></div>
+    </div>
+  )
+}

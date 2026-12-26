@@ -1,0 +1,14 @@
+{
+  "name": "Card machine, cards joined (Sankofa-8)",
+  "match": {},
+  "shape": { "blocks": "layers", "heads": "heads", "size": "size", "window": "context" },
+  "drop": "",
+  "words": "letters",
+  "start": [
+    { "do": "card", "table": "clue", "out": "x", "say": "look up the clue card of the letter" },
+    { "do": "join", "in": "x", "out": "pool", "say": "put the last clue cards side by side" }
+  ],
+  "block": [],
+  "end": [],
+  "score": { "in": "pool", "with": ["answer", "clue"] }
+}

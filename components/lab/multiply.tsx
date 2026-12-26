@@ -1,0 +1,235 @@
+'use client'
+
+// How a letter gets its score: every number of the pool meets the number in the same place on the
+// letter's answer card, each pair is multiplied, and the results are added one after another.
+
+import { ReactNode, useContext, useEffect, useMemo, useRef, useState } from 'react'
+import { Dial, SpeedContext, StillContext } from './stage'
+import { maxAbs, num, percent, show, spoken } from '@/lib/util'
+import css from './playground.module.css'
+
+/** One row of the pool: the numbers of one clue letter, or the whole pool when it was averaged. */
+export type PoolGroup = { name: string; from: number; size: number; letter?: string }
+
+type Props = {
+  tokens: string[]
+  groups: PoolGroup[]
+  pool: number[]
+  /** the answer card of every letter */
+  cards: number[][]
+  scores: number[]
+  shares: number[]
+  guess: number
+  unit: string
+  /** what a pool number is called when read out */
+  poolName: string
+  onPool?: (d: number, v: number) => void
+  onCard: (j: number, d: number, v: number) => void
+  /** a drawing of the same multiplication, for the letter being looked at */
+  diagram?: (j: number) => ReactNode
+}
+
+/** One letter's multiplication, all of it on one line: the pool, that letter's answer card under it,
+ *  and the results under that. `shown` is how many pairs are done. */
+function Pairs({ p, j, shown }: { p: Props; j: number; shown: number }) {
+  const card = p.cards[j]
+  const poolMax = maxAbs([p.pool])
+  const cardMax = maxAbs(p.cards)
+  const places = p.pool.map((_, d) => d)
+  const starts = new Set(p.groups.map((g) => g.from))
+  const cell = (d: number) => ({ 'data-edge': d > 0 && starts.has(d), 'data-now': d === shown - 1 && shown < p.pool.length })
+  const box = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const el = box.current!
+    const now = el.querySelector<HTMLElement>('tbody td[data-now="true"]')
+    // only sideways: scrollIntoView would move the page too
+    if (now && el.scrollWidth > el.clientWidth) el.scrollLeft += now.getBoundingClientRect().left - el.getBoundingClientRect().left - el.clientWidth / 2
+  }, [shown])
+  return (
+    <div ref={box} style={{ ['--n' as string]: p.pool.length }} className={css.long} tabIndex={0} data-scroll="" role="group" aria-label={`The pool times the answer card of ${spoken(p.tokens[j])}`}>
+      <table>
+        <thead>
+          <tr>
+            <th scope="col"><span className={css.srOnly}>row</span></th>
+            {p.groups.map((g) => (
+              <th key={g.from} scope="colgroup" colSpan={g.size} data-edge={g.from > 0}>
+                {g.letter ? <>from <b>{g.letter}</b></> : p.poolName.replace(/ number$/, '').toLowerCase()}
+              </th>
+            ))}
+          </tr>
+          <tr className={css.places}>
+            <th scope="col"><span className={css.srOnly}>place</span></th>
+            {places.map((d) => <th key={d} scope="col" {...cell(d)}>{d + 1}</th>)}
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <th scope="row">pool</th>
+            {places.map((d) => (
+              <td key={d} {...cell(d)}>
+                <Dial value={p.pool[d]} max={poolMax} label={`${p.poolName} ${d + 1}`} onChange={p.onPool && ((v) => p.onPool!(d, v))} />
+              </td>
+            ))}
+          </tr>
+          <tr>
+            <th scope="row" className={css.mulTried}>× <b>{show(p.tokens[j])}</b> card</th>
+            {places.map((d) => (
+              <td key={d} {...cell(d)}>
+                <Dial value={card[d]} max={cardMax} label={`Answer card of ${spoken(p.tokens[j])}, number ${d + 1}`} onChange={(v) => p.onCard(j, d, v)} />
+              </td>
+            ))}
+          </tr>
+          <tr className={css.results}>
+            <th scope="row">= result</th>
+            {places.map((d) => <td key={d} {...cell(d)}>{d < shown ? <span>{num(p.pool[d] * card[d])}</span> : ' '}</td>)}
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  )
+}
+
+/** One pool, tried against the answer card of one letter after another. The first letter goes pair
+ *  by pair and then waits, so it can be looked at; the rest follow a letter at a time. */
+export function Multiply(p: Props) {
+  const n = p.pool.length
+  const count = p.tokens.length
+  const [speed, setSpeed] = useContext(SpeedContext)
+  const [at, setAt] = useState({ j: 0, shown: 0 })
+  const [seen, setSeen] = useState<ReadonlySet<number>>(new Set())
+  const still = useContext(StillContext)
+  const [playing, setPlaying] = useState(!still)
+  // false until the first letter has been looked at
+  const [running, setRunning] = useState(false)
+  const [every, setEvery] = useState(false)
+  const [allShares, setAllShares] = useState(false)
+  const j = at.j < count ? at.j : 0
+  const shown = Math.min(at.shown, n)
+  const done = seen.size >= count
+  const drawing = useMemo(() => p.diagram?.(j), [p.diagram, j])
+
+  const all = () => new Set(p.tokens.map((_, i) => i))
+  const finish = () => { setSeen(all()); setAt({ j: p.guess, shown: n }); setPlaying(false) }
+  const look = (i: number) => { setEvery(false); setPlaying(false); setAt({ j: i, shown: n }); setSeen((old) => new Set(old).add(i)) }
+
+  useEffect(() => {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) finish()
+  }, [n])
+
+  useEffect(() => {
+    if (!playing || every) return
+    let wait: number
+    let then: () => void
+    if (shown < n) {
+      wait = Math.max(70, Math.min(220, 5600 / n))
+      then = () => setAt({ j, shown: shown + 1 })
+    } else if (!seen.has(j)) {
+      wait = 0
+      then = () => { setSeen((old) => new Set(old).add(j)); if (!running) setPlaying(false) }
+    } else {
+      const next = p.tokens.findIndex((_, i) => !seen.has(i))
+      wait = next < 0 ? 1200 : 900
+      then = next < 0 ? () => { setAt({ j: p.guess, shown: n }); setPlaying(false) } : () => setAt({ j: next, shown: n })
+    }
+    const t = setTimeout(then, wait / speed)
+    return () => clearTimeout(t)
+  }, [playing, every, running, j, shown, n, seen, speed, p.tokens, p.guess])
+
+  const total = p.cards[j].slice(0, shown).reduce((sum, v, d) => sum + v * p.pool[d], 0)
+  const best = Array.from(seen).reduce((top, i) => (top < 0 || p.scores[i] > p.scores[top] ? i : top), -1)
+  const order = p.tokens.map((_, i) => i).sort((a, b) => p.scores[b] - p.scores[a])
+  const low = Math.min(0, ...p.scores)
+  const high = Math.max(...p.scores, low + 1e-9)
+
+  const run = () => {
+    if (done) { setSeen(new Set()); setAt({ j: 0, shown: 0 }); setRunning(false); setPlaying(true); return }
+    if (seen.has(j)) setRunning(true)
+    setPlaying(!playing)
+  }
+  const label = playing ? '❚❚ Stop here' : done ? '↻ From the start' : seen.size === 0 ? '▶ Play' : `▶ Try the other ${count - seen.size}`
+
+  return (
+    <div className={css.multiply}>
+      <p className={css.mulRule}>
+        The <b>pool stays the same</b>. Each {p.unit} brings its own <b className={css.mulTried}>answer card</b>. Multiply, add up, and that is the {p.unit}'s score. <b>The biggest score is the guess.</b>
+      </p>
+      <div className={css.actions}>
+        <button type="button" className={`${css.btn} ${!playing && !done ? css.mulGo : ''}`} onClick={run}>{label}</button>
+        {!done && <button type="button" className={css.btn} onClick={finish}>Skip to the winner</button>}
+        <button type="button" className={css.btn} aria-pressed={every} onClick={() => { setEvery(!every); setPlaying(false) }}>{every ? 'One at a time' : `Show all ${count}`}</button>
+        <select className={css.speed} aria-label="Speed" value={speed} onChange={(e) => setSpeed(Number(e.target.value))}>
+          <option value={0.5}>×0.5</option>
+          <option value={1}>×1</option>
+          <option value={2}>×2</option>
+        </select>
+      </div>
+
+      <p className={css.mulLead} aria-live="polite">
+        {done
+          ? <>All {count} tried. <b>{show(p.tokens[p.guess])}</b> has the biggest score, so it is the guess.</>
+          : best < 0
+            ? <>Press any {p.unit} to multiply its answer card with the pool.</>
+            : <>Press any {p.unit} to see its sums. On top so far: <b>{show(p.tokens[best])}</b> with {num(p.scores[best])}.</>}
+      </p>
+      <div className={css.board} role="group" aria-label={`Scores. Press a ${p.unit} to look at it.`}>
+        {p.tokens.map((t, i) => (
+          <button key={i} type="button" data-best={i === best} data-on={!every && i === j} data-seen={seen.has(i)} aria-label={`${spoken(t)}: ${seen.has(i) ? num(p.scores[i]) : 'not tried yet'}`} onClick={() => look(i)}>
+            <b>{show(t)}</b>
+            <span>{seen.has(i) ? num(p.scores[i]) : '·'}</span>
+          </button>
+        ))}
+      </div>
+
+      {!every && (
+        <>
+          <Pairs p={p} j={j} shown={shown} />
+          <p className={css.mulTotal}>
+            Add the {n} results. Score of <b>{show(p.tokens[j])}</b>
+            <output>{num(shown === n ? p.scores[j] : total)}</output>
+            {shown < n && <small>{shown} of {n} added</small>}
+          </p>
+          {drawing}
+        </>
+      )}
+      {every && p.tokens.map((t, i) => (
+        <section key={i} className={css.mulLetter}>
+          <p className={css.mulTotal}>
+            Score of <b>{show(t)}</b>
+            <output>{num(p.scores[i])}</output>
+          </p>
+          <Pairs p={p} j={i} shown={n} />
+        </section>
+      ))}
+      <p className={css.note}>Each column: the pool number times the card number under it. Drag a number, or press it and type.</p>
+
+      {done && (
+        <>
+          <h2 className={css.mulHead}>Every score becomes a share</h2>
+          <ol className={css.standing} style={{ height: (allShares ? count : Math.min(8, count)) * 28, overflow: 'hidden' }}>
+            {p.tokens.map((t, i) => (
+              <li key={i} className={i === p.guess ? css.chosen : ''} style={{ transform: `translateY(${order.indexOf(i) * 28}px)` }}>
+                <b>{show(t)}</b>
+                <span className={css.scoreBar}>
+                  <span style={{ width: `${(2 + (98 * (p.scores[i] - low)) / (high - low)).toFixed(2)}%` }} />
+                </span>
+                <span>{num(p.scores[i])}</span>
+                <span className={css.bar}>
+                  <span style={{ width: `${(p.shares[i] * 100).toFixed(2)}%` }} />
+                </span>
+                <span>{percent(p.shares[i])}</span>
+              </li>
+            ))}
+          </ol>
+          {count > 8 && (
+            <div className={css.actions}>
+              <button type="button" className={css.btn} aria-expanded={allShares} onClick={() => setAllShares(!allShares)}>{allShares ? 'Show the top 8' : `Show all ${count} shares`}</button>
+            </div>
+          )}
+          <p className={css.mulGuess}>
+            The prediction is <b>{show(p.tokens[p.guess])}</b>, with {percent(p.shares[p.guess])}.
+          </p>
+        </>
+      )}
+    </div>
+  )
+}

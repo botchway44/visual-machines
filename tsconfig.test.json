@@ -1,0 +1,24 @@
+{
+  "compilerOptions": {
+    "target": "es2022",
+    "module": "commonjs",
+    "moduleResolution": "node10",
+    "lib": [
+      "es2022",
+      "dom"
+    ],
+    "outDir": ".test-build",
+    "rootDir": "lib",
+    "resolveJsonModule": true,
+    "esModuleInterop": true,
+    "skipLibCheck": true,
+    "strict": true
+  },
+  "include": [
+    "lib/**/*.ts",
+    "lib/**/*.json"
+  ],
+  "exclude": [
+    "lib/model.worker.ts"
+  ]
+}
