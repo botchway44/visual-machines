@@ -15,12 +15,9 @@
 .page code { font-family: var(--font-geist-mono), ui-monospace, monospace; font-size: 0.875em; }
 .page :not(pre) > code { background: color-mix(in srgb, var(--color-ink) 7%, transparent); border-radius: 4px; padding: 0.05em 0.3em; overflow-wrap: anywhere; }
 
-/* the back link: above the title, and once scrolled past, the arrow alone in the left margin */
+/* the back link stays above the title and scrolls away with the page */
 .back { display: inline-flex; align-items: center; gap: 0.15rem; min-height: 2.5rem; margin-left: -0.35rem; padding-right: 0.6rem; border-radius: 10px; color: var(--color-muted); }
-.side { position: fixed; top: 1.25rem; left: max(0.75rem, calc(50vw - 24rem - 2.75rem)); z-index: 20; display: grid; place-items: center; width: 2.5rem; height: 2.5rem; border-radius: 10px; color: var(--color-muted); }
-.back:hover, .side:hover { color: var(--color-ink); background: color-mix(in srgb, var(--color-ink) 6%, transparent); }
-/* with no margin beside the text, the side arrow would cover it */
-@media (max-width: 54rem) { .side { display: none; } }
+.back:hover { color: var(--color-ink); background: color-mix(in srgb, var(--color-ink) 6%, transparent); }
 
 /* ---------- the top ---------- */
 .hero { padding: 0.5rem 0 0.25rem; }
