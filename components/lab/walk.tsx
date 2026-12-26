@@ -7,6 +7,7 @@ import { flushSync } from 'react-dom'
 import { Flow, FlowSide, FlowStage, useNarrow } from './flow'
 import { Clock, PlayContext, SpeedContext, StillContext } from './stage'
 import { GuessLines } from './guess-lines'
+import { DotField } from './dot-field'
 import css from './lab.module.css'
 
 export type View = 'start' | 'walk' | 'all'
@@ -196,6 +197,7 @@ export function Start({ back, learn, scores, guesses, onPick, warn, missing, onG
       <h1 className={css.srOnly}>Visual Machines: see how a tiny language model guesses</h1>
       <Beside shell={shell} setup={setup} flow={flow} current={null} onGo={onJump}>
       <div className={css.startMain}>
+        <DotField />
       <Header shell={shell} machine={machine}>{back}</Header>
       <p className={css.phoneNote}>For the best experience, use a desktop.</p>
       <div className={css.middle}>
