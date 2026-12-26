@@ -121,6 +121,7 @@ export function cardTrainParts({ show, picks, open, writes }: Props): Part[] {
       title: 'Multiply and add: the scores',
       say: 'The pool stays the same, and each letter brings its own card. Multiply number by number, then add: that is the letter’s score. The biggest score is the guess.',
       wait: sweepMs(q.pool.length, letters.length, 600),
+      paced: true,
       brief: 9000,
       body: (
         <Multiply

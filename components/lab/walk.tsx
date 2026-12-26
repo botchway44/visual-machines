@@ -70,6 +70,8 @@ export type Part = {
   wait?: number
   /** the same, when play shows one sum of every step */
   brief?: number
+  /** the step says itself when it is done (data-pg-busy); `wait` is then only the guess of how long that takes */
+  paced?: boolean
 }
 
 type TypeProps = {
@@ -419,7 +421,7 @@ export function Walk({ shell, machine, setup, flow, parts, drawer, sheet, onShee
     }
     const time = clock.current
     const began = performance.now()
-    let t = setTimeout(next, Math.max(400, waitOf(part, brief) - time.ms) / speed)
+    let t = setTimeout(next, Math.max(400, waitOf(part, brief || part.paced) - time.ms) / speed)
     return () => {
       clearTimeout(t)
       time.ms += (performance.now() - began) * speed
@@ -474,6 +476,8 @@ export function Walk({ shell, machine, setup, flow, parts, drawer, sheet, onShee
         style={{ '--speed': speed } as CSSProperties}
         // touching the picture hands it to the reader
         onPointerDown={() => { setPlaying(false); setPaused(false) }}
+        // and so does a button in it that is pressed with the keyboard
+        onClickCapture={() => { setPlaying(false); setPaused(false) }}
         onWheel={() => { setPlaying(false); setPaused(false) }}
       >
         <SpeedContext.Provider value={shared}>

@@ -296,6 +296,7 @@ export function tokenTrainParts({ show, picks, open, writes }: Props): Part[] {
       title: 'Multiply and add: the scores',
       say: `The final list of “${names[i]}” stays the same, and each ${unit} brings its own answer card. Multiply number by number, then add: that is the ${unit}’s score. The biggest score is the guess.`,
       wait: sweepMs(D, model.tokens.length, 600),
+      paced: true,
       brief: 9000,
       body: (
           <Multiply
@@ -311,7 +312,7 @@ export function tokenTrainParts({ show, picks, open, writes }: Props): Part[] {
             poolName="Final list number"
             first={y}
             pace={600}
-            diagram={(j, seen) => <ScoreFan tokens={model.tokens} values={last} cards={model.answers} scores={scores} shares={shares} say={say} leftTitle="final list" rightTitle={say('walk.scores.wires.right')} chosen={j} seen={seen} />}
+            diagram={(j, seen) => <ScoreFan tokens={model.tokens} values={last} cards={model.answers} scores={scores} shares={shares} say={say} leftTitle="final list" rightTitle={say('walk.scores.wires.right')} chosen={j} answerCard seen={seen} />}
           />
       ),
     },

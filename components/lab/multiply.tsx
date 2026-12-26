@@ -9,7 +9,7 @@ import { maxAbs, num, percent, show, spoken } from '@/lib/util'
 import css from './lab.module.css'
 
 /** One row of the pool: the numbers of one clue letter, or the whole pool when it was averaged. */
-export type PoolGroup = { name: string; from: number; size: number; letter?: string }
+export type PoolGroup = { from: number; size: number; letter?: string }
 
 type Props = {
   tokens: string[]
@@ -36,17 +36,20 @@ type Props = {
 
 /** the pool's rows: the numbers of each letter of the clue, or the one average */
 export const poolGroups = (letters: string[], size: number, join: boolean): PoolGroup[] =>
-  join ? letters.map((letter, p) => ({ name: `letter ${p + 1}`, from: p * size, size, letter })) : [{ name: 'pool (the average)', from: 0, size }]
+  join ? letters.map((letter, p) => ({ from: p * size, size, letter })) : [{ from: 0, size }]
 
 /** a long final list, eight numbers to a row */
 export const finalGroups = (length: number): PoolGroup[] =>
-  Array.from({ length: Math.ceil(length / 8) }, (_, g) => ({ name: `final list, numbers ${g * 8 + 1} to ${Math.min(length, g * 8 + 8)}`, from: g * 8, size: Math.min(8, length - g * 8) }))
+  Array.from({ length: Math.ceil(length / 8) }, (_, g) => ({ from: g * 8, size: Math.min(8, length - g * 8) }))
 
 /** how long each pair of the first sum stays, and each of the others after it when training plays */
 const pairMs = (n: number, pace = 220) => Math.max(70, Math.min(pace, 5600 / n))
 const beatMs = (count: number) => Math.max(350, Math.min(900, 18000 / count))
 /** how long training's Play takes to go through all of them, to tell how long a round takes */
-export const sweepMs = (n: number, count: number, pace: number) => n * pairMs(n, pace) + 1500 + (count - 1) * beatMs(count) + 1500
+export const sweepMs = (n: number, count: number, pace: number) => n * pairMs(n, pace) + 1500 + (count - 1) * beatMs(count) + 2700
+
+/** less movement was asked for: the end state, at once */
+const calm = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
 /** what the cards are multiplied with: "pool", or "final list" */
 const listOf = (p: Props) => p.poolName.replace(/ number$/, '').toLowerCase()
@@ -135,7 +138,7 @@ export function Multiply(p: Props) {
   const look = (i: number) => { setEvery(false); setPlaying(false); setAt({ j: i, shown: n }); setSeen((old) => new Set(old).add(i)) }
 
   useEffect(() => {
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) finish()
+    if (calm()) finish()
   }, [n])
 
   useEffect(() => {
@@ -160,29 +163,26 @@ export function Multiply(p: Props) {
   // the training's own Play: the first is worked out pair by pair, then every other in turn. Where one sum of a
   // step is enough, it goes straight to how all of them came out
   const { mode, brief } = useContext(PlayContext)
-  // stopped with the step's own button while the training plays: it stays stopped
-  const [stopped, setStopped] = useState(false)
   const was = useRef(mode)
   useEffect(() => {
     const before = was.current
     was.current = mode
-    if (mode !== 'on') setStopped(false)
     // a pause stops where it is, and Play goes on from there
     if (mode === 'paused') setPlaying(false)
     if (mode !== 'on' || every) return
     // Play pressed again when all are done: once more
-    if (before === 'off' && done && !brief) { setSeen(new Set()); setAt({ j: p.first ?? 0, shown: 0 }); setRunning(false); setPlaying(true) }
+    if (before === 'off' && done && !brief && !calm()) { setSeen(new Set()); setAt({ j: p.first ?? 0, shown: 0 }); setRunning(false); setPlaying(true) }
     else if (shown < n) setPlaying(true)
   }, [mode])
   useEffect(() => {
-    if (mode !== 'on' || playing || stopped || every || done || shown < n) return
+    if (mode !== 'on' || playing || every || done || shown < n) return
     const t = setTimeout(brief ? finish : () => { setRunning(true); setPlaying(true) }, (running ? 100 : 1500) / speed)
     return () => clearTimeout(t)
-  }, [mode, brief, playing, stopped, running, every, done, shown, n, speed])
-  // the training waits for this before it goes on
-  const busy = mode === 'on' && !brief && !stopped && !every && !done
+  }, [mode, brief, playing, running, every, done, shown, n, speed])
+  // the training waits for this before it goes on: all are tried, and the guess is shown again
+  const busy = mode === 'on' && !brief && !every && (!done || playing)
 
-  // in training, bring the drawing and its scores into view, above the buttons that float at the bottom
+  // in training, bring the drawing and the score line over it into view, above the buttons that float at the bottom
   const view = useRef<HTMLDivElement>(null)
   const follow = p.pace !== undefined && !every && ((mode === 'on' && seen.size > 0) || (running && playing))
   useEffect(() => {
@@ -192,12 +192,12 @@ export function Multiply(p: Props) {
     const room = stage.getBoundingClientRect()
     const foot = document.querySelector(`.${css.walkFoot}`)?.getBoundingClientRect()
     const bottom = Math.min(room.bottom, foot?.top ?? room.bottom) - 8
-    const box = el.getBoundingClientRect()
+    // the boxes and lines are what has to be seen; the note under them can wait
+    const end = (el.querySelector(`.${css.wireBox}`) ?? el).getBoundingClientRect().bottom
+    const line = el.getBoundingClientRect().top
     // when the score line and the drawing do not both fit, the drawing alone
-    const top = box.height <= bottom - room.top ? box.top : el.lastElementChild!.getBoundingClientRect().top
-    const end = top + Math.min(box.bottom - top, bottom - room.top)
-    const by = end > bottom ? end - bottom : top < room.top ? top - room.top : 0
-    if (by) stage.scrollBy({ top: by, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
+    const top = end - line <= bottom - room.top ? line : el.lastElementChild!.getBoundingClientRect().top
+    if (end > bottom || top < room.top) stage.scrollBy({ top: top - room.top - 4, behavior: calm() ? 'auto' : 'smooth' })
   }, [follow])
 
   const total = p.cards[j].slice(0, shown).reduce((sum, v, d) => sum + v * p.pool[d], 0)
@@ -209,7 +209,6 @@ export function Multiply(p: Props) {
   const run = () => {
     if (done) { setSeen(new Set()); setAt({ j: p.first ?? 0, shown: 0 }); setRunning(false); setPlaying(true); return }
     if (seen.has(j)) setRunning(true)
-    setStopped(playing)
     setPlaying(!playing)
   }
   const label = playing ? '❚❚ Stop here' : done ? '↻ From the start' : seen.size === 0 ? '▶ Play' : `▶ Try the other ${count - seen.size}`
@@ -264,12 +263,12 @@ export function Multiply(p: Props) {
         <>
           <Pairs p={p} j={j} shown={shown} />
           <div ref={view}>
-          <p className={css.mulTotal}>
-            Add the {n} results. Score of <b>{show(p.tokens[j])}</b>
-            <output>{num(shown === n ? p.scores[j] : total)}</output>
-            {shown < n && <small>{shown} of {n} added</small>}
-          </p>
-          {drawing}
+            <p className={css.mulTotal}>
+              Add the {n} results. Score of <b>{show(p.tokens[j])}</b>
+              <output>{num(shown === n ? p.scores[j] : total)}</output>
+              {shown < n && <small>{shown} of {n} added</small>}
+            </p>
+            {drawing}
           </div>
         </>
       )}

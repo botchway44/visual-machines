@@ -48,7 +48,8 @@ export function ScoreFan({ tokens, values, cards, scores, shares, say, leftTitle
   return (
     <Wires
       leftTitle={leftTitle}
-      besideTitle={beside ? <><b className={css.fanLetter}>{show(tokens[chosen])}</b> card</> : undefined}
+      // a long word has no room over the column; it is lit on the right
+      besideTitle={beside ? show(tokens[chosen]).length > 2 ? 'its card' : <><b className={css.fanLetter}>{show(tokens[chosen])}</b> card</> : undefined}
       rightTitle={rightTitle}
       left={values.map((v, d) => ({ name: `${d + 1}`, value: v, onChange: onValue && ((x: number) => onValue(d, x)) }))}
       beside={beside ? cards[chosen].map((v, d) => ({ name: '×', value: v, onChange: onCard && ((x: number) => onCard(chosen, d, x)) })) : undefined}
@@ -58,6 +59,7 @@ export function ScoreFan({ tokens, values, cards, scores, shares, say, leftTitle
         return { name: show(tokens[j]), value: known ? scores[j] : 0, text: known ? num(scores[j]) : '·' }
       })}
       wires={wires}
+      longest={Math.max(...tokens.map((t) => show(t).length))}
     />
   )
 }

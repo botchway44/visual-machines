@@ -632,7 +632,7 @@
 .root .long [data-now='true'] { background: var(--pg-soft); outline: 1px solid var(--pg-accent); }
 
 /* the drawing follows the letter being tried */
-.fanLetter { font-family: var(--pg-mono); font-size: 0.9375rem; color: var(--pg-accent); }
+.fanLetter { font-family: var(--pg-mono); font-size: 0.9375rem; line-height: 1; color: var(--pg-accent); }
 .wireNode.focused > b { font-size: 1.1rem; font-weight: 700; color: var(--pg-accent); }
 .wireNode.focused > .dial { outline: 2px solid var(--pg-accent); font-weight: 700; }
 .paired .wireTitles { justify-content: flex-start; gap: 0; align-items: flex-end; }

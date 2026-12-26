@@ -178,19 +178,22 @@ const own = (i: number) => `hsl(${(212 + i * 137.5) % 360} 68% 60%)`
 
 /** Two columns of boxes and the lines between them. A thick, strongly coloured line is a big number; blue or grey is its sign.
  *  Point at a box to see only its lines. */
-export function Wires({ left, right, wires, leftTitle, rightTitle, beside, besideTitle, focus, byRow }: {
+export function Wires({ left, right, wires, leftTitle, rightTitle, beside: second, besideTitle, focus, byRow, longest }: {
   left: Node[]
   right: Node[]
   wires: Wire[]
   leftTitle: ReactNode
   rightTitle: string
-  /** a second column next to the left one: what each left number is multiplied with */
+  /** a second column next to the left one: what each left number is multiplied with. Left out where the lines
+   *  would have no room beside it, as with long words on a phone */
   beside?: Node[]
   besideTitle?: ReactNode
   /** the right box whose lines are lit while nothing is pointed at */
   focus?: number
   /** colour each line by the left box it starts at, so that it can be followed */
   byRow?: boolean
+  /** letters in the longest name the right side can come to show, so that the columns stay where they are */
+  longest?: number
 }) {
   const box = useRef<HTMLDivElement>(null)
   const [width, setWidth] = useState(0)
@@ -213,12 +216,13 @@ export function Wires({ left, right, wires, leftTitle, rightTitle, beside, besid
   const y = (n: number, i: number) => ((i + 0.5) * height) / n
   const node = Math.min(120, Math.max(84, width * 0.24))
   // words on the right are given the room to be read whole
-  const end = Math.max(node, Math.min(width * 0.42, 60 + 10 * Math.max(0, ...rights.map((n) => n.name.length))))
+  const end = Math.max(node, Math.min(width * 0.48, 64 + 11 * (longest ?? Math.max(0, ...rights.map((n) => n.name.length)))))
   const top = maxAbs([wires.map((w) => w.weight)])
   const lit = (w: Wire) => (hot ? w[hot.side] === hot.i : focus === undefined || w.to === focus)
   const said = hot ? wires.filter(lit).sort((a, b) => Math.abs(b.weight) - Math.abs(a.weight))[0]?.said : undefined
 
-  const extra = beside ? Math.min(74, node) : 0
+  const beside = width && width - node - end - 74 < 60 ? undefined : second
+  const extra = beside ? 74 : 0
   const column = (list: Node[], side: 'from' | 'to', wide = side === 'to' ? end : node) => {
     const max = maxAbs([list.map((n) => n.value)])
     return (
