@@ -184,6 +184,7 @@ export function Start({ back, learn, scores, guesses, onPick, warn, missing, onG
       <Beside shell={shell} setup={setup} flow={flow} current={null} onGo={onJump}>
       <div className={css.startMain}>
       <Header shell={shell} machine={machine}>{back}</Header>
+      <p className={css.phoneNote}>For the best experience, use a desktop.</p>
       <div className={css.middle}>
         <div ref={area}>
         <TypeBox {...type} />

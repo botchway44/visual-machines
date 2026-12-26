@@ -2,7 +2,8 @@
 // by step, and the change to every weight. The sums are those of recipes/lesson.json and of the course's Python
 // (training/write_and_answer.py), written out on flat lists so that a round is quick.
 
-import { forwardTokens, practiceOf, type Example, type Practice } from './tokens'
+import { pyRandom } from './py-random'
+import { forwardTokens, practiceOf, stagesOf, type Example, type Practice } from './tokens'
 import type { Norm, TokenModel } from './types'
 
 /** a table of numbers, row after row */
@@ -63,24 +64,20 @@ function every(t: Tables): Table[] {
   ]
 }
 
-/** a seeded random number from 0 to 1, so that everyone sees the same start */
-export function seeded(seed: number) {
-  let s = Math.abs(Math.trunc(seed)) % 2147483646 || 1
-  return () => (s = (s * 48271) % 2147483647) / 2147483647
-}
-
-/** The same machine with random weights, the sizes of the course's Python: cards within ±0.5, grids within ±0.3,
- *  and every rescale starting at scale 1, shift 0. */
+/** The same machine with random weights, as the course's Python starts: cards within ±0.5, grids within ±0.3 (or
+ *  the block's "grids"), every rescale at scale 1, shift 0 — and, with the same seed, the very same numbers. */
 export function freshTokens(model: TokenModel, seed: number): TokenModel {
-  const random = seeded(seed)
+  const random = pyRandom(seed)
+  const grids = model.training?.grids ?? 0.3
   const t = tablesOf(model)
-  const fill = (x: Table, size: number) => x.data.forEach((_, i) => (x.data[i] = (2 * random() - 1) * size))
+  const fill = (x: Table, size: number) => x.data.forEach((_, i) => (x.data[i] = random.uniform(-size, size)))
   const reset = (x: Table) => x.data.forEach((_, i) => (x.data[i] = i < x.cols ? 1 : 0))
+  // the order matters: it is the order in which the course's Python makes its tables
   fill(t.cards, 0.5)
   if (t.places) fill(t.places, 0.5)
   fill(t.answers, 0.5)
   for (const b of t.blocks) {
-    for (const g of [b.ask, b.label, b.content, ...(b.think ?? [])]) fill(g, 0.3)
+    for (const g of [b.ask, b.label, b.content, ...(b.think ?? [])]) fill(g, grids)
     b.norms?.forEach(reset)
   }
   if (t.lastNorm) reset(t.lastNorm)
@@ -346,12 +343,30 @@ export type TokenRound = { loss: number; right: number; total: number }
 /** what the last round did to every number: new = old - move */
 export type LastRound = { before: TokenModel; blame: TokenModel; move: TokenModel }
 
-/** A machine being trained. It keeps its own copy of the weights; the machine it was made from is not touched. */
-export function trainer(model: TokenModel) {
+/** which stage the rounds are in (from 0), and how many of its rounds are done */
+export type Where = { stage: number; done: number }
+
+/** how often the last guess of pieces never practised is right */
+export type Score = { name: string; right: number; total: number }
+
+export function scoresOf(model: TokenModel): Score[] {
+  return (model.training?.test ?? []).map((test) => {
+    const pieces = practiceOf(model, test)
+    let right = 0
+    for (let i = 0; i < pieces.count; i++) {
+      const { ids, targets } = pieces.get(i)
+      if (forwardTokens(model, ids).guess === targets[targets.length - 1]) right++
+    }
+    return { name: test.name, right, total: pieces.count }
+  })
+}
+
+/** A machine being trained. It keeps its own copy of the weights; the machine it was made from is not touched.
+ *  A new start goes through the stages; `trained` goes straight on with the last one. */
+export function trainer(model: TokenModel, trained = false) {
   const t = model.training
   if (!t) throw new Error('These weights came without practice, so they cannot be trained.')
-  const practice: Practice = practiceOf(model)
-  const random = seeded(t.seed + 100)
+  const stages = stagesOf(t)
   const w = tablesOf(model)
   const weights = every(w)
   const blameTables = zeroed(model)
@@ -360,35 +375,62 @@ export function trainer(model: TokenModel) {
   const mean = sizes() // Adam: the average of recent blames
   const square = sizes() // Adam: the average of recent blames times themselves
   const before = sizes()
-  let rounds = 0
+  let rounds = 0 // in all
+  let at = trained ? stages.length - 1 : 0
+  let done = 0 // rounds of this stage
+  let since = 0 // rounds since Adam's memory was last emptied
+  let practice: Practice
+  let random: ReturnType<typeof pyRandom>
 
-  /** which pieces this round reads */
+  /** as the course's train(): Adam starts with an empty memory, and the picking starts again */
+  const begin = (part: number) => {
+    since = 0
+    mean.forEach((x) => x.fill(0))
+    square.forEach((x) => x.fill(0))
+    random = pyRandom(t.seed + (at ? stages[at].seed ?? 0 : 0) + part + 100)
+  }
+  const enter = () => {
+    practice = practiceOf(model, stages[at])
+    done = 0
+    begin(0)
+  }
+  enter()
+
+  /** which pieces this round reads: from a long text, places that may come twice; from lines, different ones */
   const pick = () => {
     if (!practice.sampled) return Array.from({ length: practice.count }, (_, i) => practice.get(i))
-    const chosen = new Set<number>()
-    while (chosen.size < Math.min(t.batch, practice.count)) chosen.add(Math.floor(random() * practice.count))
-    return Array.from(chosen, (i) => practice.get(i))
+    const chosen = practice.text ? Array.from({ length: t.batch }, () => random.below(practice.count)) : random.sample(practice.count, t.batch)
+    return chosen.map((i) => practice.get(i))
   }
 
   const round = (): TokenRound => {
+    // the next stage begins with the round after the last one of this stage
+    if (done >= stages[at].rounds && at < stages.length - 1) {
+      at++
+      enter()
+    }
+    const stage = stages[at]
+    if (stage.part && done && done % stage.part === 0 && done < stage.rounds) begin(done / stage.part)
     for (const x of blames) x.data.fill(0)
     const tally = { loss: 0, right: 0, total: 0 }
     for (const example of pick()) addBlame(model, w, blameTables, example, tally)
     const loss = tally.loss / tally.total
     if (!Number.isFinite(loss)) throw new Error('The numbers grew too large. Start again.')
     rounds++
-    const fix1 = 1 - 0.9 ** rounds
-    const fix2 = 1 - 0.999 ** rounds
+    done++
+    since++
+    const fix1 = 1 - 0.9 ** since
+    const fix2 = 1 - 0.999 ** since
     weights.forEach(({ data }, k) => {
       const g = blames[k].data
       before[k].set(data)
       for (let i = 0; i < data.length; i++) {
         g[i] /= tally.total
-        if (t.method === 'plain') data[i] -= t.step * g[i]
+        if (t.method === 'plain') data[i] -= stage.step * g[i]
         else {
           mean[k][i] = 0.9 * mean[k][i] + 0.1 * g[i]
           square[k][i] = 0.999 * square[k][i] + 0.001 * g[i] * g[i]
-          data[i] -= (t.step * (mean[k][i] / fix1)) / (Math.sqrt(square[k][i] / fix2) + 1e-8)
+          data[i] -= (stage.step * (mean[k][i] / fix1)) / (Math.sqrt(square[k][i] / fix2) + 1e-8)
         }
       }
     })
@@ -406,7 +448,9 @@ export function trainer(model: TokenModel) {
     return { before: modelOf(model, old), blame: modelOf(model, blameTables), move: modelOf(model, move) }
   }
 
-  return { round, now, last }
+  const where = (): Where => ({ stage: at, done })
+
+  return { round, now, last, where }
 }
 
 /** What the machine writes from `ids`, always taking its biggest share. */

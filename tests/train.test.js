@@ -5,9 +5,12 @@ const assert = require('node:assert')
 const { readFileSync } = require('node:fs')
 const { join } = require('node:path')
 const { gunzipSync } = require('node:zlib')
+const { createHash } = require('node:crypto')
 const { loadLibrary } = require('../.test-build/library.js')
 const { forwardTokens, practiceOf, validateTokens } = require('../.test-build/tokens.js')
-const { blameOf, freshTokens, seeded, trainer } = require('../.test-build/train-tokens.js')
+const { blameOf, freshTokens, trainer } = require('../.test-build/train-tokens.js')
+const { pyRandom } = require('../.test-build/py-random.js')
+const { courseLines } = require('../.test-build/course-practice.js')
 
 const library = loadLibrary(async (file) => JSON.parse(readFileSync(join(__dirname, '../public/lessons', file), 'utf8')))
 const machines = async () => (await library).tokens
@@ -29,7 +32,7 @@ function measured(model, examples, many) {
   const { blame } = blameOf(model, examples)
   const copy = structuredClone(model)
   const copies = tables(copy)
-  const random = seeded(3)
+  const { random } = pyRandom(3)
   tables(blame).forEach((table, t) => {
     const size = table.length * table[0].length
     const places = size <= many ? [...Array(size).keys()] : Array.from({ length: many }, () => Math.floor(random() * size))
@@ -111,7 +114,8 @@ test("blame and three Adam steps are the course's Python, number by number", asy
     const lesson = (await machines()).find((m) => m.id === python.id)
     // the same pieces, and no others, in every round
     const lines = python.examples.map((e) => e.ids.concat(e.targets.at(-1)).map((id) => lesson.tokens[id]).join(lesson.unit === 'word' ? ' ' : ''))
-    const model = { ...lesson, training: { ...lesson.training, text: undefined, lines, step: python.step, batch: 32 } }
+    const { seed, method, rounds } = lesson.training
+    const model = { ...lesson, training: { seed, method, rounds, lines, step: python.step, batch: 32 } }
     assert.deepStrictEqual(practiceOf(model).get(0), python.examples[0])
     const same = (rows, got, what) => rows.forEach((table, t) => table.forEach((row, r) => row.forEach((v, c) => close(got[t][r][c], v, 1e-8, `${python.id} ${what} ${t} ${r} ${c}`))))
     const first = blameOf(model, python.examples)
@@ -159,7 +163,7 @@ test('practice that does not fit says so', async () => {
   const m = (await machines()).find((x) => x.id === 'attention-who-chased')
   const bad = (training) => validateTokens({ ...m, training: { ...m.training, ...training } })
   assert.match(bad({ lines: ['the cow chased'] }), /no card/)
-  assert.match(bad({ lines: [] }), /"text" or "lines"/)
+  assert.match(bad({ lines: [] }), /"text", "lines" or "make"/)
   assert.match(bad({ lines: ['the'] }), /nothing to guess/)
   assert.match(bad({ lines: ['the cat chased the dog . behind was the cat .'] }), /too long/)
   assert.match(bad({ note: 5 }), /note/)
@@ -168,4 +172,47 @@ test('practice that does not fit says so', async () => {
   assert.match(bad({ batch: 0 }), /batch/)
   assert.strictEqual(validateTokens({ ...m, training: undefined }), null)
   assert.throws(() => trainer({ ...m, training: undefined }), /cannot be trained/)
+})
+
+// ---------- the course's own numbers (training/course_check.py) ----------
+
+const course = JSON.parse(readFileSync(join(__dirname, 'fixtures/course.json'), 'utf8'))
+const digest = (lines) => createHash('sha256').update(lines.join('\n')).digest('hex')
+
+test("the random numbers are Python's", () => {
+  const r = pyRandom(7)
+  assert.deepStrictEqual(Array.from({ length: 700 }, () => r.random()), course.random.random)
+  assert.deepStrictEqual(Array.from({ length: 5 }, () => [1, 2, 15992, 1620].map((n) => r.below(n))).flat(), course.random.below)
+  assert.deepStrictEqual(r.sample(30, 30), course.random.shuffle)
+  assert.deepStrictEqual(r.sample(1620, 32), course.random.sample)
+})
+
+test("the practice made on the page is the course's, line for line", async () => {
+  const all = await machines()
+  const training = (id) => all.find((m) => m.id === id).training
+  const made = (make, window) => courseLines(make, window).map((line) => line.replace('| ', ''))
+  const answer = training('transformer-answer')
+  assert.strictEqual(digest(made(answer.make, 10)), course['pet-practice'].sentences)
+  assert.strictEqual(digest(made({ what: 'pet-questions', count: 1620 }, 10)), course['pet-practice'].questions)
+  assert.strictEqual(digest(made(answer.test[1].make, 10)), course['pet-practice'].new)
+  const write = training('write-and-answer')
+  assert.strictEqual(digest(made(write.make, 18)), course['story-practice'].sentences)
+  assert.strictEqual(digest(made(write.then[1].make, 18)), course['story-practice'].questions)
+  assert.strictEqual(digest(made(training('christmas-messages').make, 16)), course['card-practice'])
+})
+
+test("from random weights, the first rounds of the lessons are the course's, stage after stage", async () => {
+  const rounds = { 'attention-who-chased': [20], 'attention-four-heads': [20], 'transformer-write': [10], 'transformer-answer': [20, 10] }
+  for (const [id, [first, ...then]] of Object.entries(rounds)) {
+    const lesson = (await machines()).find((m) => m.id === id)
+    const t = lesson.training
+    const model = { ...lesson, training: { ...t, rounds: first, then: then.map((n, i) => ({ ...t.then[i], rounds: n })) } }
+    const training = trainer(freshTokens(model, t.seed))
+    for (let i = [first, ...then].reduce((a, b) => a + b); i > 0; i--) training.round()
+    assert.deepStrictEqual(training.where(), { stage: then.length, done: then.at(-1) ?? first }, id)
+    const now = training.now()
+    const got = [now.cards, ...(now.places ? [now.places] : []), now.answers, ...now.blocks.flatMap((b) => [b.ask, b.label, b.content, ...(b.think ?? []), ...(b.norms ?? []).flatMap((n) => [[n.scale], [n.shift]])]), ...(now.lastNorm ? [[now.lastNorm.scale], [now.lastNorm.shift]] : [])]
+    assert.strictEqual(got.length, course[id].length, id)
+    course[id].forEach((row, i) => row.forEach((v, c) => close(got[i][0][c], v, 1e-8, `${id}, table ${i}, number ${c}`)))
+  }
 })

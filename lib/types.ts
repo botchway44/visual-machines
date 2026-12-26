@@ -90,19 +90,40 @@ export type TokenModel = {
   /** its own titles and sentences, in place of the ones in lib/wording/tokens.json */
   wording?: Wording
 }
-/** One round is one change of every weight, after reading `batch` pieces of practice. */
-export type Training = {
-  rounds: number // what the training room suggests
-  seed: number // for its random start, and for which pieces each round reads
-  step: number
-  batch: number
-  /** "plain": new = old - step × blame. "adam": every number's blame is first evened out by its own history. */
-  method: 'plain' | 'adam'
+/** practice too long to write out, made by lib/course-practice.ts the way the course's Python makes it */
+export type Made = { what: string; count?: number; seed?: number; groups?: string[][] }
+/** what is read while training: exactly one of the three */
+export type Pieces = {
   /** one long text: each piece is `window` tokens from a random place, and every place guesses the next one */
   text?: string
   /** separate pieces. Every place guesses the next token; "|" starts the guessing later. A machine where only the
    *  last token asks guesses the last token of the line. */
   lines?: string[]
+  make?: Made
+}
+/** One stage of practice. It begins with Adam's memory empty and the picking of pieces started again. */
+export type Stage = Pieces & {
+  name?: string // a few plain words
+  rounds: number
+  step: number
+  /** every so many rounds, begin again as at the start of a stage, with the next seed */
+  part?: number
+  /** added to the seed for the picking of pieces in this stage */
+  seed?: number
+}
+/** One round is one change of every weight, after reading `batch` pieces of practice. The fields of the first
+ *  stage are here; `then` holds the stages after it. `rounds` of the first stage is what the room suggests when
+ *  there is only one. */
+export type Training = Stage & {
+  seed: number // for its random start, and for which pieces each round reads
+  batch: number
+  /** "plain": new = old - step × blame. "adam": every number's blame is first evened out by its own history. */
+  method: 'plain' | 'adam'
+  then?: Stage[]
+  /** the random start of every grid is within plus and minus this (0.3 when not given) */
+  grids?: number
+  /** pieces that are never practised: how often the last guess of each is right */
+  test?: (Pieces & { name: string })[]
   /** plain words about this practice, such as how it differs from the lesson */
   note?: string
 }

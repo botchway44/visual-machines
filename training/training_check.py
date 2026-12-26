@@ -1,6 +1,6 @@
 # Saves what the course's Python gets for a few steps of training, so that the page's training can be checked
 # against it number by number.  Run:  python3 training/training_check.py
-import gzip, json, os
+import gzip, json, os, random
 import write_and_answer as w
 import practice
 
@@ -57,7 +57,8 @@ def letters(made):
     return [answered(list(text[at:at + 9])) for at in (0, 700, 4000)]
 
 def words(made):
-    lines = made["training"]["lines"]
+    r = random.Random(4)
+    lines = [" ".join(w.plain(r)) for _ in range(600)] + [" ".join(w.question(s, i)) for s in w.practice for i in (0, 1)]
     return [answered(line.split()) for line in (lines[0], lines[-1], lines[-2])]
 
 if __name__ == "__main__":

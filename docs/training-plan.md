@@ -14,7 +14,7 @@ Downloaded models (GPT-2 and the like) are not trained here: too big for a brows
 
 ## In the lesson JSON
 - card machines: `text` (or `questions`), `step`, and `training: { rounds, seed }`
-- transformers: `training: { rounds, seed, step, batch, method, text or lines, note }`. `method` is `plain` or `adam`.
+- transformers: `training: { rounds, seed, step, batch, method, text, lines or make, then, test, note }`. `method` is `plain` or `adam`. `then` holds later stages; `make` names practice built by `lib/course-practice.ts` the way the course's Python builds it. Random starts are Python's own (`lib/py-random.ts`), checked by `training/course_check.py`.
   In a line, `|` marks where the guessing starts. `note` says in plain words how this practice differs from the lesson.
 
 ## Order of building

@@ -3,11 +3,11 @@
 // Watch an attention or transformer machine learn: say how many rounds, and follow the loss, what it writes,
 // its next guess and every weight. The rounds run in a worker.
 
-import { useEffect, useMemo, useRef, useState } from 'react'
-import { practiceOf, readClue } from '@/lib/tokens'
-import type { LastRound, TokenRound } from '@/lib/train-tokens'
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
+import { practiceOf, readClue, stagesOf } from '@/lib/tokens'
+import type { LastRound, Score, TokenRound, Where } from '@/lib/train-tokens'
 import type { TrainAnswer, TrainAsk } from '@/lib/train-messages'
-import type { TokenModel, Training } from '@/lib/types'
+import type { Pieces, TokenModel, Training } from '@/lib/types'
 import { num, percent, show, spoken } from '@/lib/util'
 import css from './lab.module.css'
 import { Numbers } from './parts'
@@ -16,7 +16,7 @@ import { sheets } from './token-weights'
 import { Line } from './train'
 import { Modal } from './walk'
 
-type State = { now: TokenModel; from: TokenModel; rounds: TokenRound[]; left: number; last: LastRound | null; said: number[]; shares: number[] }
+type State = { now: TokenModel; from: TokenModel; rounds: TokenRound[]; left: number; last: LastRound | null; said: number[]; shares: number[]; where: Where | null; fresh: boolean; /** the tests of each stage that has been tested */ scores: Record<number, { done: number; list: Score[] }> }
 
 /** how much practice is shown on the page */
 const SAMPLE = 12
@@ -24,7 +24,8 @@ const SAMPLE = 12
 /** The worker that trains, and what it has said. `start` begins again, `run` asks for rounds. */
 function useTraining(model: TokenModel, ids: number[]) {
   const worker = useRef<Worker | null>(null)
-  const [state, setState] = useState<State>({ now: model, from: model, rounds: [], left: 0, last: null, said: [], shares: [] })
+  const [state, setState] = useState<State>({ now: model, from: model, rounds: [], left: 0, last: null, said: [], shares: [], where: null, fresh: false, scores: {} })
+  const fresh = useRef(false)
   const [wrong, setWrong] = useState('')
   const send = (ask: TrainAsk) => worker.current?.postMessage(ask)
 
@@ -37,13 +38,22 @@ function useTraining(model: TokenModel, ids: number[]) {
         setState((s) => ({ ...s, left: 0 }))
         return
       }
-      const { restarted, rounds, left, now, last, said, shares } = data
-      setState((s) => ({ now, last, left, said, shares, from: restarted ? now : s.from, rounds: restarted ? [] : s.rounds.concat(rounds) }))
+      const { restarted, rounds, left, now, last, said, shares, where, scores } = data
+      setState((s) => {
+        const tested = restarted ? {} : s.scores
+        return {
+          now, last, left, said, shares, where, fresh: fresh.current,
+          from: restarted ? now : s.from,
+          rounds: restarted ? [] : s.rounds.concat(rounds),
+          scores: scores?.length ? { ...tested, [where.stage]: { done: where.done, list: scores } } : tested,
+        }
+      })
     }
     made.onerror = () => {
       setWrong('Training could not be started in this browser.')
       setState((s) => ({ ...s, left: 0 }))
     }
+    fresh.current = false
     made.postMessage({ type: 'start', model, fresh: false, ids } satisfies TrainAsk)
     return () => {
       made.terminate()
@@ -54,7 +64,7 @@ function useTraining(model: TokenModel, ids: number[]) {
   return {
     ...state,
     wrong,
-    start: (fresh: boolean) => { setWrong(''); send({ type: 'start', model, fresh, ids }) },
+    start: (random: boolean) => { setWrong(''); fresh.current = random; send({ type: 'start', model, fresh: random, ids }) },
     run: (rounds: number) => {
       setWrong('')
       setState((s) => ({ ...s, left: rounds }))
@@ -64,31 +74,51 @@ function useTraining(model: TokenModel, ids: number[]) {
   }
 }
 
-/** some pieces of the practice, as words */
-function Sample({ model, training }: { model: TokenModel; training: Training }) {
-  const count = useMemo(() => practiceOf(model).count, [model])
+/** some pieces of the practice of one stage, as words */
+function Sample({ model, pieces }: { model: TokenModel; pieces: Pieces }) {
+  const practice = useMemo(() => practiceOf(model, pieces), [model, pieces])
+  const { count, lines } = practice
+  if (!lines) {
+    return (
+      <>
+        <p className={css.note}>One long text of {pieces.text!.length.toLocaleString('en-US')} letters. It begins:</p>
+        <p className={css.trainPractice}>{pieces.text!.slice(0, 400)}…</p>
+      </>
+    )
+  }
   // taken evenly from the whole list, so that every kind of piece is seen
-  const different = useMemo(() => Array.from(new Set(training.lines)), [training])
+  const different = Array.from(new Set(lines))
   const some = different.length > SAMPLE ? Array.from({ length: SAMPLE }, (_, i) => different[Math.floor((i * different.length) / SAMPLE)]) : different
   return (
-    <details>
+    <>
+      <p className={css.note}>
+        {count.toLocaleString('en-US')} short pieces{different.length < count && `, ${different.length.toLocaleString('en-US')} of them different`}.
+        {some.some((l) => l.includes('|')) && ' The mark | shows where the guessing starts.'}
+        {some.length < different.length ? ` Here are ${some.length} of them:` : ' Here they are:'}
+      </p>
+      <p className={css.trainPractice}>{some.join('\n')}</p>
+    </>
+  )
+}
+
+/** what the machine practises on, stage after stage */
+function Practice({ model, training }: { model: TokenModel; training: Training }) {
+  const [open, setOpen] = useState(false)
+  const stages = useMemo(() => stagesOf(training), [training])
+  return (
+    <details onToggle={(e) => setOpen(e.currentTarget.open)}>
       <summary className={css.note}>What it practises on</summary>
       {training.note && <p className={css.note}>{training.note}</p>}
-      {training.text !== undefined ? (
-        <>
-          <p className={css.note}>One long text of {training.text.length.toLocaleString('en-US')} letters. It begins:</p>
-          <p className={css.trainPractice}>{training.text.slice(0, 400)}…</p>
-        </>
-      ) : (
-        <>
-          <p className={css.note}>
-            {count.toLocaleString('en-US')} short pieces{different.length < count && `, ${different.length.toLocaleString('en-US')} of them different`}.
-            {some.some((l) => l.includes('|')) && ' The mark | shows where the guessing starts.'}
-            {some.length < different.length ? ` Here are ${some.length} of them:` : ' Here they are:'}
-          </p>
-          <p className={css.trainPractice}>{some.join('\n')}</p>
-        </>
-      )}
+      {open && stages.map((stage, i) => (
+        <Fragment key={i}>
+          {stages.length > 1 && (
+            <p className={css.note}>
+              <b>Stage {i + 1}{stage.name ? `: ${stage.name}` : ''}.</b> {stage.rounds.toLocaleString('en-US')} rounds, step size {stage.step}.
+            </p>
+          )}
+          <Sample model={model} pieces={stage} />
+        </Fragment>
+      ))}
     </details>
   )
 }
@@ -103,9 +133,13 @@ export function TokenTrainingRoom({ model, text, onKeep, onClose }: {
   const training = model.training!
   // what it writes and guesses from is the text on the screen
   const ids = useMemo(() => readClue(model, text).ids, [model, text])
-  const { now, from, rounds, left, last, said, shares, wrong, start, run, pause } = useTraining(model, ids)
-  const pieces = useMemo(() => practiceOf(model).count, [model])
-  const [asked, setAsked] = useState(String(training.rounds))
+  const { now, from, rounds, left, last, said, shares, where, fresh, scores, wrong, start, run, pause } = useTraining(model, ids)
+  const stages = useMemo(() => stagesOf(training), [training])
+  const all = stages.reduce((a, s) => a + s.rounds, 0)
+  const stage = stages[where?.stage ?? stages.length - 1]
+  const pieces = useMemo(() => practiceOf(model, stage).count, [model, stage])
+  // what is suggested: from random weights, all the rounds of all the stages; otherwise those of the last stage
+  const [asked, setAsked] = useState(String(stages[stages.length - 1].rounds))
   const [key, setKey] = useState('cards')
   const [change, setChange] = useState(false)
   const [every, setEvery] = useState(false)
@@ -113,7 +147,11 @@ export function TokenTrainingRoom({ model, text, onKeep, onClose }: {
 
   const running = left > 0
   const go = (n: number) => { if (n > 0) run(Math.min(Math.round(n), 100000)) }
-  const restart = (fresh: boolean) => { setCell(null); start(fresh) }
+  const restart = (random: boolean) => {
+    setCell(null)
+    setAsked(String(random ? all : stages[stages.length - 1].rounds))
+    start(random)
+  }
 
   const unit = model.unit
   // a full stop after a full stop means it has nothing more to say
@@ -151,9 +189,15 @@ export function TokenTrainingRoom({ model, text, onKeep, onClose }: {
           In one round the machine reads {training.batch < pieces ? `${training.batch} pieces of its practice` : 'all its practice'},
           works out how wrong each weight made it (the blame), and moves every weight a little.{' '}
           {training.method === 'plain'
-            ? `new = old − ${training.step} × blame.`
-            : `It uses a method called Adam: a weight goes down when its recent blames are mostly above zero, and up when they are mostly below. It moves by ${training.step} in the first round, and usually by less after that.`}
+            ? `new = old − ${stage.step} × blame.`
+            : `It uses a method called Adam: a weight goes down when its recent blames are mostly above zero, and up when they are mostly below. It moves by ${stage.step} in the first round, and usually by less after that.`}
         </p>
+        {stages.length > 1 && (
+          <p className={css.note}>
+            It practises in {stages.length} stages, like the course: {stages.map((s, i) => `${i + 1}. ${s.name ?? 'practice'} (${s.rounds.toLocaleString('en-US')} rounds)`).join('; ')}.
+            {!fresh && ' The machine as it was has been through them, so more rounds go on with the last one. Press “Start from random weights” to go through them all.'}
+          </p>
+        )}
         <div className={css.trainBar}>
           <label>Rounds <input type="number" min={1} max={100000} value={asked} onChange={(e) => setAsked(e.target.value)} /></label>
           {running
@@ -165,7 +209,17 @@ export function TokenTrainingRoom({ model, text, onKeep, onClose }: {
         </div>
         {wrong && <p className={css.warn} role="alert">{wrong}</p>}
 
-        <p className={css.note}>Rounds trained: <b className={css.mono}>{rounds.length}</b></p>
+        <p className={css.note} aria-live="polite">
+          Rounds trained: <b className={css.mono}>{rounds.length.toLocaleString('en-US')}</b>
+          {stages.length > 1 && where && fresh && ` · now in stage ${where.stage + 1}: ${stage.name ?? 'practice'}, ${where.done.toLocaleString('en-US')} of ${stage.rounds.toLocaleString('en-US')}`}
+        </p>
+        {Object.entries(scores).map(([i, { done, list }]) => (
+          <p className={css.note} key={i}>
+            {!fresh ? (rounds.length ? `After ${done.toLocaleString('en-US')} more rounds` : 'As it was') : done === 0 ? 'Before any practice' : `Stage ${Number(i) + 1}, after ${done.toLocaleString('en-US')} rounds`}
+            , on what it never practised:{' '}
+            {list.map((s, n) => <span key={s.name}>{n > 0 && '; '}{s.name} <b className={css.mono}>{percent(s.right / s.total)}</b></span>)}
+          </p>
+        ))}
         {rounds.length > 0 && (
           <>
             <div className={css.trainCharts}>
@@ -181,7 +235,7 @@ export function TokenTrainingRoom({ model, text, onKeep, onClose }: {
           Its biggest shares for the next {unit}:{' '}
           {top.map(({ share, i }, n) => <span key={i}>{n > 0 && ', '}<b className={css.mono}>{show(model.tokens[i])}</b> {percent(share)}</span>)}
         </p>
-        <Sample model={model} training={training} />
+        <Practice model={model} training={training} />
 
         <div className={css.trainBar}>
           <Select label="Table" value={list.indexOf(sheet)} options={list.map((s) => s.name)} onChange={(i) => { setKey(list[i].key); setCell(null) }} />
@@ -191,7 +245,7 @@ export function TokenTrainingRoom({ model, text, onKeep, onClose }: {
         {moved && cell ? (
           <p className={css.trainSum} aria-live="polite">
             {sheet.name}, row {sheet.names[cell.row]}, number {cell.col + 1}, last round:{' '}
-            <b>{num(moved.old, places)} − {training.method === 'plain' ? `${training.step} × ${part(moved.blame)}` : part(moved.move)} = {num(moved.new, places)}</b>
+            <b>{num(moved.old, places)} − {training.method === 'plain' ? `${stage.step} × ${part(moved.blame)}` : part(moved.move)} = {num(moved.new, places)}</b>
             {training.method === 'plain'
               ? ' (old − step × blame = new)'
               : ` (old − move = new). Its blame was ${num(moved.blame, places)}. Adam works out the move from this blame and the ones before it.`}

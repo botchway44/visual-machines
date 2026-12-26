@@ -46,7 +46,9 @@ const TOKEN_SHAPE = `{
   "lastNorm": {scale, shift} or null,
   "training": { "rounds", "seed", "step", "batch",   // not needed
     "method": "plain" or "adam",
-    "text": "..." or "lines": ["...", ...] }
+    "text": "..." or "lines": ["...", ...],
+    "then": [{ "rounds", "step", "text" or "lines" }],   // later stages, not needed
+    "test": [{ "name", "text" or "lines" }] }          // never practised, not needed
 }`
 
 const ONLY_THESE = 'For now only our own .json machines and safetensors or pytorch_model.bin models with a recipe can be used here.'

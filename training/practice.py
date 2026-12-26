@@ -1,57 +1,33 @@
 # Writes the "training" block of every attention and transformer machine: what the training room on the page
-# practises on. Run from anywhere:  python3 training/practice.py [data/big.txt of the course]
-# The letter machines of lessons 9 and 10 practise on the start of the course's long story; without the file
-# given, the text already in the lesson is kept.
+# practises on, following the stages of the course's scripts. Run:
+#     python3 training/practice.py [data/big.txt of the course]
+# The letter machines of lessons 9 and 10 practise on the course's long story, and are tested on its end; without
+# the file given, what is already in the lesson is kept.
 import json, os, random, sys
-from itertools import permutations
-import write_and_answer as w
 import christmas as c
 
 LESSONS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "public", "lessons")
 
-def who_chased():                       # lesson 8: the same 20 pairs as in the course
-    pets = ["cat", "dog", "hen", "pig", "rat", "ant"]
-    pairs = [(a, b) for a in pets for b in pets if a != b]
-    random.Random(1).shuffle(pairs)
-    return ["the %s chased the %s . behind was the %s" % (a, b, a) for a, b in pairs[:20]]
+PETS = ["cat", "dog", "hen", "pig", "rat", "ant"]
 
-def answering():                        # lesson 11: plain sentences, and 150 questions with their answers
-    out = []
-    for owners in permutations(w.NAMES):
-        for pets in permutations(w.PETS, 3):
-            six = " ".join(x for pair in zip(owners, pets) for x in pair)
-            out.append([(six, who, pet) for who, pet in zip(owners, pets)])
-    random.Random(1).shuffle(out)
-    questions = [q for story in out[:540] for q in story]
-    random.Random(2).shuffle(questions)
-    # "|" marks where guessing starts: the story itself is random, so there is nothing to learn in it
-    plain = ["%s . | %s %s%s ." % (six, who, "has " if i % 2 else "", pet) for i, (six, who, pet) in enumerate(questions[:600])]
-    # the course's few examples after much plain text do not carry over in one mix, so there are more here
-    asked = ["%s . %s ? | %s" % q for q in questions[:150]]
-    return plain + asked * 2
+def pairs():                            # lesson 8: the 30 pairs of the course, 20 to practise and 10 kept new
+    all_pairs = [(a, b) for a in PETS for b in PETS if a != b]
+    random.Random(1).shuffle(all_pairs)
+    return all_pairs[:20], all_pairs[20:]
 
-def writing_and_answering():            # lesson 12: sentences, and both questions about every practised story
-    r = random.Random(4)
-    asked = [" ".join(w.question(s, i)) for s in w.practice for i in (0, 1)]
-    return [" ".join(w.plain(r)) for _ in range(600)] + asked
+def chased(a, b):
+    return "the %s chased the %s . behind was the %s" % (a, b, a)
 
-def christmas():                        # lesson 13: greeting cards made of the practised messages
-    r = random.Random(1)
-    cards = []
-    for _ in range(600):
-        words = []
-        while len(words) <= 16:
-            words += r.choice(r.choice(c.GROUPS)).split() + ["."]
-        cards.append(" ".join(words[:17]))
-    return cards
+def block(rounds, step, method="adam", batch=32, seed=1, **practice):
+    return dict(seed=seed, batch=batch, method=method, rounds=rounds, step=step, **practice)
 
-def block(rounds, step, method="adam", batch=32, **practice):
-    return dict(rounds=rounds, seed=1, step=step, batch=batch, method=method, **practice)
+def made(what, **more):
+    """Practice too long to write out: lib/course-practice.ts makes it, with the course's random numbers."""
+    return dict(make=dict(what=what, **more))
+
+SAME = "This is the lesson's practice: %s. It starts from the same random numbers as the course's Python (random start 1)."
 
 def add(story=None):
-    # christmas.py changes the words of write_and_answer, so put them back for lessons 11 and 12
-    w.WORDS = w.NAMES + w.PETS + [".", "?", "has", "a", "the", "sat", "ran", "on", "to", "mat", "bed", "box"]
-    w.word_id, w.WINDOW = {x: i for i, x in enumerate(w.WORDS)}, 18
     for name in sorted(os.listdir(LESSONS)):
         if not name.endswith(".json") or name == "index.json":
             continue
@@ -64,25 +40,42 @@ def add(story=None):
                 continue
             i = m["id"]
             if i == "attention-by-hand":
-                made = block(100, 1.5, "plain", 2, lines=["the c", "cat s"],
-                             note="These are the two questions worked out by hand in the lesson: what comes after \"the \", and after \"cat \". The lesson does not train this machine. There are only two questions, so it can learn both answers almost fully.")
+                made_block = block(100, 1.5, "plain", 2, lines=["the c", "cat s"],
+                    note="These are the two questions worked out by hand in the lesson: what comes after \"the \", and after \"cat \". The lesson does not train this machine; the machine it trains on pet stories is a different one. The step size and the rounds here are chosen for this page. There are only two questions, so it can learn both answers almost fully.")
             elif i == "attention-who-chased":
-                made = block(300, 1.0, "plain", 20, lines=who_chased())
+                practised, new = pairs()
+                made_block = block(300, 1.0, "plain", 20, grids=0.5, lines=[chased(a, b) for a, b in practised],
+                    test=[dict(name="10 new pairs", lines=[chased(a, b) for a, b in new])],
+                    note=SAME % "the same 20 pairs, step size 1.0, 300 rounds")
             elif i in ("attention-four-heads", "transformer-write"):
-                text = open(story).read()[:16000] if story else m["training"]["text"]
-                made = block(500, 0.01, text=text)
+                text = m["training"]["text"]
+                whole = open(story).read() if story else None
+                if whole:
+                    text, test = whole[:16000], [dict(name="new text (the last 4,000 letters), at the last place", text=whole[-4000:])]
+                else:
+                    test = m["training"]["test"]
+                made_block = block(500, 0.01, text=text, test=test,
+                    note=SAME % "the first 16,000 letters of the story file, 32 windows a round, step size 0.01, 500 rounds")
             elif i == "transformer-answer":
-                made = block(2000, 0.005, lines=answering(),
-                             note="This practice is not the same as in the lesson. There, the machine first read only sentences, and then 30 questions with their answers. Here sentences and questions are mixed from the first round, so it gets more questions: 150, each one two times. Nobody can know which owner a sentence will name, so the right guesses stay below 100%.")
+                made_block = block(3000, 0.003, name="much plain text", **made("pet-sentences"),
+                    then=[dict(name="30 questions with their answers", rounds=300, step=0.001, **made("pet-questions", count=30))],
+                    test=[dict(name="new stories: continues \"ann has\"", **made("pet-new-continued")),
+                          dict(name="new stories: answers \"ann ?\"", **made("pet-new-questions"))],
+                    note=SAME % "first 3,000 rounds of plain sentences, then 300 rounds on only 30 questions with their answers")
             elif i == "write-and-answer":
-                made = block(4000, 0.004, lines=writing_and_answering(),
-                             note="The machine as it was read many more sentences, and practised for longer. Here sentences and questions are mixed from the first round. Most sentences can go on in several ways, so the right guesses stay below 100%.")
+                made_block = block(6000, 0.004, seed=4, part=1000, name="sentences", **made("story-sentences", count=12000, seed=4),
+                    then=[dict(name="sentences, with smaller steps", rounds=2000, step=0.0015, part=1000, seed=6, **made("story-sentences", count=12000, seed=4)),
+                          dict(name="questions, with sentences mixed in", rounds=2400, step=0.002, part=400, seed=10, **made("story-questions", seed=4))],
+                    test=[dict(name="answers about stories never read", **made("story-new-questions"))],
+                    note="These are the stages of the script that made this machine (training/write_and_answer.py, random start 4).")
             elif i == "christmas-messages":
-                made = block(1500, 0.006, lines=christmas(),
-                             note="The machine as it was read many more greeting cards, and practised for longer. Nobody can know which message comes next on a card, so the right guesses stay below 100%.")
+                made_cards = made("cards", count=9000, seed=1, groups=c.GROUPS)
+                made_block = block(3600, 0.006, part=600, name="greeting cards", **made_cards,
+                    then=[dict(name="greeting cards, with smaller steps", rounds=2400, step=0.002, part=600, seed=6, **made_cards)],
+                    note="These are the stages of the script that made this machine (training/christmas.py). Nobody can know which message comes next on a card, so the right guesses stay below 100%.")
             else:
                 continue
-            changed = put(changed, i, made)
+            changed = put(changed, i, made_block)
         if changed != source:
             with open(path, "w") as f:
                 f.write(changed)
