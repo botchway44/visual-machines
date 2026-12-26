@@ -21,7 +21,8 @@ export default function Page() {
     <div className="mx-auto max-w-2xl px-4 py-10 leading-relaxed">
       <p><Link href="/" className="underline">← Visual Machines</Link></p>
       <h1 className="mt-6 mb-3 text-3xl font-medium">Bring your own model</h1>
-      <p>For now two kinds of model run in Visual Machines: our own small machines, saved as one <code>.json</code> file, and downloaded models that have a recipe (GPT-2 style ones have one built in). Your files are read in your browser and are not sent anywhere.</p>
+      <p>For now two kinds of model run in Visual Machines: our own small machines, saved as one <code>.json</code> file, and downloaded models that have a recipe (GPT-2 style and GPT-Neo style ones have one built in). Your files are read in your browser and are not sent anywhere.</p>
+      <p className="mt-4">The <b>machine</b> list also has some models <b>ready to try</b>. Picking one shows its licence and size first. If you press fetch, your browser gets its files from huggingface.co, which sees your address as any website does. The original TinyStories models state no licence; they are fetched from their authors’ own pages and are not copied here. Those marked untested have not been seen to run here yet.</p>
 
       <H2>1. One of our machines (.json)</H2>
       <p>The easiest way to get a correct file is to change one of ours:</p>
@@ -46,13 +47,13 @@ export default function Page() {
       <H2>2. A downloaded model (three files)</H2>
       <p>You need these three, and you choose them <b>together</b> in one go:</p>
       <ul className="my-3 list-disc pl-6">
-        <li><code>model.safetensors</code>: the weights, as 32-bit numbers, in one file</li>
+        <li><code>model.safetensors</code> or <code>pytorch_model.bin</code>: the weights, as 32-bit numbers, in one file</li>
         <li><code>tokenizer.json</code>: how text is cut into pieces</li>
         <li><code>config.json</code>: the shape of the model</li>
       </ul>
       <p>Before you download one, open its <code>config.json</code> and check:</p>
       <ul className="my-3 list-disc pl-6">
-        <li><code>model_type</code> is <code>gpt2</code></li>
+        <li><code>model_type</code> is <code>gpt2</code> or <code>gpt_neo</code></li>
         <li><code>activation_function</code> is <code>gelu_new</code>, <code>gelu_pytorch_tanh</code> or <code>gelu</code></li>
         <li>it is small: around 10 million weights (a 40 MB file) is comfortable. Bigger ones are slow, because everything is done on one core of your computer.</li>
       </ul>
@@ -68,7 +69,7 @@ tokenizer.save_pretrained("my-model")`}</Code>
       <H2>What does not run yet</H2>
       <ul className="my-3 list-disc pl-6">
         <li>Llama, Mistral, Qwen, Gemma and others: they need sums the engine does not know yet, such as turning positions</li>
-        <li><code>.gguf</code>, <code>.bin</code> and <code>.pt</code> files</li>
+        <li><code>.gguf</code> and <code>.pt</code> files, and <code>.bin</code> files that hold anything but a plain set of weights</li>
         <li>half-size (16-bit) or compressed weights</li>
         <li>weights split over several files</li>
         <li>tokenizers that are not GPT-2 style (byte-level BPE)</li>

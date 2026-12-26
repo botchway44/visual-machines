@@ -37,14 +37,20 @@ A lesson is data, not code. `index.json` also names the first machine (`start`) 
 
 ## Recipes
 
-A recipe says what to do with a model's grids. The engine (`lib/recipe.ts`) knows these sums: `card`, `place`, `join`, `average`, `rescale`, `grid`, `cut`, `look`, `add`, `copy` and `bend` (GELU or ReLU). A new architecture built from these needs only a JSON file; one that needs a different sum needs that sum added once.
+A recipe says what to do with a model's grids. There are recipes for GPT-2 style and GPT-Neo style models. The engine (`lib/recipe.ts`) knows these sums: `card`, `place`, `join`, `average`, `rescale`, `grid`, `cut`, `look`, `add`, `copy` and `bend` (GELU or ReLU). A new architecture built from these needs only a JSON file; one that needs a different sum needs that sum added once. A recipe can also say that a grid is stored out by in (`turned`), that look scores are not divided (`divide`), and how far back each block looks (`reach`).
 
 ### What uses recipes today, and what does not yet
 
-- Downloaded models (GPT-2 style) run entirely from their recipe.
+- Downloaded models (GPT-2 and GPT-Neo style) run entirely from their recipe.
 - The card machines and the attention and transformer lesson machines make their guesses from a recipe too.
 - The step-by-step walk-through and training of the card machines are still written for card machines.
 - The step-by-step explanations of the lesson machines are written in `lib/tokens.ts`.
+
+## Downloaded model files
+
+Weights are read from `safetensors` or from PyTorch's `pytorch_model.bin`. A `.bin` file is a pickle, which can normally run code; `lib/torch-file.ts` does not run it, and reads only the few instructions a saved set of weights needs.
+
+`public/models.json` lists the models that are ready to try: name, one line, licence, size, pinned Hugging Face revision and file addresses. None of their files are in this repository. The reader's browser fetches them from huggingface.co, after showing the size. To add one, add an entry; `untested` stays `true` until somebody has seen it run here.
 
 ## Releasing
 
