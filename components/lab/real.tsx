@@ -28,7 +28,8 @@ export function RealScreen({ files, onBack }: { files: RealFiles; onBack: () => 
   // when the answer for the newest text is in, write the next piece if asked to
   useEffect(() => {
     if (more <= 0 || !seen || seen.text !== text || seen.extra.length !== extra.length) return
-    if (seen.full) return setMore(0)
+    // full, or the model chose a piece that spells nothing: its way of saying the text has ended
+    if (seen.full || !seen.guesses[0].piece) return setMore(0)
     setMore(more - 1)
     setExtra([...extra, seen.guesses[0].id])
   }, [seen, more])

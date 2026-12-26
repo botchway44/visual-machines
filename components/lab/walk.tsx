@@ -326,7 +326,10 @@ export function Walk({ shell, machine, families, setup, flow, parts, drawer, she
       setPlaying(false)
       return
     }
-    const t = setTimeout(() => go(at + 1), 4500 / speed)
+    const t = setTimeout(() => {
+      if (!stage.current?.getClientRects().length) return setPlaying(false)
+      go(at + 1)
+    }, 4500 / speed)
     return () => clearTimeout(t)
   }, [playing, busy, at, speed, parts.length])
 

@@ -69,8 +69,6 @@
 .swatches .cell { width: 0.75rem; height: 1rem; border-radius: 2px; font-size: 0.625rem !important; }
 .selected { outline: 2px solid var(--color-ink); outline-offset: 0; }
 
-@keyframes pg-flow { to { stroke-dashoffset: -9; } }
-
 .board { margin-top: 0.25rem; font-size: 0.75rem; }
 
 /* ---------- map ---------- */
@@ -159,8 +157,6 @@
   .root button.pick { min-width: 2.75rem; }
   
   
-  
-  
 }
 @media (prefers-reduced-motion: reduce) {
   
@@ -173,8 +169,6 @@
 .code { overflow-x: auto; font-family: var(--pg-mono); font-size: 0.6875rem; border: 1px solid var(--color-line); border-radius: 8px; padding: 0.6rem; }
 .files a { text-decoration: underline; text-underline-offset: 2px; }
 .files code { font-family: var(--pg-mono); font-size: 0.9em; }
-
-/* the site makes every table a shrink-to-fit block; this one should fill its box */
 
 .root .heatRow > span.rowName { width: 3rem; overflow: hidden; }
 
@@ -425,8 +419,6 @@
 .mulTotal output { min-width: 4.5rem; font-family: var(--pg-mono); font-variant-numeric: tabular-nums; font-size: 1.6rem; color: var(--pg-accent); text-align: right; }
 .mulTotal small { min-width: 6.5rem; color: var(--color-muted); font-size: 0.75rem; }
 
-@keyframes pg-meet-down { 50% { transform: translateY(5px); } }
-@keyframes pg-meet-up { 50% { transform: translateY(-5px); } }
 @keyframes pg-appear { from { opacity: 0; transform: scale(0.6); } }
 .mulLetter { border-top: 1px solid var(--color-line); margin-top: 1rem; }
 .mulHead { text-align: center; margin-top: 1.5rem; font-size: 0.875rem; font-weight: 600; }
@@ -460,7 +452,7 @@
 /* The multiplication, packed so that every row of the pool fits on one screen, with each line named. */
 .multiply { --mul-label: 4.2rem; }
 
-@media (max-width: 640px) { .multiply { --mul-label: 2.9rem; }  }
+@media (max-width: 640px) { .multiply { --mul-label: 2.9rem; } }
 /* On a wide screen the letter places sit two by two, so all of them are in view together. */
 
 /* Every card at once: a row for each letter, coloured by how big the number is. */
@@ -479,7 +471,7 @@
 @media (prefers-reduced-motion: reduce) { .allCards tbody tr { animation: none; } }
 .multiply { --mul-label: 6.6rem; }
 
-@media (max-width: 640px) { .multiply { --mul-label: 3.4rem; }  }
+@media (max-width: 640px) { .multiply { --mul-label: 3.4rem; } }
 
 /* The controls of the walk-through: one small glass pill floating over the bottom of the screen. */
 .walkFoot { position: absolute; z-index: 5; left: 50%; bottom: max(0.75rem, env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; align-items: center; gap: 0.15rem; max-width: calc(100vw - 1rem); padding: 0.25rem 0.35rem; border: 1px solid var(--color-line); border-radius: 999px; background: color-mix(in srgb, var(--color-paper) 72%, transparent); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); box-shadow: 0 6px 24px rgb(0 0 0 / 0.18); white-space: nowrap; }

@@ -304,34 +304,6 @@ export function Columns({ title, values, max, mode }: { title: string; values: n
   )
 }
 
-/** The biggest scores as a race. The rows change places when the numbers change. */
-export function Race({ tokens, scores, shares, onPick }: { tokens: string[]; scores: number[]; shares: number[]; onPick?: (j: number) => void }) {
-  const order = tokens.map((_, i) => i).sort((a, b) => scores[b] - scores[a]).slice(0, 7)
-  const low = Math.min(0, ...order.map((j) => scores[j]))
-  const high = Math.max(...order.map((j) => scores[j]), low + 1e-9)
-  return (
-    <div className={css.race} style={{ height: order.length * 34 }} role="list" aria-label="The biggest scores">
-      {[...order].sort((a, b) => a - b).map((j) => (
-        <button
-          key={j}
-          type="button"
-          role="listitem"
-          className={css.lane}
-          style={{ transform: `translateY(${order.indexOf(j) * 34}px)` }}
-          onClick={() => onPick?.(j)}
-          aria-label={`${spoken(tokens[j])}: score ${num(scores[j])}, share ${percent(shares[j])}`}
-        >
-          <b>{show(tokens[j])}</b>
-          <span className={css.track}>
-            <span className={css.grow} style={{ width: `${(4 + (96 * (scores[j] - low)) / (high - low)).toFixed(2)}%`, ...step(order.indexOf(j)) }} />
-          </span>
-          <span><Count value={scores[j]} /></span>
-        </button>
-      ))}
-    </div>
-  )
-}
-
 /** All the shares side by side make one line from 0 to 1. A marker drops on the pick. */
 export function Ruler({ tokens, shares, picked, onPick, drop }: {
   tokens: string[]

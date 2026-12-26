@@ -125,6 +125,7 @@ export function TokenLab({ initial, onCards, families, shell, lesson, onLesson }
       guess={forward.guess}
       answer={answerIndex < 0 ? null : answer}
       change={null}
+      pickNote={`Pick the right ${model.unit} to see how wrong the machine is (the loss). How these machines learn from it is not shown here.`}
       onOpen={() => {
         setDebugging(true)
         focusDebugger()

@@ -50,12 +50,26 @@ export function validateRecipe(json: unknown): string | null {
     for (let i = 0; i < steps.length; i++) {
       const step = steps[i]
       if (!step || !SUMS.includes(step.do)) return `Step ${i + 1} of "${part}" is not one of: ${SUMS.join(', ')}.`
-      if (typeof step.out !== 'string' && !Array.isArray(step.out)) return `Step ${i + 1} of "${part}" needs "out".`
+      const at = `Step ${i + 1} of "${part}" (${step.do})`
+      const text = (v: unknown) => typeof v === 'string' && v !== ''
+      const two = (v: unknown) => Array.isArray(v) && v.length >= 2 && v.every(text)
+      if (step.do === 'cut' ? !two(step.out) : !text(step.out)) return `${at} needs "out": ${step.do === 'cut' ? 'a list of names' : 'a name'}.`
+      if (step.do === 'add' ? !two(step.in) : !['card', 'look'].includes(step.do) && !text(step.in)) return `${at} needs "in": ${step.do === 'add' ? 'two names' : 'a name'}.`
+      if ((step.do === 'grid' || step.do === 'rescale') && !text(step.with)) return `${at} needs "with": the name of the grid.`
+      if ((step.do === 'card' || step.do === 'place') && !text(step.table)) return `${at} needs "table".`
+      if (step.do === 'look' && !(text(step.ask) && text(step.label) && text(step.content))) return `${at} needs "ask", "label" and "content".`
+      if (step.do === 'bend' && !text(step.kind)) return `${at} needs "kind".`
     }
   }
   if (r.start![0]?.do !== 'card' || !r.start![0].table) return 'The first step of "start" must be "card", with a "table".'
   if (typeof r.score?.in !== 'string' || !Array.isArray(r.score.with)) return 'The recipe needs "score": { "in": a list, "with": the grids of answer cards }.'
   return null
+}
+
+/** For downloaded files: scores that are not numbers mean the files are wrong. Our own machines may
+ *  blow up while a reader trains or edits them, and their screens say so themselves. */
+export function checkScores(scores: Float64Array) {
+  if (!scores.every(Number.isFinite)) throw new Error('The sums do not come out as numbers. The files are damaged or do not belong together.')
 }
 
 /** the recipes that come with the lab */
@@ -277,7 +291,6 @@ export function run(machine: Machine, ids: number[], memory: Memory = emptyMemor
   for (let t = 0, at = 0; t < machine.vocab; t++, at += last.length) {
     let sum = 0
     for (let d = 0; d < last.length; d++) sum += answers[at + d] * last[d]
-    if (!Number.isFinite(sum)) throw new Error('The sums do not come out as numbers. The files are damaged or do not belong together.')
     scores[t] = sum
   }
   return { start, blocks, last, scores }

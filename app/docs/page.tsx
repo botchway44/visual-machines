@@ -37,6 +37,7 @@ export default function Page() {
   "alphabet": " thecd",          // one character for each card
   "context": 4,                  // how many letters it reads
   "pooling": "average",          // or "join"
+  "step": 1.5,                   // how big each training step is
   "clue": [[0.1, -0.2], ...],    // one row for each letter
   "answer": [[0.3, 0.4], ...]    // or null: one card does both jobs
 }`}</Code>

@@ -5,6 +5,7 @@ const { readReal } = require('../.test-build/model-files.js')
 const { reader } = require('../.test-build/recipe.js')
 const { session } = require('../.test-build/session.js')
 const { files } = require('./tiny-gpt2.js')
+const { engine } = require('../.test-build/engine.js')
 
 const fresh = () => readReal(...files())
 const whole = (model, text) => {
@@ -80,4 +81,34 @@ test('files that do not belong together say so', () => {
   assert.throws(() => readReal(weights, words, changed({ n_positions: 16 })), /does not agree/)
   assert.throws(() => readReal(weights, words, changed({ n_layer: 1 })), /more than the 1 blocks/)
   assert.throws(() => readReal(weights, words, config, '{"name":"x","drop":"","words":"byte-bpe"}'), /shape/)
+})
+
+test('a tensor the recipe never names is left alone, whatever its type', () => {
+  const [weights, words, config] = files({ extra: { 'transformer.h.0.attn.bias': 'BOOL' } })
+  const model = readReal(weights, words, config)
+  assert.strictEqual(model.weights, fresh().weights)
+})
+
+test('a recipe with a missing part says which', () => {
+  const recipe = require('../lib/recipes/gpt2.json')
+  const broken = (change) => {
+    const copy = structuredClone(recipe)
+    change(copy.block)
+    return () => readReal(...files(), JSON.stringify(copy))
+  }
+  assert.throws(broken((b) => delete b[1].with), /needs "with"/)
+  assert.throws(broken((b) => (b[2].out = 'ask')), /list of names/)
+  assert.throws(broken((b) => (b[5].in = 'x')), /two names/)
+})
+
+test('training with far too big a step ends in numbers that are not numbers, without a crash', () => {
+  const machine = { id: 'm', name: 'm', about: '', alphabet: 'ab', context: 1, pooling: 'average', step: 100000, text: 'abab', clue: [[0.1], [0.2]], answer: [[0.3], [0.1]] }
+  let now = machine
+  for (let i = 0; i < 40; i++) {
+    const round = engine.trainRound(now)
+    if (!Number.isFinite(round.loss)) break
+    now = round.model
+    assert.doesNotThrow(() => engine.forward(now, 'a'))
+  }
+  assert.doesNotThrow(() => engine.forward({ ...machine, clue: [[1e200], [1]], answer: [[1e200], [1]] }, 'a'))
 })

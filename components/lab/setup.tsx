@@ -77,14 +77,12 @@ export function MachinePicker({ model, base, onChoose, onLoad }: Pick<Props, 'mo
       return
     }
     if (!file.name.endsWith('.json')) return setWrong(ONLY_THESE)
-    const got = readWeights(await file.text().catch(() => ''), tokens.length > 0)
+    const got = readWeights(await file.text().catch(() => ''), tokens.length > 0, lessons.flatMap((l) => l.machines.map((m) => m.id)))
     if (typeof got === 'string') return setWrong(got)
     setWrong('')
     setOpen(false)
     button()?.focus()
-    // a changed copy of a lesson's machine is the reader's own, so it gets its own name
-    const taken = lessons.some((l) => l.machines.some((m) => m.id === got.id))
-    onLoad(taken ? { ...got, id: `${got.id}-yours` } : got)
+    onLoad(got)
   }
   const box = useRef<HTMLDivElement>(null)
   const button = () => box.current?.querySelector<HTMLButtonElement>(`.${css.pickerButton}`)

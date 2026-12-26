@@ -1,6 +1,6 @@
 // A GPT-2 small enough to make up in a test: random weights, one byte per piece.
 
-function files({ layers = 2, heads = 2, size = 4, window = 8, dtype = 'F32', model_type = 'gpt2', without } = {}) {
+function files({ layers = 2, heads = 2, size = 4, window = 8, dtype = 'F32', model_type = 'gpt2', without, extra = {} } = {}) {
   let seed = 1
   const random = () => ((seed = (seed * 48271) % 2147483647) / 2147483647 - 0.5)
   const chars = []
@@ -28,6 +28,11 @@ function files({ layers = 2, heads = 2, size = 4, window = 8, dtype = 'F32', mod
     const data = Float32Array.from({ length: shape.reduce((a, n) => a * n, 1) }, random)
     header[`transformer.${name}`] = { dtype, shape, data_offsets: [offset, (offset += data.byteLength)] }
     parts.push(Buffer.from(data.buffer))
+  }
+  // one byte each, in kinds the engine does not read
+  for (const [name, kind] of Object.entries(extra)) {
+    header[name] = { dtype: kind, shape: [4], data_offsets: [offset, (offset += 4)] }
+    parts.push(Buffer.alloc(4))
   }
   const json = Buffer.from(JSON.stringify(header))
   const length = Buffer.alloc(8)

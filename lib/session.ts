@@ -2,7 +2,7 @@
 
 import type { ModelInfo, Reading } from './model-messages'
 import type { Real } from './model-files'
-import { reader, topGuesses } from './recipe'
+import { checkScores, reader, topGuesses } from './recipe'
 
 export function session(model: Real) {
   const machine = reader(model)
@@ -36,6 +36,7 @@ export function session(model: Real) {
       while (read.length < ids.length) {
         if (!(await pause())) return undefined // newer text has arrived
         last = machine.read(ids[read.length])
+        checkScores(last.scores)
         read.push(ids[read.length])
       }
     }

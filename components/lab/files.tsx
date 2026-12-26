@@ -13,7 +13,7 @@ export type AnyModel = Model | TokenModel
 export const uploads: AnyModel[] = []
 
 /** Read a weights file. Gives the machine, which is then listed with the uploads, or says what is wrong with it. */
-export function readWeights(source: string, attention: boolean): AnyModel | string {
+export function readWeights(source: string, attention: boolean, taken: string[]): AnyModel | string {
   let json: unknown
   try {
     json = JSON.parse(source)
@@ -25,7 +25,9 @@ export function readWeights(source: string, attention: boolean): AnyModel | stri
   if (tokens && !attention) return 'This kind of file is not available yet.'
   const problem = tokens ? validateTokens(json) : engine.validate(json)
   if (problem) return problem
-  const mine = json as AnyModel
+  // a changed copy of a lesson's machine is the reader's own, so it gets its own name
+  const given = json as AnyModel
+  const mine = taken.includes(given.id) ? { ...given, id: `${given.id}-yours` } : given
   const had = uploads.findIndex((m) => m.id === mine.id)
   if (had >= 0) uploads.splice(had, 1)
   uploads.push(mine)
@@ -33,7 +35,9 @@ export function readWeights(source: string, attention: boolean): AnyModel | stri
 }
 
 export function Files({ model, onLoad, open }: { model: AnyModel; onLoad: (m: AnyModel) => void; open?: boolean }) {
-  const attention = useLibrary().tokens.length > 0
+  const { lessons, tokens } = useLibrary()
+  const attention = tokens.length > 0
+  const taken = lessons.flatMap((l) => l.machines.map((m) => m.id))
   const [over, setOver] = useState(false)
   // A message belongs to the machine that was on screen (or was just loaded) when it was written.
   const [said, setSaid] = useState({ text: '', about: '' })
@@ -41,7 +45,7 @@ export function Files({ model, onLoad, open }: { model: AnyModel; onLoad: (m: An
   const message = said.about === model.id ? said.text : ''
 
   const load = (source: string) => {
-    const got = readWeights(source, attention)
+    const got = readWeights(source, attention, taken)
     if (typeof got === 'string') return setMessage(got)
     onLoad(got)
     setMessage(`Loaded “${got.name}”.`, got.id)

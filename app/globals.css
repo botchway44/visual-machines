@@ -72,7 +72,7 @@ button:focus-visible {
 }
 
 /* Interaction polish */
-/* Years and dates line up in a column, and don't jitter. */
+/* Numbers line up and don't jitter. */
 .tabular-nums,
 .text-muted {
   font-variant-numeric: tabular-nums;
