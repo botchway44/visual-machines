@@ -24,10 +24,11 @@ function colour(text: string) {
   return out
 }
 
-export function Code({ title, children }: { title: string; children: string }) {
+/** `bare`: inside a box that already has the title. */
+export function Code({ title, bare, children }: { title: string; bare?: boolean; children: string }) {
   return (
     <figure className={css.code}>
-      <figcaption>{title}</figcaption>
+      {!bare && <figcaption>{title}</figcaption>}
       <pre tabIndex={0} aria-label={title}><code>{colour(children)}</code></pre>
     </figure>
   )
