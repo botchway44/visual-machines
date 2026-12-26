@@ -7,6 +7,7 @@ import { AnyModel, Files, GuideLink, readWeights, uploads, useGuide } from './fi
 import { useLibrary } from './library-context'
 import { Architecture } from './architecture'
 import { ModelInfo } from './model-info'
+import { openNewTraining } from './new-training'
 import { megabytes, openReady, ReadyModel, readyModels } from '@/lib/ready'
 import { forgetReal, keptReals, openReal, RealFiles } from '@/lib/real-store'
 import css from './lab.module.css'
@@ -171,6 +172,10 @@ export function MachinePicker({ model, base, onChoose, onLoad }: Pick<Props, 'mo
       />
       {open && (
         <div className={css.pickerList} id="pg-machines" data-scroll>
+          <button type="button" data-option="" className={css.pickerUpload} onClick={() => { setOpen(false); button()?.focus(); openNewTraining() }}>
+            <b>Start a new training</b>
+            <span>Choose the sizes and the text, and watch your own machine learn.</span>
+          </button>
           <GuideLink read={guide} onOpen={openedGuide} className={css.pickerHelp} />
           <button type="button" data-option="" className={css.pickerUpload} aria-disabled={!guide} onClick={() => guide && chooser.current?.click()}>
             <b>Upload your own weights</b>
@@ -179,7 +184,7 @@ export function MachinePicker({ model, base, onChoose, onLoad }: Pick<Props, 'mo
           {wrong && <p className={css.note} role="alert">{wrong}</p>}
           {(uploads.length > 0 || reals.length > 0) && (
             <section data-mine="">
-              <h3>Your uploads</h3>
+              <h3>Your own machines</h3>
               <ul>
                 {reals.map((r) => (
                   <li key={r.name} className={css.pickerReal}>

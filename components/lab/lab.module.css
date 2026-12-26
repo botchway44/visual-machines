@@ -179,7 +179,17 @@
 .root.screen { position: fixed; inset: 0; z-index: 20; width: auto; margin: 0; display: flex; flex-direction: column; background: var(--color-paper); }
 :global(html:has([data-pg-screen])) { overflow: hidden; }
 
+/* very faint dots behind the start screen, gone where the reading happens (drawn by dot-field.tsx) */
+.startMain { position: relative; isolation: isolate; }
+.dots {
+  position: absolute; inset: 0; width: 100%; height: 100%; z-index: -1; pointer-events: none;
+  color: color-mix(in srgb, var(--color-ink) 11%, transparent);
+  -webkit-mask-image: radial-gradient(ellipse 60% 55% at 50% 45%, transparent 35%, #000 100%);
+  mask-image: radial-gradient(ellipse 60% 55% at 50% 45%, transparent 35%, #000 100%);
+}
 .middle { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; justify-content: safe center; width: min(40rem, 100%); margin: 0 auto; padding: 1.5rem 1.25rem; text-align: center; }
+/* lower than the middle, so that the writing line sits where the eye rests */
+@media (min-height: 700px) { .middle { padding-top: clamp(1.5rem, 18vh, 11rem); } }
 .middle .invite { font-size: 1rem; color: var(--color-muted); margin-bottom: 0.75rem; }
 .startBox { text-align: left; border: 0; border-bottom: 2px solid var(--color-line); border-radius: 0; }
 .startBox:focus-within { border-bottom-color: var(--pg-accent); box-shadow: none; }
@@ -653,8 +663,8 @@
 .long tr > th:first-child { width: 3.8rem; font-size: 0.625rem; }
 .root .long .dial { font-size: inherit; letter-spacing: -0.03em; border-width: 0; }
 .long thead th { color: color-mix(in srgb, var(--color-ink) 70%, transparent); }
-/* past 32 numbers each column keeps its width and the line scrolls */
-.root .long table { min-width: min(max(54rem, calc(var(--n, 32) * 1.65rem)), calc(4rem + var(--n, 32) * 3.2rem)); }
+/* past 32 numbers each column is wide enough for its number, and the line scrolls */
+.root .long table { min-width: min(max(54rem, min(calc(54rem + (var(--n, 32) - 32) * 9rem), calc(4.4rem + var(--n, 32) * 2.25rem))), calc(4rem + var(--n, 32) * 3.2rem)); }
 /* the names stay on the left and nothing shows beside them */
 .root .long tr > th:first-child { left: -2px; width: 4.4rem; box-shadow: -4px 0 var(--color-paper); }
 .root .long .results td span { font-size: 0.9em; letter-spacing: -0.05em; }
@@ -836,6 +846,8 @@
 .roundLine { flex: none; padding: 0.15rem 0.75rem 0; text-align: center; font-size: 0.75rem; color: var(--color-muted); }
 .root .roundLine button { min-height: 1.75rem; padding: 0.1rem 0.5rem; background: none; border: 0; color: inherit; font: inherit; cursor: pointer; }
 .root .roundLine button:hover { color: var(--color-ink); }
+.root .roundLine .toEnd { min-height: 2rem; margin-left: 0.4rem; padding: 0.1rem 0.7rem; border: 1px solid var(--color-line); border-radius: 999px; color: var(--pg-accent); }
+.root .roundLine .toEnd:hover { border-color: var(--pg-accent); }
 .trainSetup section { display: grid; justify-items: start; gap: 0.6rem; padding: 0.9rem 0; }
 .trainSetup section + section { border-top: 1px solid var(--color-line); }
 .trainSetup h3 { font-size: 0.875rem; font-weight: 500; }
@@ -880,3 +892,41 @@
 /* a plain list of steps: one line each, not a box in a box */
 .flowBox:has(> .flowTitle:only-child) { margin-bottom: 0.35rem; padding: 0; border-radius: 10px; }
 .root .flowBox > .flowTitle:only-child { min-height: 2.5rem; align-items: center; padding: 0.3rem 0.75rem; background: none; }
+
+/* ========== a new training: the choices, and the machine they make ========== */
+.makeEnd { width: 2.5rem; flex: none; }
+.make { display: grid; gap: 1.5rem 3rem; }
+@media (min-width: 900px) {
+  .make { grid-template-columns: minmax(0, 1fr) 21rem; align-items: start; }
+  .make > aside { position: sticky; top: 0; }
+}
+.root .part > h1:focus { outline: none; }
+.make > div { min-width: 0; }
+.walkStage .make :is(.note, .warn) { text-align: left; margin-inline: 0; max-width: none; }
+.part > .say .link { font-size: inherit; padding: 0; }
+.make section { padding: 0 0 1.4rem; }
+.make h2 { font-size: 0.9375rem; font-weight: 500; margin-bottom: 0.5rem; }
+.make > aside { min-width: 0; border: 1px solid var(--color-line); border-radius: 14px; padding: 1rem; }
+.makePick { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+.root .makePick button { min-width: 2.25rem; min-height: 2.25rem; padding: 0.2rem 0.6rem; border: 1px solid var(--color-line); border-radius: 8px; background: none; font-size: 0.875rem; }
+.root .makePick button:hover { border-color: var(--color-muted); }
+.root .makePick button[aria-pressed='true'] { border-color: var(--pg-accent); background: var(--pg-soft); color: var(--pg-accent); box-shadow: inset 0 0 0 1px var(--pg-accent); }
+.root .makeText { display: block; width: 100%; height: 8rem; overflow-y: auto; margin-top: 0.6rem; padding: 0.6rem 0.75rem; border: 1px solid var(--color-line); border-radius: 10px; background: none; color: var(--color-ink); font-family: var(--pg-mono); font-size: 0.8125rem; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+/* what these machines are not */
+.makeTiny { max-width: 40rem; margin: 0 auto 1.5rem; padding: 0.6rem 0.9rem; border: 1px solid var(--color-line); border-radius: 10px; background: var(--pg-soft); font-size: 0.875rem; text-align: center; }
+/* 16px, or a phone zooms in when it is touched */
+.root textarea.makeText { resize: vertical; min-height: 8rem; font-size: 1rem; }
+.makeDrawing { margin-bottom: 0.75rem; }
+.makeDrawing > p { font-size: 0.75rem; color: var(--color-muted); margin: 0.6rem 0 0.3rem; }
+.makeClues, .makeAnswer { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 2.6rem); }
+.makeClues { gap: 0.3rem; }
+.makeClues b { display: block; text-align: center; font-family: var(--pg-mono); font-weight: 500; line-height: 1.7; }
+.makeClues .makeCells, .makeAnswer { border: 1px solid var(--color-line); border-radius: 5px; }
+.makeAnswer { width: fit-content; max-width: 100%; border-color: var(--pg-accent); }
+.makeCells { display: grid; grid-template-columns: repeat(4, 1fr); gap: 2px; padding: 3px; }
+.makeCells i { height: 0.5rem; border-radius: 1.5px; background: color-mix(in srgb, var(--pg-accent) 45%, transparent); }
+.makeSum { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 0.75rem; padding: 0.3rem 0; font-size: 0.8125rem; border-top: 1px solid var(--color-line); }
+.makeSum span { color: var(--color-muted); }
+.makeSum b { font-family: var(--pg-mono); font-weight: 400; font-variant-numeric: tabular-nums; }
+.makeTotal b { font-weight: 600; }
+.root .makeGo { width: 100%; min-height: 2.75rem; font-size: 0.9375rem; margin-top: 0.4rem; }

@@ -5,6 +5,9 @@ import { CardMap } from './card-map'
 import { cardParts } from './card-parts'
 import { ArchitectureButton } from './diagram-button'
 import { cardFlow } from './flow'
+import { NewTrainingButton } from './new-training'
+import { firstWords, madeHere } from '@/lib/new-machine'
+import { uploads } from './files'
 import { MachinePicker, Setup } from './setup'
 import { Editor } from './stage'
 import { Change, Debugger } from './debugger'
@@ -21,20 +24,25 @@ import css from './lab.module.css'
 
 // Start with the trained 8-number machine, and invite the reader to a 2-number one later.
 
+/** the round each machine of the reader's own has been trained to */
+const learned = new Map<string, number>()
+
 type Props = {
   /** a file that was loaded while the other family was on screen */
   initial: Model | null
+  /** `initial` was just made by the reader: open its training at once */
+  fresh?: boolean
   onOther: (model: TokenModel) => void
   shell: Shell
   /** a lesson's machine of the other family was chosen */
   onLesson: (id: string) => void
 }
 
-export function CardLab({ initial, onOther, shell, onLesson }: Props) {
+export function CardLab({ initial, fresh, onOther, shell, onLesson }: Props) {
   const { cards, lessons, series, start: first } = useLibrary()
   const [model, setModel] = useState<Model>(initial ?? first)
   const [base, setBase] = useState<Model>(initial ?? first) // what "reset" goes back to
-  const [text, setText] = useState('the ')
+  const [text, setText] = useState(fresh && initial?.text ? firstWords(initial.text) : 'the ')
   const [hover, setHover] = useState<number | null>(null)
   const [selected, setSelected] = useState<Cell | null>(null)
   const [debugging, setDebugging] = useState(false)
@@ -44,7 +52,7 @@ export function CardLab({ initial, onOther, shell, onLesson }: Props) {
   const [training, setTraining] = useState(false)
   const [rounds, setRounds] = useState<Round[]>([])
   const [trainError, setTrainError] = useState('')
-  const [room, setRoom] = useState(false) // the training room is open
+  const [room, setRoom] = useState(!!fresh) // the training room is open
   const [ready, setReady] = useState(false)
 
   const clue = useMemo(() => makeClue(model, text), [model, text])
@@ -156,6 +164,12 @@ export function CardLab({ initial, onOther, shell, onLesson }: Props) {
     )
   }
 
+
+  /** the list has the reader's own machine as it was last trained */
+  const keepMade = (trained: Model) => {
+    const at = uploads.findIndex((m) => m.id === trained.id)
+    if (at >= 0 && madeHere(trained.id)) uploads[at] = trained
+  }
 
   const reset = () => {
     setTraining(false)
@@ -276,6 +290,7 @@ export function CardLab({ initial, onOther, shell, onLesson }: Props) {
     <>
       <ArchitectureButton model={model}>
         {trainable && <button type="button" onClick={() => setRoom(true)}>Watch it train</button>}
+        <NewTrainingButton />
       </ArchitectureButton>
       {lesson?.href && series && (
         <p className={css.note}>
@@ -290,8 +305,17 @@ export function CardLab({ initial, onOther, shell, onLesson }: Props) {
       <TrainWalk
         model={model}
         text={clue.letters}
-        onKeep={(trained) => { if (!('kind' in trained)) setModel(trained); setRoom(false) }}
-        onClose={() => setRoom(false)}
+        onKeep={(trained) => { if (!('kind' in trained)) { setModel(trained); keepMade(trained) } setRoom(false) }}
+        onClose={(left) => {
+          // a machine the reader made comes back as they left it, not as random as it began; an earlier round
+          // that was only looked at again does not undo a later one
+          if (left && !('kind' in left.trained) && madeHere(left.trained.id) && (!left.random || left.round >= (learned.get(left.trained.id) ?? 0))) {
+            if (left.random) learned.set(left.trained.id, left.round)
+            setModel(left.trained)
+            keepMade(left.trained)
+          }
+          setRoom(false)
+        }}
       />
     )
   }

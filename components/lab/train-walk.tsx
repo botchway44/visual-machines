@@ -103,7 +103,8 @@ export function TrainWalk({ model, text, onKeep, onClose }: {
   /** the text its writing begins with */
   text: string
   onKeep: (trained: Model | TokenModel) => void
-  onClose: () => void
+  /** with the machine as it was after the round on the screen, if there is one */
+  onClose: (left?: { trained: Model | TokenModel; round: number; random: boolean }) => void
 }) {
   const training = isToken(model) ? model.training! : null
   const stages = useMemo(() => (training ? stagesOf(training) : []), [training])
@@ -151,6 +152,13 @@ export function TrainWalk({ model, text, onKeep, onClose }: {
     setQuick(whole)
     setBrief(one)
   }
+  const toEnd = () => {
+    setPlaying(false)
+    setQuick(true)
+    setPart(0)
+    goRound(total)
+    setSetup(false)
+  }
   const restart = (to: boolean) => {
     if (to === random) return
     setPlaying(false)
@@ -176,7 +184,7 @@ export function TrainWalk({ model, text, onKeep, onClose }: {
         wait: 1100,
         body: (
           <Quick data={data!}>
-            <p className={css.note}>One question, “{cards.nameOf(at)}”: loss {num(cards.questions[at].loss / cards.questions[at].times, 4)} before this round, {num(lossAfter(cards, at), 4)} after.</p>
+            <p className={css.note}>Loss for “{cards.nameOf(at)}”: {num(cards.questions[at].loss / cards.questions[at].times, 4)} → {num(lossAfter(cards, at), 4)}</p>
             <BeforeAfter show={cards} g={at} />
             <WeightChoice show={cards} picks={picks} />
             <CalcView quiet calc={cards.change(weight.set, weight.row, weight.col)} />
@@ -213,9 +221,10 @@ export function TrainWalk({ model, text, onKeep, onClose }: {
   }
   if (!parts.length) parts = [{ key: 'wait', title: 'Getting ready', say: 'Working out the first round.', body: null }]
 
+  const leave = () => onClose(data ? { trained: data.kind === 'card' ? data.after : data.shown.after, round: data.round, random } : undefined)
   const at = Math.min(part, parts.length - 1)
   const shell: Shell = {
-    view: 'walk', setView: () => onClose(), part: at, setPart, drawer, setDrawer, setup, setSetup,
+    view: 'walk', setView: leave, part: at, setPart, drawer, setDrawer, setup, setSetup,
     flow, setFlow, flowWidth, setFlowWidth,
   }
   const stage = data?.kind === 'token' && stages.length > 1 && random ? stages[data.stage] : null
@@ -252,7 +261,7 @@ export function TrainWalk({ model, text, onKeep, onClose }: {
                 <NumberBox label="Last round" value={total} onChange={(n) => { const to = Math.max(1, Math.min(100000, n)); setLast(to); if (round > to) goRound(to) }} />
               </label>
             </div>
-            <button type="button" className={css.btn} disabled={round >= total && quick} onClick={() => { setPlaying(false); setQuick(true); setPart(0); goRound(total); setSetup(false) }}>Jump to the end</button>
+            <button type="button" className={css.btn} disabled={round >= total && quick} onClick={toEnd}>Jump to the end</button>
             {stage && data?.kind === 'token' && <p className={css.note}>Practice stage {data.stage + 1} of {stages.length}: {stage.name ?? 'practice'}.</p>}
             {note && <p className={css.note}>{note}</p>}
           </section>
@@ -298,7 +307,7 @@ export function TrainWalk({ model, text, onKeep, onClose }: {
       }}
       head={
         <header className={css.trainHead}>
-          <button type="button" className={css.back} aria-label="Back to typing" title="Back to typing" onClick={onClose}>
+          <button type="button" className={css.back} aria-label="Back to typing" title="Back to typing" onClick={leave}>
             <svg width="10" height="16" viewBox="0 0 10 16" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M8 2 2 8l6 6" /></svg>
           </button>
           <p>Watch {model.name} train</p>
@@ -310,6 +319,7 @@ export function TrainWalk({ model, text, onKeep, onClose }: {
           <button type="button" aria-haspopup="dialog" title="Choose the round and the start" onClick={() => setSetup(true)}>
             Round {round.toLocaleString('en-US')} of {total.toLocaleString('en-US')}, from {random ? 'random weights' : 'the machine as it is'}
           </button>
+          {round < total && <button type="button" className={css.toEnd} onClick={toEnd}>Jump to the end</button>}
           <p role="status">{note}</p>
         </div>
       }

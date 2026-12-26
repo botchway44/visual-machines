@@ -8,6 +8,7 @@ import { ArchitectureButton } from './diagram-button'
 import { TokenWeights } from './token-weights'
 import { tokenParts } from './token-parts'
 import { tokenFlow } from './flow'
+import { NewTrainingButton } from './new-training'
 import { useLibrary } from './library-context'
 import { MachinePicker, Setup } from './setup'
 import { TrainWalk } from './train-walk'
@@ -223,6 +224,7 @@ export function TokenLab({ initial, onCards, shell, lesson, onLesson }: Props) {
         learn={
           <ArchitectureButton model={model}>
             {model.training && <button type="button" onClick={() => setRoom(true)}>Watch it train</button>}
+            <NewTrainingButton />
           </ArchitectureButton>
         }
         onJump={(key) => {

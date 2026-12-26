@@ -1,9 +1,12 @@
 'use client'
 
 import dynamic from 'next/dynamic'
-import { ReactNode, useEffect, useState } from 'react'
+import { ReactNode, useEffect, useRef, useState } from 'react'
 import { Library, loadLibrary } from '@/lib/library'
 import { CardLab } from './card-lab'
+import { uploads } from './files'
+import { NEW_TRAINING, NewTraining, usualDraft } from './new-training'
+import { madeId, newMachine } from '@/lib/new-machine'
 import type { RealFiles } from '@/lib/real-store'
 import type { ReadyModel } from '@/lib/ready'
 import { LibraryContext } from './library-context'
@@ -62,6 +65,11 @@ function Screens({ library }: { library: Library }) {
   const [lesson, setLesson] = useState<string | null>(null) // a machine asked for from the other family
   const [real, setReal] = useState<RealFiles | null>(null) // a downloaded GPT-2 model the reader handed over
   const [ready, setReady] = useState<ReadyModel | null>(null) // one from the ready list, not fetched yet
+  const [making, setMaking] = useState(false) // choosing the sizes and the text of a new machine
+  const [draft, setDraft] = useState(usualDraft) // the choices, kept for the next time
+  const [fresh, setFresh] = useState(0) // the machine in `card` was just made: its training opens at once
+  const made = useRef(0)
+  const before = useRef<HTMLElement | null>(null) // where the keyboard was
   const shell: Shell = { view, setView, part, setPart, drawer, setDrawer, setup, setSetup, flow, setFlow, flowWidth, setFlowWidth }
 
   useEffect(() => {
@@ -74,10 +82,13 @@ function Screens({ library }: { library: Library }) {
     const open = (e: Event) => { setReady(null); setReal((e as CustomEvent<RealFiles>).detail) }
     const offer = (e: Event) => setReady((e as CustomEvent<ReadyModel>).detail)
     window.addEventListener('pg-real', open)
+    const make = () => { before.current = document.activeElement as HTMLElement | null; setMaking(true) }
     window.addEventListener('pg-ready', offer)
+    window.addEventListener(NEW_TRAINING, make)
     return () => {
       window.removeEventListener('pg-real', open)
       window.removeEventListener('pg-ready', offer)
+      window.removeEventListener(NEW_TRAINING, make)
     }
   }, [])
 
@@ -85,6 +96,7 @@ function Screens({ library }: { library: Library }) {
     setCard(null)
     setToken(null)
     setLesson(null)
+    setFresh(0)
     window.history.replaceState(window.history.state, '', window.location.pathname)
     setPart(0)
     setFamily(next)
@@ -97,10 +109,28 @@ function Screens({ library }: { library: Library }) {
     else setCard(library.cards.find((m) => m.id === id) ?? null)
   }
 
+  const start: Parameters<typeof NewTraining>[0]['onStart'] = (choices) => {
+    // a number that is not taken by a machine already in the list
+    let n = made.current + 1
+    while (uploads.some((m) => m.id === madeId(n))) n++
+    made.current = n
+    const machine = newMachine(choices, n)
+    uploads.push(machine)
+    show('cards')
+    setView('start')
+    setSetup(false)
+    setDrawer(false)
+    setCard(machine)
+    setFresh(n)
+    setMaking(false)
+  }
+
   const screen = family === 'cards' || tokens.length === 0 ? (
     <CardLab
+      key={fresh}
       shell={shell}
       initial={card}
+      fresh={fresh > 0}
       onLesson={(id) => other('tokens', id)}
       onOther={(m) => {
         setToken(m)
@@ -114,6 +144,7 @@ function Screens({ library }: { library: Library }) {
       lesson={lesson}
       onLesson={(id) => other('cards', id)}
       onCards={(m) => {
+        setFresh(0)
         setCard(m)
         setFamily('cards')
       }}
@@ -125,7 +156,15 @@ function Screens({ library }: { library: Library }) {
       {ready && <ReadyScreen key={ready.name} model={ready} onBack={() => setReady(null)} />}
       {real && <RealScreen key={real.name} files={real} onBack={() => setReal(null)} />}
       {/* hidden, not removed, so changed weights and training are still there on the way back */}
-      <div style={{ display: real || ready ? 'none' : 'contents' }}>{screen}</div>
+      {making && (
+        <NewTraining
+          draft={draft}
+          onDraft={setDraft}
+          onStart={start}
+          onBack={() => { setMaking(false); requestAnimationFrame(() => before.current?.focus()) }}
+        />
+      )}
+      <div style={{ display: real || ready || making ? 'none' : 'contents' }}>{screen}</div>
     </>
   )
 }
