@@ -2,6 +2,8 @@
 // the same numbers as the articles' Python (checked by tests/articles.mjs).
 
 import { cardMachine, run as runRecipe } from './recipe'
+import { wording } from './wording'
+import defaults from './wording/cards.json'
 import type { Engine, Forward, Model, Step, Value } from './types'
 
 export type Question = { clue: string; answer: string }
@@ -372,6 +374,15 @@ function words(model: Model) {
     key: (j: number) => (abc[j] === ' ' ? 'space' : abc[j] === '\n' ? 'newline' : abc[j]),
     clueCard: one ? 'card' : 'clue card',
     answerCard: one ? 'card' : 'answer card',
+    say: wording(defaults, model.wording, {
+      card: one ? 'card' : 'clue card',
+      Card: one ? 'Card' : 'Clue card',
+      answerCard: one ? 'card' : 'answer card',
+      aCard: one ? 'a card' : 'an answer card',
+      size: model.clue[0].length,
+      numberWord: model.clue[0].length === 1 ? 'number' : 'numbers',
+      count: abc.length,
+    }),
     answerWord: one ? 'card' : 'answer\\ card',
     answerTable: (one ? 'clue' : 'answer') as 'clue' | 'answer',
     perLetter: (values: number[]): Value[] => values.map((value, j) => ({ label: letterName(abc[j]), value })),
@@ -380,19 +391,19 @@ function words(model: Model) {
 
 /** The update steps, from the blame on every card (for one-card models all of it is in clueBlame). */
 function updateSteps(model: Model, clueBlame: number[][], answerBlame: number[][] | null, inClue: number[]): Step[] {
-  const { one, letters, name, key } = words(model)
+  const { one, letters, name, key, say } = words(model)
   const step = model.step
   const changeCard = (id: string, title: string, table: 'clue' | 'answer', j: number, old: number[], b: number[]): Step => {
     const next = old.map((x, d) => x - step * b[d])
     return {
       id, phase: 'update', title, letter: j,
-      explain: 'Every number moves a little, against its blame.',
+      explain: say('calc.change.explain'),
       formula: '\\text{new} = \\text{old} - \\text{step size} \\times \\text{blame}',
       result: numbered(next),
       refs: [{ table, row: j, cols: range(old.length) }],
       children: next.map((value, d): Step => ({
-        id: `${id}/${d}`, phase: 'update', title: `${title}, number ${d + 1}`,
-        explain: b[d] > 0 ? 'The blame is above 0, so the number goes down.' : b[d] < 0 ? 'The blame is below 0, so the number goes up.' : 'There is no blame, so the number stays.',
+        id: `${id}/${d}`, phase: 'update', title: say('calc.change-number.title', { title, number: d + 1 }),
+        explain: say(`calc.change-number.explain.${b[d] > 0 ? 'down' : b[d] < 0 ? 'up' : 'stay'}`),
         formula: '\\text{new} = \\text{old} - \\text{step size} \\times \\text{blame}',
         numbers: `${br(old[d])} - ${num(step)} \\times ${br(b[d])} = ${num(value)}`,
         result: [{ label: `number ${d + 1}`, value }], letter: j,
@@ -402,21 +413,21 @@ function updateSteps(model: Model, clueBlame: number[][], answerBlame: number[][
   }
   if (one)
     return [{
-      id: 'update/card', phase: 'update', title: 'Change the cards',
-      explain: 'Every card with blame changes.',
-      children: letters.map((_, j) => changeCard(`update/card/${key(j)}`, `Card of ${name(j)}`, 'clue', j, model.clue[j], clueBlame[j])),
+      id: 'update/card', phase: 'update', title: say('calc.change-cards.title'),
+      explain: say('calc.change-cards.explain'),
+      children: letters.map((_, j) => changeCard(`update/card/${key(j)}`, say('calc.change-card.title', { letter: name(j) }), 'clue', j, model.clue[j], clueBlame[j])),
     }]
   return [
     {
-      id: 'update/answer', phase: 'update', title: 'Change the answer cards',
-      explain: 'Every letter was scored, so every answer card changes.',
-      children: letters.map((_, j) => changeCard(`update/answer/${key(j)}`, `Answer card of ${name(j)}`, 'answer', j, model.answer![j], answerBlame![j])),
+      id: 'update/answer', phase: 'update', title: say('calc.change-answers.title'),
+      explain: say('calc.change-answers.explain'),
+      children: letters.map((_, j) => changeCard(`update/answer/${key(j)}`, say('calc.change-answer.title', { letter: name(j) }), 'answer', j, model.answer![j], answerBlame![j])),
     },
     {
-      id: 'update/clue', phase: 'update', title: 'Change the clue cards',
-      explain: 'Only the letters in a clue have blame on their clue cards. The other clue cards stay the same.',
+      id: 'update/clue', phase: 'update', title: say('calc.change-clues.title'),
+      explain: say('calc.change-clues.explain'),
       // The ids count places in this list, so they do not depend on which letters were typed.
-      children: inClue.map((j, k) => changeCard(`update/clue/${k}`, `Clue card of ${name(j)}`, 'clue', j, model.clue[j], clueBlame[j])),
+      children: inClue.map((j, k) => changeCard(`update/clue/${k}`, say('calc.change-clue.title', { letter: name(j) }), 'clue', j, model.clue[j], clueBlame[j])),
     },
   ]
 }
@@ -425,7 +436,7 @@ function build(model: Model, typed: string, answer?: string) {
   const { clue, filler } = prepareClue(model, typed)
   const ids = idsOf(model, clue)
   const r = run(model, ids)
-  const { abc, one, letters, name, key, clueCard, answerCard, answerWord, answerTable, perLetter } = words(model)
+  const { abc, one, letters, name, key, clueCard, answerWord, answerTable, perLetter, say } = words(model)
   const cards = answerCards(model)
   const size = model.clue[0].length
   const width = r.pool.length
@@ -438,8 +449,9 @@ function build(model: Model, typed: string, answer?: string) {
   const first = y >= 0 && y !== g ? [g, y] : [g]
   const order = first.concat(range(abc.length).filter((j) => first.indexOf(j) < 0))
   const isFiller = (p: number) => p < filler
-  const summary = (id: string, phase: Step['phase'], title: string, explain: string, result: Value[], refs?: Ref[]): Step =>
-    ({ id, phase, title, explain, result, refs })
+  /** a step that shows many numbers at once; `about` names its words */
+  const summary = (id: string, phase: Step['phase'], about: string, result: Value[], refs?: Ref[]): Step =>
+    ({ id, phase, title: say(`calc.${about}.title`, { width }), explain: say(`calc.${about}.explain`), result, refs })
   const best = range(abc.length)
     .sort((a, b) => r.shares[b] - r.shares[a] || a - b)
     .slice(0, 5)
@@ -448,15 +460,15 @@ function build(model: Model, typed: string, answer?: string) {
 
   // IDs
   steps.push({
-    id: 'ids', phase: 'ids', title: 'Turn the letters into IDs',
+    id: 'ids', phase: 'ids', title: say('calc.ids.title'),
     explain: filler
-      ? `The computer works with numbers. Every letter has an ID. The clue was short, so ${filler} filler ${filler === 1 ? 'space was' : 'spaces were'} added in front.`
-      : 'The computer works with numbers. Every letter has an ID: its place in the list of letters, starting at 0.',
+      ? say('calc.ids.explain.filler', { filler, spacesWere: filler === 1 ? 'space was' : 'spaces were' })
+      : say('calc.ids.explain'),
     formula: '\\text{ID} = \\text{place of the letter in the list, counting from } 0',
     result: ids.map((id) => ({ label: name(id), value: id })),
     children: ids.map((id, p): Step => ({
-      id: `ids/${p}`, phase: 'ids', title: `ID of letter ${p + 1}: ${name(id)}${isFiller(p) ? ' (filler)' : ''}`,
-      explain: isFiller(p) ? 'This space was not typed. It fills an empty place.' : `${name(id)} is at place ${id} in the list, so its ID is ${id}.`,
+      id: `ids/${p}`, phase: 'ids', title: say(`calc.id.title${isFiller(p) ? '.filler' : ''}`, { place: p + 1, letter: name(id) }),
+      explain: isFiller(p) ? say('calc.id.explain.filler') : say('calc.id.explain', { letter: name(id), id }),
       numbers: `\\text{ID}(${tex(abc[id])}) = ${id}`,
       result: [{ label: name(id), value: id }], letter: id,
     })),
@@ -464,13 +476,13 @@ function build(model: Model, typed: string, answer?: string) {
 
   // cards
   steps.push({
-    id: 'cards', phase: 'cards', title: `Take the ${clueCard}s`,
-    explain: `Every letter has a ${clueCard} with ${size} ${size === 1 ? 'number' : 'numbers'} on it. We take the ${clueCard} of every letter in the clue.`,
+    id: 'cards', phase: 'cards', title: say('calc.cards.title'),
+    explain: say('calc.cards.explain'),
     formula: `\\text{${clueCard} of a letter} = \\text{row number ID of the table}`,
     refs: ids.map((id): Ref => ({ table: 'clue', row: id, cols: range(size) })),
     children: ids.map((id, p): Step => ({
-      id: `cards/${p}`, phase: 'cards', title: `${one ? 'Card' : 'Clue card'} of letter ${p + 1}: ${name(id)}${isFiller(p) ? ' (filler)' : ''}`,
-      explain: `The ID ${id} tells us which card to take.`,
+      id: `cards/${p}`, phase: 'cards', title: say(`calc.card.title${isFiller(p) ? '.filler' : ''}`, { place: p + 1, letter: name(id) }),
+      explain: say('calc.card.explain', { id }),
       numbers: `\\text{${clueCard}}(${tex(abc[id])}) = ${vector(model.clue[id])}`,
       result: numbered(model.clue[id]), letter: id,
       refs: [{ table: 'clue', row: id, cols: range(size) }],
@@ -484,8 +496,8 @@ function build(model: Model, typed: string, answer?: string) {
       const p = Math.floor(d / size)
       const at = d - p * size
       return {
-        id: `pool/${d}`, phase: 'pool', title: `Pool number ${d + 1}`,
-        explain: `This is number ${at + 1} on the ${clueCard} of letter ${p + 1}, ${name(ids[p])}. We copy it.`,
+        id: `pool/${d}`, phase: 'pool', title: say('calc.pool-number.title', { number: d + 1 }),
+        explain: say('calc.pool-number.explain.join', { at: at + 1, place: p + 1, letter: name(ids[p]) }),
         formula: `\\text{pool}_{${d + 1}} = \\text{number ${at + 1} on the card of letter ${p + 1}}`,
         numbers: `\\text{pool}_{${d + 1}} = ${num(value)}`,
         result: [{ label: `pool ${d + 1}`, value }], letter: ids[p],
@@ -493,20 +505,18 @@ function build(model: Model, typed: string, answer?: string) {
       }
     }
     return {
-      id: `pool/${d}`, phase: 'pool', title: `Pool number ${d + 1}`,
-      explain: `Take number ${d + 1} from every ${clueCard} of the clue, add them, and divide by ${n}.`,
+      id: `pool/${d}`, phase: 'pool', title: say('calc.pool-number.title', { number: d + 1 }),
+      explain: say('calc.pool-number.explain.average', { number: d + 1, read: n }),
       formula: `\\text{pool}_{${d + 1}} = \\dfrac{\\text{sum of number ${d + 1} on the ${n} cards}}{${n}}`,
       numbers: longSum(`\\text{pool}_{${d + 1}}`, ids.map((id) => br(model.clue[id][d])), num(value), 4, n),
       result: [{ label: `pool ${d + 1}`, value }],
       refs: ids.map((id): Ref => ({ table: 'clue', row: id, cols: [d] })).concat({ table: 'pool', cols: [d] }),
     }
   })
-  if (width > 8) poolSteps.unshift(summary('pool/all', 'pool', `All ${width} pool numbers`, 'The whole pool at a glance.', numbered(r.pool), poolRefs))
+  if (width > 8) poolSteps.unshift(summary('pool/all', 'pool', 'pool-all', numbered(r.pool), poolRefs))
   steps.push({
-    id: 'pool', phase: 'pool', title: 'Make the pool',
-    explain: join
-      ? `We put the cards next to each other, first letter first. The pool has ${n} × ${size} = ${width} numbers, and it keeps the order of the letters.`
-      : `We average the cards, number by number. The pool has ${width} numbers. The order of the letters is lost.`,
+    id: 'pool', phase: 'pool', title: say('calc.pool.title'),
+    explain: say(`calc.pool.explain.${join ? 'join' : 'average'}`, { read: n, width }),
     formula: join
       ? '\\text{pool} = [\\, \\text{card}_1,\\; \\text{card}_2,\\; \\dots \\,]'
       : '\\text{pool}_i = \\dfrac{\\text{card}_{1,i} + \\text{card}_{2,i} + \\dots + \\text{card}_{n,i}}{n}',
@@ -520,34 +530,34 @@ function build(model: Model, typed: string, answer?: string) {
     const products = card.map((w, d) => w * r.pool[d])
     const refs: Ref[] = [{ table: answerTable, row: j, cols: range(width) }, { table: 'pool', cols: range(width) }, { table: 'score', row: j }]
     const multiply = products.map((value, d): Step => ({
-      id: `score/${key(j)}/${d}`, phase: 'scores', title: `Score of ${name(j)}: multiply number ${d + 1}`,
-      explain: `Number ${d + 1} on the ${answerCard} of ${name(j)}, times pool number ${d + 1}.`,
+      id: `score/${key(j)}/${d}`, phase: 'scores', title: say('calc.multiply.title', { letter: name(j), number: d + 1 }),
+      explain: say('calc.multiply.explain', { letter: name(j), number: d + 1 }),
       formula: `\\text{${answerWord}}_{${d + 1}} \\times \\text{pool}_{${d + 1}}`,
       numbers: `${br(card[d])} \\times ${br(r.pool[d])} = ${num(value)}`,
       result: [{ label: `product ${d + 1}`, value }], letter: j,
       refs: [{ table: answerTable, row: j, cols: [d] }, { table: 'pool', cols: [d] }],
     }))
     multiply.push({
-      id: `score/${key(j)}/sum`, phase: 'scores', title: `Score of ${name(j)}: add the results`,
-      explain: `Add all ${width} results. This is the score.`,
+      id: `score/${key(j)}/sum`, phase: 'scores', title: say('calc.add.title', { letter: name(j) }),
+      explain: say('calc.add.explain', { width }),
       numbers: longSum('\\text{score}', products.map(br), num(r.scores[j])),
       result: [{ label: `score of ${name(j)}`, value: r.scores[j] }], letter: j,
       refs: [{ table: 'score', row: j }],
     })
     return {
-      id: `score/${key(j)}`, phase: 'scores', title: `Score of ${name(j)}`,
-      explain: `A big score means the machine thinks ${name(j)} fits well after this clue.`,
+      id: `score/${key(j)}`, phase: 'scores', title: say('calc.score.title', { letter: name(j) }),
+      explain: say('calc.score.explain', { letter: name(j) }),
       formula: `\\text{score} = ${pattern(`\\text{${answerWord}}`, '\\text{pool}', width)}`,
       numbers: longSum(`\\text{score}(${tex(abc[j])})`, card.map((w, d) => `${br(w)} \\times ${br(r.pool[d])}`), num(r.scores[j]), 2),
       result: [{ label: `score of ${name(j)}`, value: r.scores[j] }], letter: j, refs, children: multiply,
     }
   })
   steps.push({
-    id: 'scores', phase: 'scores', title: 'Give every letter a score',
-    explain: `Every letter has ${one ? 'a card' : 'an answer card'}. We multiply it with the pool, number by number, and add the results.`,
+    id: 'scores', phase: 'scores', title: say('calc.scores.title'),
+    explain: say('calc.scores.explain'),
     formula: `\\text{score} = ${pattern(`\\text{${answerWord}}`, '\\text{pool}', width)}`,
     result: perLetter(r.scores),
-    children: [summary('scores/all', 'scores', `All ${abc.length} scores`, 'Every score at a glance. The next steps work them out one by one.', perLetter(r.scores))].concat(scoreSteps),
+    children: [summary('scores/all', 'scores', 'scores-all', perLetter(r.scores))].concat(scoreSteps),
   })
 
   // shares
@@ -558,37 +568,37 @@ function build(model: Model, typed: string, answer?: string) {
   const total = r.total * scale
   const eName = shifted ? 'e^{\\text{score} - \\text{biggest score}}' : 'e^{\\text{score}}'
   const power = (j: number) => (shifted ? `${num(r.scores[j])} - ${br(r.top)}` : num(r.scores[j]))
-  const shiftNote = shifted ? ' The scores are big, so we first take the biggest score away from each one. This keeps the numbers small. The shares stay the same.' : ''
+  const note = shifted ? ` ${say('calc.shares.shifted')}` : ''
   steps.push({
-    id: 'shares', phase: 'shares', title: 'Turn the scores into shares',
-    explain: `A share tells how likely a letter is. All the shares together make 1, which is 100%.${shiftNote}`,
+    id: 'shares', phase: 'shares', title: say('calc.shares.title'),
+    explain: say('calc.shares.explain', { note }),
     formula: `\\text{share} = \\dfrac{${eName}}{\\text{total of all } ${eName}}`,
     result: perLetter(r.shares),
     children: [
       {
-        id: 'shares/exp', phase: 'shares', title: 'Raise e to every score',
-        explain: `e is a fixed number, about 2.718. e to the power of a number is always above 0.${shiftNote}`,
+        id: 'shares/exp', phase: 'shares', title: say('calc.powers.title'),
+        explain: say('calc.powers.explain', { note }),
         formula: eName, result: perLetter(e),
-        children: [summary('exp/all', 'shares', 'All the results', 'Every result at a glance.', perLetter(e))].concat(order.map((j): Step => ({
-          id: `exp/${key(j)}`, phase: 'shares', title: `e to the score of ${name(j)}`,
-          explain: `Use the score of ${name(j)} as the power of e.`,
+        children: [summary('exp/all', 'shares', 'powers-all', perLetter(e))].concat(order.map((j): Step => ({
+          id: `exp/${key(j)}`, phase: 'shares', title: say('calc.power.title', { letter: name(j) }),
+          explain: say('calc.power.explain', { letter: name(j) }),
           formula: eName, numbers: `e^{${power(j)}} = ${num(e[j])}`,
           result: [{ label: name(j), value: e[j] }], letter: j, refs: [{ table: 'score', row: j }],
         }))),
       },
       {
-        id: 'shares/total', phase: 'shares', title: 'Add them to get the total',
-        explain: `Add the ${abc.length} numbers from the step before.`,
+        id: 'shares/total', phase: 'shares', title: say('calc.total.title'),
+        explain: say('calc.total.explain'),
         numbers: longSum('\\text{total}', e.map(num), num(total)),
         result: [{ label: 'total', value: total }],
       },
       {
-        id: 'shares/each', phase: 'shares', title: 'Divide each one by the total',
-        explain: 'This gives the share of every letter.',
+        id: 'shares/each', phase: 'shares', title: say('calc.divide.title'),
+        explain: say('calc.divide.explain'),
         formula: `\\text{share} = ${eName} \\div \\text{total}`, result: perLetter(r.shares),
-        children: [summary('share/all', 'shares', `All ${abc.length} shares`, 'Every share at a glance.', perLetter(r.shares))].concat(order.map((j): Step => ({
-          id: `share/${key(j)}`, phase: 'shares', title: `Share of ${name(j)}`,
-          explain: `The share of ${name(j)} is its part of the total.`,
+        children: [summary('share/all', 'shares', 'shares-all', perLetter(r.shares))].concat(order.map((j): Step => ({
+          id: `share/${key(j)}`, phase: 'shares', title: say('calc.share.title', { letter: name(j) }),
+          explain: say('calc.share.explain', { letter: name(j) }),
           formula: `\\text{share} = ${eName} \\div \\text{total}`,
           numbers: `${num(e[j])} \\div ${num(total)} = ${num(r.shares[j])} = ${percent(r.shares[j])}`,
           result: [{ label: name(j), value: r.shares[j] }], letter: j, refs: [{ table: 'share', row: j }],
@@ -599,8 +609,8 @@ function build(model: Model, typed: string, answer?: string) {
 
   // guess
   steps.push({
-    id: 'guess', phase: 'guess', title: `The guess: ${name(g)}`,
-    explain: `${name(g)} has the biggest share, so it is the guess for the next letter.`,
+    id: 'guess', phase: 'guess', title: say('calc.guess.title', { letter: name(g) }),
+    explain: say('calc.guess.explain', { letter: name(g) }),
     formula: '\\text{guess} = \\text{the letter with the biggest share}',
     numbers: `\\text{guess} = ${tex(abc[g])} \\quad (${percent(r.shares[g])})`,
     result: best, letter: g, refs: [{ table: 'share', row: g }],
@@ -611,8 +621,8 @@ function build(model: Model, typed: string, answer?: string) {
   // loss
   const loss = lossOf(r, y)
   steps.push({
-    id: 'loss', phase: 'loss', title: 'The loss: how wrong was the guess?',
-    explain: `The right letter is ${name(y)}. We only look at its share. A small share gives a big loss.`,
+    id: 'loss', phase: 'loss', title: say('calc.loss.title'),
+    explain: say('calc.loss.explain', { letter: name(y) }),
     formula: '\\text{loss} = -\\ln(\\text{share of the right letter})',
     numbers: `-\\ln(${num(r.shares[y])}) = ${num(loss)}`,
     result: [{ label: 'loss', value: loss }], letter: y, refs: [{ table: 'share', row: y }],
@@ -636,38 +646,36 @@ function build(model: Model, typed: string, answer?: string) {
   const poolBlameSteps = poolBlame.map((value, d): Step => {
     const part = (j: number) => blame[j] * cards[j][d]
     const parts = order.map((j): Step => ({
-      id: `poolblame/${d}/${key(j)}`, phase: 'blame', title: `Pool number ${d + 1}: the part from ${name(j)}`,
-      explain: `The blame of ${name(j)} times number ${d + 1} on its ${answerCard}.`,
+      id: `poolblame/${d}/${key(j)}`, phase: 'blame', title: say('calc.pool-part.title', { number: d + 1, letter: name(j) }),
+      explain: say('calc.pool-part.explain', { number: d + 1, letter: name(j) }),
       numbers: `${br(blame[j])} \\times ${br(cards[j][d])} = ${num(part(j))}`,
       result: [{ label: name(j), value: part(j) }], letter: j,
       refs: [{ table: 'blame', row: j }, { table: answerTable, row: j, cols: [d] }],
     }))
     parts.push({
-      id: `poolblame/${d}/sum`, phase: 'blame', title: `Pool number ${d + 1}: add the parts`,
-      explain: `Add the ${abc.length} parts.`,
+      id: `poolblame/${d}/sum`, phase: 'blame', title: say('calc.pool-parts.title', { number: d + 1 }),
+      explain: say('calc.pool-parts.explain'),
       numbers: longSum(`\\text{pool blame}_{${d + 1}}`, letters.map((_, j) => br(part(j))), num(value)),
       result: [{ label: `pool blame ${d + 1}`, value }], refs: [{ table: 'blame', cols: [d] }],
     })
     return {
-      id: `poolblame/${d}`, phase: 'blame', title: `Blame of pool number ${d + 1}`,
-      explain: `Every letter sends a part: its blame times number ${d + 1} on its card. Then we add.`,
+      id: `poolblame/${d}`, phase: 'blame', title: say('calc.pool-blame-number.title', { number: d + 1 }),
+      explain: say('calc.pool-blame-number.explain', { number: d + 1 }),
       numbers: longSum(`\\text{pool blame}_{${d + 1}}`, letters.map((_, j) => `${br(blame[j])} \\times ${br(cards[j][d])}`), num(value), 2),
       result: [{ label: `pool blame ${d + 1}`, value }], refs: [{ table: 'blame', cols: [d] }], children: parts,
     }
   })
-  if (width > 8) poolBlameSteps.unshift(summary('poolblame/all', 'blame', `All ${width} pool blame numbers`, 'The blame of the whole pool at a glance.', numbered(poolBlame)))
+  if (width > 8) poolBlameSteps.unshift(summary('poolblame/all', 'blame', 'pool-blame-all', numbered(poolBlame)))
 
   const blameChildren: Step[] = [
     {
-      id: 'blame/letters', phase: 'blame', title: 'Blame of every letter',
-      explain: 'Blame is share minus what the share should be. The right letter should have 1. All other letters should have 0.',
+      id: 'blame/letters', phase: 'blame', title: say('calc.blame-letters.title'),
+      explain: say('calc.blame-letters.explain'),
       formula: '\\text{blame} = \\text{share} - \\text{should have}',
       result: perLetter(blame),
-      children: [summary('blame/letter/all', 'blame', 'All the blame numbers', 'The blame of every letter at a glance.', perLetter(blame))].concat(order.map((j): Step => ({
-        id: `blame/letter/${key(j)}`, phase: 'blame', title: `Blame of ${name(j)}`,
-        explain: j === y
-          ? `${name(j)} is the right letter, so it should have 1. Its blame is below 0: its score should go up.`
-          : `${name(j)} is not the right letter, so it should have 0. Its blame is its share: its score should go down.`,
+      children: [summary('blame/letter/all', 'blame', 'blame-letters-all', perLetter(blame))].concat(order.map((j): Step => ({
+        id: `blame/letter/${key(j)}`, phase: 'blame', title: say('calc.blame-letter.title', { letter: name(j) }),
+        explain: say(`calc.blame-letter.explain.${j === y ? 'right' : 'wrong'}`, { letter: name(j) }),
         formula: '\\text{blame} = \\text{share} - \\text{should have}',
         numbers: `${num(r.shares[j])} - ${j === y ? 1 : 0} = ${num(blame[j])}`,
         result: [{ label: name(j), value: blame[j] }], letter: j,
@@ -675,19 +683,19 @@ function build(model: Model, typed: string, answer?: string) {
       }))),
     },
     {
-      id: 'blame/way1', phase: 'blame', title: `Way 1: blame for the ${answerCard}s`,
-      explain: `Each ${answerCard} was used to score its own letter. Its blame is the blame of the letter times the pool.`,
+      id: 'blame/way1', phase: 'blame', title: say('calc.way1.title'),
+      explain: say('calc.way1.explain'),
       formula: '\\text{Way 1}_i = \\text{blame of the letter} \\times \\text{pool}_i',
-      children: [summary('way1/all', 'blame', `Way 1 for all ${abc.length} letters`, 'Open a letter to see its numbers. The guess comes first.', perLetter(blame))].concat(order.map((j): Step => ({
-        id: `way1/${key(j)}`, phase: 'blame', title: `Way 1 for ${name(j)}`,
-        explain: `Multiply the blame of ${name(j)} with every pool number.`,
+      children: [summary('way1/all', 'blame', 'way1-all', perLetter(blame))].concat(order.map((j): Step => ({
+        id: `way1/${key(j)}`, phase: 'blame', title: say('calc.way1-letter.title', { letter: name(j) }),
+        explain: say('calc.way1-letter.explain', { letter: name(j) }),
         formula: '\\text{Way 1}_i = \\text{blame} \\times \\text{pool}_i',
         numbers: `\\begin{aligned} \\text{Way 1}(${tex(abc[j])}) &= ${br(blame[j])} \\times ${vector(r.pool)} \\\\ &= ${vector(way1[j])} \\end{aligned}`,
         result: numbered(way1[j]), letter: j,
         refs: [{ table: 'blame', row: j }, { table: 'pool', cols: range(width) }, { table: answerTable, row: j, cols: range(width) }],
         children: way1[j].map((value, d): Step => ({
-          id: `way1/${key(j)}/${d}`, phase: 'blame', title: `Way 1 for ${name(j)}, number ${d + 1}`,
-          explain: `The blame of ${name(j)} times pool number ${d + 1}.`,
+          id: `way1/${key(j)}/${d}`, phase: 'blame', title: say('calc.way1-number.title', { letter: name(j), number: d + 1 }),
+          explain: say('calc.way1-number.explain', { letter: name(j), number: d + 1 }),
           numbers: `${br(blame[j])} \\times ${br(r.pool[d])} = ${num(value)}`,
           result: [{ label: `number ${d + 1}`, value }], letter: j,
           refs: [{ table: 'pool', cols: [d] }, { table: answerTable, row: j, cols: [d] }],
@@ -695,29 +703,27 @@ function build(model: Model, typed: string, answer?: string) {
       }))),
     },
     {
-      id: 'blame/pool', phase: 'blame', title: 'Blame of the pool',
-      explain: `Every letter was scored with the pool, so every letter sends blame back to the pool. We use the ${answerCard}s as they were before any change.`,
+      id: 'blame/pool', phase: 'blame', title: say('calc.pool-blame.title'),
+      explain: say('calc.pool-blame.explain'),
       formula: '\\begin{aligned} \\text{pool blame}_i &= \\text{blame}_1 \\times \\text{card}_{1,i} + \\text{blame}_2 \\times \\text{card}_{2,i} \\\\ &\\quad + \\dots \\text{ (one part for every letter)} \\end{aligned}',
       numbers: `\\text{pool blame} = ${vector(poolBlame)}`,
       result: numbered(poolBlame), refs: [{ table: 'blame', cols: range(width) }],
       children: poolBlameSteps,
     },
     {
-      id: 'blame/way2', phase: 'blame', title: `Way 2: blame for the ${clueCard}s`,
-      explain: join
-        ? `Each ${clueCard} filled its own places in the pool. It gets the pool blame of exactly those places.`
-        : `Each ${clueCard} was one part of ${n} in the average. It gets the pool blame divided by ${n}.`,
+      id: 'blame/way2', phase: 'blame', title: say('calc.way2.title'),
+      explain: say(`calc.way2.explain.${join ? 'join' : 'average'}`, { read: n }),
       formula: join
         ? '\\text{Way 2} = \\text{pool blame at the places of this card}'
         : `\\text{Way 2}_i = \\text{pool blame}_i \\div ${n}`,
       children: ids.map((id, p): Step => ({
-        id: `way2/${p}`, phase: 'blame', title: `Way 2 for letter ${p + 1}: ${name(id)}`,
-        explain: join ? `This card filled pool numbers ${p * size + 1} to ${(p + 1) * size}.` : `Divide the pool blame by ${n}.`,
+        id: `way2/${p}`, phase: 'blame', title: say('calc.way2-letter.title', { place: p + 1, letter: name(id) }),
+        explain: say(`calc.way2-letter.explain.${join ? 'join' : 'average'}`, { from: p * size + 1, to: (p + 1) * size, read: n }),
         numbers: `\\text{Way 2}(${tex(abc[id])}) = ${vector(way2[p])}`,
         result: numbered(way2[p]), letter: id, refs: [{ table: 'clue', row: id, cols: range(size) }],
         children: way2[p].map((value, d): Step => ({
-          id: `way2/${p}/${d}`, phase: 'blame', title: `Way 2 for ${name(id)}, number ${d + 1}`,
-          explain: join ? `Copy the blame of pool number ${p * size + d + 1}.` : `Pool blame number ${d + 1} divided by ${n}.`,
+          id: `way2/${p}/${d}`, phase: 'blame', title: say('calc.way2-number.title', { letter: name(id), number: d + 1 }),
+          explain: say(`calc.way2-number.explain.${join ? 'join' : 'average'}`, { from: p * size + d + 1, number: d + 1, read: n }),
           numbers: join ? `\\text{pool blame}_{${p * size + d + 1}} = ${num(value)}` : `${br(poolBlame[d])} \\div ${n} = ${num(value)}`,
           result: [{ label: `number ${d + 1}`, value }], letter: id,
           refs: [{ table: 'blame', cols: [join ? p * size + d : d] }, { table: 'clue', row: id, cols: [d] }],
@@ -727,14 +733,14 @@ function build(model: Model, typed: string, answer?: string) {
   ]
   if (one)
     blameChildren.push({
-      id: 'blame/both', phase: 'blame', title: 'One card, two jobs: add both ways',
-      explain: 'Here one card does both jobs. So its blame is Way 1 plus Way 2. A letter that is not in the clue only has Way 1. A letter that is twice in the clue gets Way 2 twice.',
+      id: 'blame/both', phase: 'blame', title: say('calc.both.title'),
+      explain: say('calc.both.explain'),
       formula: '\\text{card blame} = \\text{Way 1} + \\text{Way 2}',
       children: order.map((j): Step => {
         const times = ids.filter((id) => id === j).length
         return {
-          id: `both/${key(j)}`, phase: 'blame', title: `All the blame on the card of ${name(j)}`,
-          explain: times ? `${name(j)} is in the clue, so we add Way 1 and Way 2.` : `${name(j)} is not in the clue, so only Way 1 counts.`,
+          id: `both/${key(j)}`, phase: 'blame', title: say('calc.both-letter.title', { letter: name(j) }),
+          explain: say(`calc.both-letter.explain.${times ? 'in' : 'out'}`, { letter: name(j) }),
           formula: '\\text{card blame}_i = \\text{Way 1}_i + \\text{Way 2}_i',
           numbers: `\\begin{aligned} ${clueBlame[j]
             .map((value, d) => `\\text{number ${d + 1}} &: ${br(way1[j][d])} + ${br(value - way1[j][d])} = ${num(value)}`)
@@ -745,8 +751,8 @@ function build(model: Model, typed: string, answer?: string) {
       }),
     })
   steps.push({
-    id: 'blame', phase: 'blame', title: 'Blame: which way should each number move?',
-    explain: 'We walk backwards from the loss. Blame tells us how each number made the loss bigger or smaller.',
+    id: 'blame', phase: 'blame', title: say('calc.blame.title'),
+    explain: say('calc.blame.explain'),
     children: blameChildren,
   })
 
@@ -756,7 +762,7 @@ function build(model: Model, typed: string, answer?: string) {
 function trace(model: Model, clue: string, answer?: string): Step[] {
   const t = build(model, clue, answer || undefined)
   if (!t.clueBlame) return t.steps
-  const { name } = words(model)
+  const { name, say } = words(model)
   const y = t.y
   const updates = updateSteps(model, t.clueBlame, t.answerBlame, t.inClue!)
   const next = (blame: number[][], cards: number[][]) => cards.map((card, j) => card.map((x, d) => x - model.step * blame[j][d]))
@@ -766,16 +772,16 @@ function trace(model: Model, clue: string, answer?: string): Step[] {
   )
   const newLoss = lossOf(after, y)
   updates.push({
-    id: 'update/check', phase: 'update', title: 'Guess again with the new numbers',
-    explain: `We run the same clue again. The share of ${name(y)} was ${(100 * t.r.shares[y]).toFixed(1)}%. Now it is ${(100 * after.shares[y]).toFixed(1)}%.`,
+    id: 'update/check', phase: 'update', title: say('calc.check.title'),
+    explain: say('calc.check.explain', { letter: name(y), before: (100 * t.r.shares[y]).toFixed(1), after: (100 * after.shares[y]).toFixed(1) }),
     formula: '\\text{loss} = -\\ln(\\text{share of the right letter})',
     numbers: `\\begin{aligned} \\text{share} &: ${percent(t.r.shares[y])} \\rightarrow ${percent(after.shares[y])} \\\\ \\text{loss} &: ${num(t.loss)} \\rightarrow ${num(newLoss)} \\end{aligned}`,
     result: [{ label: `new share of ${name(y)}`, value: after.shares[y] }, { label: 'new loss', value: newLoss }],
     letter: y,
   })
   return t.steps.concat({
-    id: 'update', phase: 'update', title: 'Change the numbers',
-    explain: 'Here we learn from this one question only. A training round uses the average blame of all questions.',
+    id: 'update', phase: 'update', title: say('calc.update.title'),
+    explain: say('calc.update.explain'),
     formula: '\\text{new} = \\text{old} - \\text{step size} \\times \\text{blame}',
     numbers: `\\text{step size} = ${num(model.step)}`,
     children: updates,
@@ -788,7 +794,7 @@ export function traceQuestions(model: Model): Step[] {
   const questions = model.questions
   if (!questions || questions.length > LIMITS.traced)
     throw new Error(`This needs a model with 1 to ${LIMITS.traced} practice questions.`)
-  const { one, letters, name, key } = words(model)
+  const { one, letters, name, key, say } = words(model)
   const prefix = (s: Step, p: string): Step => ({ ...s, id: p + s.id, children: s.children?.map((c) => prefix(c, p)) })
   const show = (s: string) => s.replace(/ /g, '␣').replace(/\n/g, '↵')
   const traced = questions.map((q) => build(model, q.clue, q.answer))
@@ -796,16 +802,16 @@ export function traceQuestions(model: Model): Step[] {
   const size = model.clue[0].length
 
   const steps = traced.map((t, k): Step => ({
-    id: `q/${k}`, phase: 'loss', title: `Question ${k + 1}: ${show(t.clue)} → ${show(questions[k].answer)}`,
-    explain: 'Guess, loss and blame for this question. No card changes yet.',
+    id: `q/${k}`, phase: 'loss', title: say('calc.question.title', { number: k + 1, clue: show(t.clue), answer: show(questions[k].answer) }),
+    explain: say('calc.question.explain'),
     result: [{ label: 'loss', value: t.loss }], letter: t.y,
     children: t.steps.map((s) => prefix(s, `q/${k}/`)),
   }))
 
   const loss = traced.reduce((sum, t) => sum + t.loss, 0) / count
   steps.push({
-    id: 'batch/loss', phase: 'loss', title: 'The average loss',
-    explain: `Add the loss of every question and divide by ${count}.`,
+    id: 'batch/loss', phase: 'loss', title: say('calc.average-loss.title'),
+    explain: say('calc.average-loss.explain', { questions: count }),
     numbers: longSum('\\text{average loss}', traced.map((t) => num(t.loss)), num(loss), 4, count),
     result: [{ label: 'average loss', value: loss }],
   })
@@ -819,10 +825,10 @@ export function traceQuestions(model: Model): Step[] {
 
   const averaged = (id: string, title: string, table: 'clue' | 'answer', result: number[][], pick: (t: ReturnType<typeof build>) => number[][]): Step => ({
     id, phase: 'blame', title,
-    explain: `For every number: add the blame from every question, then divide by ${count}.`,
+    explain: say('calc.average.explain', { questions: count }),
     children: letters.map((_, j): Step => ({
-      id: `${id}/${key(j)}`, phase: 'blame', title: `${title}: ${name(j)}`, letter: j,
-      explain: 'A question that did not use this card gives 0.',
+      id: `${id}/${key(j)}`, phase: 'blame', title: say('calc.average-letter.title', { title, letter: name(j) }), letter: j,
+      explain: say('calc.average-letter.explain'),
       numbers: `\\begin{aligned} ${result[j]
         .map((value, d) => `\\text{number ${d + 1}} &: ( ${traced.map((t) => br(pick(t)[j][d])).join(' + ')} ) \\div ${count} = ${num(value)}`)
         .join(' \\\\ ')} \\end{aligned}`,
@@ -830,11 +836,11 @@ export function traceQuestions(model: Model): Step[] {
       refs: [{ table: 'blame', row: j }, { table, row: j, cols: range(result[j].length) }],
     })),
   })
-  const averages = [averaged('batch/clue', one ? 'Average blame on the cards' : 'Average blame on the clue cards', 'clue', clueBlame, (t) => t.clueBlame!)]
-  if (!one) averages.push(averaged('batch/answer', 'Average blame on the answer cards', 'answer', answerBlame!, (t) => t.answerBlame!))
+  const averages = [averaged('batch/clue', say(one ? 'calc.average-cards.title' : 'calc.average-clues.title'), 'clue', clueBlame, (t) => t.clueBlame!)]
+  if (!one) averages.push(averaged('batch/answer', say('calc.average-answers.title'), 'answer', answerBlame!, (t) => t.answerBlame!))
   steps.push({
-    id: 'batch/blame', phase: 'blame', title: 'Average the blame of all questions',
-    explain: 'All questions used the same cards. Now we put their blame together.',
+    id: 'batch/blame', phase: 'blame', title: say('calc.average-blame.title'),
+    explain: say('calc.average-blame.explain'),
     formula: '\\text{average blame} = \\dfrac{\\text{blame from question 1} + \\text{blame from question 2} + \\dots}{\\text{number of questions}}',
     children: averages,
   })
@@ -843,8 +849,8 @@ export function traceQuestions(model: Model): Step[] {
   const next = trainRound(model).model
   const after = evaluate(next)
   updates.push({
-    id: 'update/check', phase: 'update', title: 'Guess again with the new numbers',
-    explain: 'We ask every question again, with the new cards.',
+    id: 'update/check', phase: 'update', title: say('calc.check.title'),
+    explain: say('calc.check-round.explain'),
     numbers: `\\text{average loss}: ${num(loss)} \\rightarrow ${num(after.loss)}`,
     result: questions
       .map((q) => ({
@@ -854,8 +860,8 @@ export function traceQuestions(model: Model): Step[] {
       .concat({ label: 'new average loss', value: after.loss }),
   })
   steps.push({
-    id: 'update', phase: 'update', title: 'Change the numbers, once',
-    explain: 'Every number changes one time, using the average blame.',
+    id: 'update', phase: 'update', title: say('calc.update-round.title'),
+    explain: say('calc.update-round.explain'),
     formula: '\\text{new} = \\text{old} - \\text{step size} \\times \\text{average blame}',
     numbers: `\\text{step size} = ${num(model.step)}`,
     children: updates,

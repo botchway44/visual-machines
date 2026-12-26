@@ -164,7 +164,6 @@
 }
 
 /* ---------- which family, and the attention and transformer view ---------- */
-.families { max-width: 22rem; margin: 0.5rem auto; }
 
 .code { overflow-x: auto; font-family: var(--pg-mono); font-size: 0.6875rem; border: 1px solid var(--color-line); border-radius: 8px; padding: 0.6rem; }
 .files a { text-decoration: underline; text-underline-offset: 2px; }
@@ -189,6 +188,25 @@
 .root .more:hover { color: var(--pg-accent); }
 .startBox .mirror, .root .startBox .textarea { font-size: clamp(1.4rem, 5vw, 2.25rem); line-height: 1.5; padding: 1rem 1.25rem; }
 .startBox .mirror { min-height: 5.4rem; }
+.headView { margin: 0.75rem 0; text-align: center; }
+.askers { display: flex; flex-wrap: wrap; gap: 0.3rem; justify-content: center; align-items: center; margin-bottom: 0.75rem; font-size: 0.8125rem; color: var(--color-muted); }
+.root .askers button { background: none; border: 1px solid var(--color-line); border-radius: 8px; padding: 0.3rem 0.6rem; font-family: var(--pg-mono); }
+.root .askers button[aria-pressed='true'] { border-color: var(--pg-accent); color: var(--pg-accent); }
+.headSvg { display: block; margin: 0 auto; }
+.headWord { font-family: var(--pg-mono); font-size: 0.9375rem; fill: var(--color-ink); }
+.headValue { font-family: var(--pg-mono); font-size: 0.6875rem; fill: var(--color-muted); }
+.headShare { font-size: 0.75rem; fill: currentColor; paint-order: stroke; stroke: var(--color-paper); stroke-width: 4px; }
+.headLine { fill: none; stroke: currentColor; stroke-dasharray: 8 4; animation: pg-flow2 1.6s linear infinite; }
+.joined { display: flex; flex-wrap: wrap; gap: 0.4rem; justify-content: center; margin: 0.5rem 0; }
+.root .joined button { display: flex; flex-direction: column; align-items: center; min-width: 4.5rem; padding: 0.35rem 0.5rem; background: none; border: 1px solid; border-radius: 10px; opacity: 0.55; font-family: var(--pg-mono); font-size: 0.75rem; }
+.root .joined button[aria-pressed='true'] { opacity: 1; border-width: 2px; }
+.guessGap { height: 8rem; margin-top: 0.25rem; }
+.guessGap svg { display: block; overflow: visible; }
+.guessIn, .guessOut { fill: none; stroke: var(--pg-pos); stroke-dasharray: 8 4; animation: pg-flow2 1.6s linear infinite; }
+.guessIn { stroke-width: 1.4; opacity: 0.55; }
+.guessMeet { fill: var(--pg-accent); }
+.guessNumber { font-family: var(--pg-mono); font-size: 0.6875rem; fill: var(--color-ink); paint-order: stroke; stroke: var(--color-paper); stroke-width: 4px; }
+.guessGap + .guesses { margin-top: 0; }
 .startGuess { min-height: 1.6rem; margin-top: 0.9rem; color: var(--color-muted); }
 .root .down { flex: none; align-self: center; display: flex; flex-direction: column; align-items: center; gap: 0.3rem; margin-bottom: 1.25rem; padding: 0.6rem 1.5rem; background: none; border: 0; border-radius: 14px; font-size: 0.8125rem; color: var(--color-muted); }
 .root .down:hover { color: var(--pg-accent); }
@@ -256,7 +274,7 @@
 .wireNode > b { flex: 1; min-width: 0; text-align: right; white-space: nowrap; overflow: hidden; font-family: var(--pg-mono); font-weight: 400; font-size: 0.6875rem; }
 .wireNode > .dial { flex: none; min-width: 3.1rem; height: 100%; min-height: 0; }
 .hot { background: var(--pg-soft); box-shadow: 0 0 0 1px var(--pg-accent); }
-.line { fill: none; stroke-dasharray: 8 4; }
+.line { fill: none; stroke-dasharray: 8 4; animation: pg-flow2 1.6s linear infinite; }
 .linePos { stroke: var(--pg-pos); }
 .lineNeg { stroke: var(--pg-neg); }
 
@@ -334,7 +352,8 @@
 }
 /* For people who ask for less movement: the end state, at once. */
 @media (prefers-reduced-motion: reduce) {
-  .part, .tile, .dropIn, .flip, .wireNode, .line, .columns i, .fly, .ruler, .marker b, .sheet tbody tr, .grow, .down svg, .drawer[open], .winnerCh, .alphabet li.used { animation: none !important; }
+  .part, .tile, .dropIn, .flip, .wireNode, .line, .columns i, .fly, .ruler, .marker b, .sheet tbody tr, .grow, .down svg, .drawer[open], .winnerCh, .alphabet li.used, .guessIn, .guessOut, .headLine { animation: none !important; }
+  .guessNumber { display: none; }
   .columns i.vanish { transform: scaleY(0); }
   .lane, .marker, .ruler button, .line, .columns i, .track > span { transition: none !important; }
 }
@@ -348,7 +367,6 @@
 /* ========== which machine ========== */
 .startMain { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
 
-.walkHead .families { margin: 0; width: 18rem; max-width: 100%; }
 .lessons { list-style: none; padding: 0; margin: 0; }
 .lessons li { margin-bottom: 0.75rem; }
 .lessons li > p { font-size: 0.8125rem; font-weight: 500; margin-bottom: 0.25rem; }
@@ -437,12 +455,6 @@
 }
 
 /* The switch between the two kinds of machine: plain words, with a line under the chosen one. */
-.root .families.families { display: flex; justify-content: center; gap: 2rem; border: 0; border-radius: 0; overflow: visible; }
-.walkHead .families.families { width: auto; }
-.root .families.families button { flex: none; background: none; min-height: 2.5rem; padding: 0.4rem 0.1rem; font-size: 0.9375rem; color: var(--color-muted); border-bottom: 2px solid transparent; }
-.root .families.families button:hover { color: var(--color-ink); }
-.root .families.families button[aria-pressed='true'] { background: none; color: var(--color-ink); border-bottom-color: var(--pg-accent); }
-@media (max-width: 640px) { .root .families.families { gap: 1.25rem; } .root .families.families button { font-size: 0.875rem; } }
 
 /* In the walk-through, the lines of text and the rows of the pool sit in the middle. */
 .part .note { text-align: center; }
@@ -699,7 +711,8 @@
 /* a slim bar: the controls are small, but still easy to press */
 .root .walkHead { padding-block: 0.125rem; gap: 0.5rem; }
 .root .walkHead .back { width: 2.5rem; height: 2.25rem; }
-.root .walkHead .back svg { width: 0.875rem; height: auto; }
+/* the arrow and the settings sign: the same height and line weight */
+.root .walkHead .back svg { width: 0.5rem; height: auto; }
 .root .walkHead .headRight .back svg { width: 1.0625rem; }
 .root .walkHead .pickerButton { min-height: 2rem; font-size: 0.875rem; border-bottom-width: 1px; }
 .root .walkHead .pickerButton > span { font-size: 0.75rem; }
@@ -731,3 +744,21 @@
 .realRecipe .realBlock { display: block; border: 1px solid var(--color-line); border-radius: 12px; padding: 0.75rem 1rem; margin: 0.25rem 0; }
 .realRecipe .realBlock > b { font-family: inherit; }
 .realRecipe .realBlock li + li { border-top: 1px solid var(--color-line); }
+
+/* in the walk-through every block sits in the middle: its heading, its table and its button */
+.walkStage .block > h2 { text-align: center; }
+.root .editBox { text-align: center; }
+.root .editBox .allCards table { margin-inline: auto; }
+.walkStage .block > p, .walkStage .mulTotal, .walkStage .lossLine { text-align: center; }
+.walkStage .block > .chips, .walkStage .multiply .chips { justify-content: center; }
+
+/* the guide comes before uploading */
+.guide, .pickerList .pickerHelp { display: block; padding: 0.6rem 1rem; font-size: 0.8125rem; text-decoration: underline; }
+.guide[data-first='true'], .pickerList .pickerHelp[data-first='true'] { font-size: 0.9375rem; color: var(--pg-accent); }
+.guide small, .pickerList .pickerHelp small { display: block; font-size: 0.75rem; color: var(--color-muted); }
+.pickerList .pickerUpload[aria-disabled='true'], .drop[aria-disabled='true'] { opacity: 0.45; cursor: not-allowed; }
+.guide small, .pickerList .pickerHelp small { display: inline-block; width: 100%; text-decoration: none; }
+
+/* each block of the flow has its heading on a light strip */
+.root .flowTitle { background: color-mix(in srgb, var(--color-ink) 7%, transparent); border-radius: 8px; padding: 0.35rem 0.6rem; margin-bottom: 0.4rem; }
+.root .flowTitle:hover, .root .flowTitle:focus-visible { background: color-mix(in srgb, var(--color-ink) 13%, transparent); }

@@ -167,9 +167,12 @@ export type Node = {
 
 export type Wire = { from: number; to: number; weight: number; said?: string }
 
-/** Two columns of boxes and the lines between them. A thick line is a big number; the colour is its sign.
+/** a colour of its own for each row, far from its neighbours' */
+const own = (i: number) => `hsl(${(212 + i * 137.5) % 360} 68% 60%)`
+
+/** Two columns of boxes and the lines between them. A thick, strongly coloured line is a big number; blue or grey is its sign.
  *  Point at a box to see only its lines. */
-export function Wires({ left, right, wires, leftTitle, rightTitle, beside, besideTitle, focus }: {
+export function Wires({ left, right, wires, leftTitle, rightTitle, beside, besideTitle, focus, byRow }: {
   left: Node[]
   right: Node[]
   wires: Wire[]
@@ -180,6 +183,8 @@ export function Wires({ left, right, wires, leftTitle, rightTitle, beside, besid
   besideTitle?: ReactNode
   /** the right box whose lines are lit while nothing is pointed at */
   focus?: number
+  /** colour each line by the left box it starts at, so that it can be followed */
+  byRow?: boolean
 }) {
   const box = useRef<HTMLDivElement>(null)
   const [width, setWidth] = useState(0)
@@ -224,7 +229,7 @@ export function Wires({ left, right, wires, leftTitle, rightTitle, beside, besid
           >
             <b>{n.name}</b>
             {n.text !== undefined ? (
-              <span className={css.dial} style={{ background: heat(n.value, max) }}>{n.text}</span>
+              <span className={css.dial} style={byRow && side === 'from' ? { borderColor: own(i), background: `color-mix(in srgb, ${own(i)} 30%, transparent)` } : { background: heat(n.value, max) }}>{n.text}</span>
             ) : (
               <span className={css.moves} style={n.moves ? { viewTransitionName: n.moves } : undefined}>
                 <Dial value={n.value} max={max} label={`${n.name}: ${num(n.value)}`} onChange={n.onChange} />
@@ -265,7 +270,8 @@ export function Wires({ left, right, wires, leftTitle, rightTitle, beside, besid
                 key={i}
                 d={`M 0 ${a} C ${span / 2} ${a}, ${span / 2} ${b}, ${span} ${b}`}
                 className={`${css.line} ${w.weight < 0 ? css.lineNeg : css.linePos}`}
-                style={{ strokeWidth: 0.6 + size * 6, opacity: lit(w) ? 0.15 + size * 0.75 : 0.04 }}
+                
+                style={{ stroke: `color-mix(in srgb, ${byRow ? own(w.from) : `var(${w.weight < 0 ? '--pg-neg' : '--pg-pos'})`} ${Math.round(20 + size * 80)}%, var(--color-paper))`, strokeWidth: 0.6 + size * 6, opacity: lit(w) ? 1 : 0.06 }}
               />
             )
           })}
@@ -278,7 +284,7 @@ export function Wires({ left, right, wires, leftTitle, rightTitle, beside, besid
         </div>
       )}
       <p className={css.note} aria-live="polite">
-        {said ?? 'Thick line: a big number. Grey line: below zero. Point at a box, or tap it, to see only its lines.'}
+        {said ?? `${byRow ? 'Each row on the left has its own colour. A thick, strong line is a big number.' : 'Thick, strong line: a big number. Grey line: below zero.'} Point at a box, or tap it, to see only its lines.`}
       </p>
     </div>
   )

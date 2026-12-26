@@ -45,7 +45,7 @@ export function session(model: Real) {
       extra,
       written: model.decode(extra).replace(/\uFFFD+$/, ''),
       ids,
-      pieces: ids.map((id) => model.decode([id])),
+      pieces: ids.map((id) => model.decode([id]) || (model.name?.(id) ?? '')),
       guesses: topGuesses(last!.scores, 8).map((g) => ({ ...g, piece: model.decode([g.id]) })),
       looks: last!.looks,
       full: all.length >= model.window,

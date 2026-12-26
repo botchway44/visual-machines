@@ -2,12 +2,14 @@
 // only knows the sums, so a new architecture built from them is a new recipe and no new code.
 
 import averaged from './recipes/cards-average.json'
+import gptNeo from './recipes/gpt-neo.json'
+import gemma3 from './recipes/gemma3.json'
 import gpt2 from './recipes/gpt2.json'
 import lesson from './recipes/lesson.json'
 import joined from './recipes/cards-joined.json'
 
 export type Do = {
-  do: 'card' | 'place' | 'join' | 'average' | 'rescale' | 'grid' | 'cut' | 'look' | 'add' | 'bend' | 'copy'
+  do: 'card' | 'place' | 'join' | 'average' | 'rescale' | 'grid' | 'cut' | 'look' | 'add' | 'bend' | 'copy' | 'rms' | 'turn' | 'multiply' | 'scale'
   in?: string | string[]
   out: string | string[]
   table?: string
@@ -16,6 +18,12 @@ export type Do = {
   label?: string
   content?: string
   kind?: string
+  /** "grid": the grid is stored as [out, in] instead of [in, out] */
+  flip?: boolean
+  /** "rms": added to every stored number before it is used */
+  plus?: number
+  /** "scale": what to multiply by */
+  by?: 'root-size'
   /** skip the step when the machine does not have this */
   if?: string
   /** "rescale": pass the list on unchanged when the machine has no such grid */
@@ -23,20 +31,43 @@ export type Do = {
   /** "add": add only when the machine has this, otherwise the second list takes the place of the first */
   keep?: string
   say?: string
+  /** "grid": the file stores this grid as out by in (PyTorch's Linear), so it is turned round on reading */
+  turned?: boolean
+  /** "look": how far back each block looks. `each` is a list in config.json with a kind for every block;
+   *  `of` gives for each kind the setting holding how many pieces it sees, or null for all of them. */
+  reach?: { each: string; of: Record<string, string | null> }
 }
+/** Names to try in config.json, in order (dots go inside); a number at the end is what to use when none is there. */
+export type Setting = (string | number)[]
 export type Recipe = {
   name: string
   match: Record<string, string>
   shape: { blocks: string; heads: string; size: string; window: string }
   drop: string
   words: string
+  /** titles and sentences for the screen of a downloaded model, in place of the ones in lib/wording/real.json */
+  wording?: Record<string, string>
   start: Do[]
   block: Do[]
   end: Do[]
   score: { in: string; with: string[] }
+  /** false: look scores are not divided by the square root of the size of a head */
+  divide?: boolean
+  /** numbers in one head, when that is not size / heads */
+  headSize?: Setting
+  /** heads that make labels and contents, when the asking heads share them */
+  labelHeads?: Setting
+  /** look scores are divided by the square root of this, instead of the size of a head */
+  lookScale?: Setting
+  /** "turn": how slowly the slowest pair of numbers turns */
+  turnBase?: Setting
+  /** blocks that only look back a short way: which they are (a list in config.json, or all but every nth) */
+  local?: { types: Setting; type: string; every: Setting; reach: Setting; turnBase: Setting }
+  /** settings in config.json that ask for sums the engine does not know */
+  refuse?: string[]
 }
 
-const SUMS = ['card', 'place', 'join', 'average', 'rescale', 'grid', 'cut', 'look', 'add', 'bend', 'copy']
+const SUMS = ['card', 'place', 'join', 'average', 'rescale', 'grid', 'cut', 'look', 'add', 'bend', 'copy', 'rms', 'turn', 'multiply', 'scale']
 
 /** Says in plain words what is wrong with a recipe somebody wrote, or nothing. */
 export function validateRecipe(json: unknown): string | null {
@@ -54,11 +85,14 @@ export function validateRecipe(json: unknown): string | null {
       const text = (v: unknown) => typeof v === 'string' && v !== ''
       const two = (v: unknown) => Array.isArray(v) && v.length >= 2 && v.every(text)
       if (step.do === 'cut' ? !two(step.out) : !text(step.out)) return `${at} needs "out": ${step.do === 'cut' ? 'a list of names' : 'a name'}.`
-      if (step.do === 'add' ? !two(step.in) : !['card', 'look'].includes(step.do) && !text(step.in)) return `${at} needs "in": ${step.do === 'add' ? 'two names' : 'a name'}.`
-      if ((step.do === 'grid' || step.do === 'rescale') && !text(step.with)) return `${at} needs "with": the name of the grid.`
+      if (step.do === 'add' || step.do === 'multiply' ? !two(step.in) : !['card', 'look'].includes(step.do) && !text(step.in)) return `${at} needs "in": ${step.do === 'add' ? 'two names' : 'a name'}.`
+      if ((step.do === 'grid' || step.do === 'rescale' || step.do === 'rms') && !text(step.with)) return `${at} needs "with": the name of the grid.`
       if ((step.do === 'card' || step.do === 'place') && !text(step.table)) return `${at} needs "table".`
       if (step.do === 'look' && !(text(step.ask) && text(step.label) && text(step.content))) return `${at} needs "ask", "label" and "content".`
       if (step.do === 'bend' && !text(step.kind)) return `${at} needs "kind".`
+      if (step.reach !== undefined && !(text(step.reach?.each) && step.reach.of && typeof step.reach.of === 'object')) return `${at} needs "reach.each" and "reach.of".`
+      if (step.do === 'scale' && step.by !== 'root-size') return `${at} needs "by": "root-size".`
+      if (step.do === 'turn' && !Array.isArray(r.turnBase)) return `${at} needs "turnBase" in the recipe.`
     }
   }
   if (r.start![0]?.do !== 'card' || !r.start![0].table) return 'The first step of "start" must be "card", with a "table".'
@@ -73,7 +107,7 @@ export function checkScores(scores: Float64Array) {
 }
 
 /** the recipes that come with the lab */
-export const RECIPES: Recipe[] = [gpt2 as Recipe, lesson as Recipe, joined as Recipe, averaged as Recipe]
+export const RECIPES: Recipe[] = [gpt2 as Recipe, gptNeo as Recipe, gemma3 as Recipe, lesson as Recipe, joined as Recipe, averaged as Recipe]
 
 export type Nums = Float32Array | Float64Array
 export type Tensor = { shape: number[]; data: Nums }
@@ -94,6 +128,14 @@ export type Machine = {
   divide?: boolean
   /** the tiny number that keeps a rescale from dividing by nothing */
   eps?: number
+  /** numbers in one head, when that is not size / heads */
+  headSize?: number
+  /** heads that make labels and contents; several asking heads then share one */
+  labelHeads?: number
+  /** look scores are divided by the square root of this */
+  lookScale?: number
+  /** for each block: how fast positions turn, and how many pieces back it may look (itself included) */
+  perBlock?: { turnBase?: number; reach?: number }[]
 }
 
 /** what has to be remembered to read one more piece */
@@ -138,6 +180,62 @@ function rescale(v: Nums, scale: Tensor, shift: Tensor, eps: number) {
   for (let i = 0; i < v.length; i++) spread += (v[i] - mean) ** 2
   spread = Math.sqrt(spread / v.length + eps)
   return v.map((x, i) => (scale.data[i] * (x - mean)) / spread + shift.data[i])
+}
+
+/** list x grid + shift, for a grid stored one row for each number that comes out */
+function timesFlipped(v: Nums, grid: Tensor, shift?: Tensor): Nums {
+  const [rows, cols] = grid.shape
+  if (grid.shape.length !== 2 || cols !== v.length || (shift && shift.data.length !== rows)) throw new Error(`A grid of ${grid.shape.join(' by ')} does not fit a list of ${v.length} numbers.`)
+  const out = sameKind(grid.data, rows)
+  for (let r = 0, at = 0; r < rows; r++, at += cols) out[r] = dot(grid.data, at, v) + (shift ? shift.data[r] : 0)
+  return out
+}
+
+/** one row of a grid against a list, four at a time because big models spend nearly all their time here */
+function dot(g: Nums, at: number, v: Nums) {
+  let a = 0, b = 0, c = 0, d = 0, i = 0
+  for (; i < v.length - 3; i += 4) {
+    a += g[at + i] * v[i]
+    b += g[at + i + 1] * v[i + 1]
+    c += g[at + i + 2] * v[i + 2]
+    d += g[at + i + 3] * v[i + 3]
+  }
+  for (; i < v.length; i++) a += g[at + i] * v[i]
+  return a + b + c + d
+}
+
+/** Divide by the size of the numbers (root mean square), then times the stored number. A list made of several
+ *  heads is done one head at a time: a piece as long as the stored list. */
+function rms(v: Nums, scale: Tensor, plus: number, eps: number) {
+  const many = scale.data.length
+  if (!many || v.length % many) throw new Error(`A rescale of ${many} numbers does not fit a list of ${v.length}.`)
+  const out = sameKind(v, v.length)
+  for (let from = 0; from < v.length; from += many) {
+    let sum = 0
+    for (let i = from; i < from + many; i++) sum += v[i] * v[i]
+    const size = Math.sqrt(sum / many + eps)
+    for (let i = 0; i < many; i++) out[from + i] = (v[from + i] / size) * (scale.data[i] + plus)
+  }
+  return out
+}
+
+/** Turns pairs of numbers in every head by an angle that grows with the place (rotary positions). */
+function turn(v: Nums, place: number, head: number, base: number) {
+  if (head % 2 || v.length % head) throw new Error(`A list of ${v.length} numbers cannot be turned in heads of ${head}.`)
+  const half = head / 2
+  const out = sameKind(v, v.length)
+  for (let i = 0; i < half; i++) {
+    const angle = place / base ** ((2 * i) / head)
+    const cos = Math.cos(angle)
+    const sin = Math.sin(angle)
+    for (let from = 0; from < v.length; from += head) {
+      const a = v[from + i]
+      const b = v[from + half + i]
+      out[from + i] = a * cos - b * sin
+      out[from + half + i] = b * cos + a * sin
+    }
+  }
+  return out
 }
 
 const gelu = (x: number) => 0.5 * x * (1 + Math.tanh(Math.sqrt(2 / Math.PI) * (x + 0.044715 * x ** 3)))
@@ -205,7 +303,7 @@ export function run(machine: Machine, ids: number[], memory: Memory = emptyMemor
         case 'grid': {
           const grid = need(`${named}.weight`)
           const shift = machine.tensors.get(`${named}.bias`)
-          return put(input().map((v) => times(v, grid, shift)))
+          return put(input().map((v) => (step.flip ? timesFlipped : times)(v, grid, shift)))
         }
         case 'cut': {
           const names = step.out as string[]
@@ -220,6 +318,24 @@ export function run(machine: Machine, ids: number[], memory: Memory = emptyMemor
           if (a.some((v, i) => v.length !== b[i]?.length)) throw new Error('Two lists of different lengths cannot be added.')
           return put(a.map((v, i) => v.map((x, d) => x + b[i][d])))
         }
+        case 'rms': {
+          const scale = need(`${named}.weight`)
+          return put(input().map((v) => rms(v, scale, step.plus ?? 0, machine.eps ?? 1e-6)))
+        }
+        case 'scale': {
+          const by = Math.sqrt(size)
+          return put(input().map((v) => v.map((x) => x * by)))
+        }
+        case 'turn': {
+          const base = machine.perBlock?.[block]?.turnBase
+          if (!base) throw new Error('Turning positions needs to know how fast to turn.')
+          return put(input().map((v, i) => turn(v, memory.length + i, machine.headSize ?? size / heads, base)))
+        }
+        case 'multiply': {
+          const [a, b] = (step.in as string[]).map(read)
+          if (a.some((v, i) => v.length !== b[i]?.length)) throw new Error('Two lists of different lengths cannot be multiplied.')
+          return put(a.map((v, i) => v.map((x, d) => x * b[i][d])))
+        }
         case 'bend': {
           const bend = bends[step.kind ?? '']
           if (!bend) throw new Error(`The bend called “${step.kind}” is not known yet.`)
@@ -232,20 +348,25 @@ export function run(machine: Machine, ids: number[], memory: Memory = emptyMemor
           const asks = read(step.ask!)
           seen.labels.push(...read(step.label!))
           seen.contents.push(...read(step.content!))
-          if (!Number.isInteger(size / heads) || [asks[0], seen.labels[0], seen.contents[0]].some((v) => v.length !== size))
-            throw new Error(`Looking needs lists of ${size} numbers that ${heads} heads can share equally.`)
-          const small = size / heads
-          const root = machine.divide === false ? 1 : Math.sqrt(small)
-          const found = asks.map((ask) => sameKind(ask, size))
+          const small = machine.headSize ?? size / heads
+          const makers = machine.labelHeads ?? heads
+          if (!Number.isInteger(small) || !Number.isInteger(heads / makers) || asks[0].length !== heads * small || [seen.labels[0], seen.contents[0]].some((v) => v.length !== makers * small))
+            throw new Error(`Looking needs lists of ${heads * small} numbers that ${heads} heads can share equally.`)
+          const root = machine.divide === false ? 1 : Math.sqrt(machine.lookScale ?? small)
+          const reach = machine.perBlock?.[block]?.reach ?? Infinity
+          const found = asks.map((ask) => sameKind(ask, heads * small))
           for (let head = 0; head < heads; head++) {
             const from = head * small
+            const theirs = Math.floor(head / (heads / makers)) * small // where its labels and contents are
             looks.push(asks.map((ask, i) => {
-              // a piece sees itself and the ones before it, or everything
-              const many = causal ? seen.labels.length - asks.length + i + 1 : seen.labels.length
+              // a piece sees itself and the ones before it, or everything; a short-sighted block only the nearest
+              const here = seen.labels.length - asks.length + i
+              const many = causal ? here + 1 : seen.labels.length
+              const first = Math.max(0, here - reach + 1)
               const scores: number[] = []
-              for (let j = 0; j < many; j++) {
+              for (let j = first; j < many; j++) {
                 let sum = 0
-                for (let d = from; d < from + small; d++) sum += ask[d] * seen.labels[j][d]
+                for (let d = 0; d < small; d++) sum += ask[from + d] * seen.labels[j][theirs + d]
                 scores.push(sum / root)
               }
               let top = -Infinity
@@ -254,9 +375,10 @@ export function run(machine: Machine, ids: number[], memory: Memory = emptyMemor
               const total = e.reduce((a, s) => a + s, 0)
               const shares = e.map((s) => s / total)
               shares.forEach((share, j) => {
-                for (let d = from; d < from + small; d++) found[i][d] += share * seen.contents[j][d]
+                for (let d = 0; d < small; d++) found[i][from + d] += share * seen.contents[first + j][theirs + d]
               })
-              return shares
+              // pieces out of reach get nothing, and keep their place in the list
+              return first ? new Array<number>(first).fill(0).concat(shares) : shares
             }))
           }
           return put(found)
@@ -341,7 +463,14 @@ export function topGuesses(scores: Float64Array, many: number) {
   scores.forEach((s) => { if (s > top) top = s })
   let total = 0
   scores.forEach((s) => { total += Math.exp(s - top) })
-  return Array.from(scores, (s, id) => ({ id, share: Math.exp(s - top) / total }))
-    .sort((a, b) => b.share - a.share)
-    .slice(0, many)
+  // only the best are kept in order: sorting hundreds of thousands of pieces for every guess is slow
+  const best: number[] = []
+  for (let id = 0; id < scores.length; id++) {
+    if (best.length === many && !(scores[id] > scores[best[many - 1]])) continue
+    let at = best.length
+    while (at > 0 && scores[id] > scores[best[at - 1]]) at--
+    best.splice(at, 0, id)
+    if (best.length > many) best.pop()
+  }
+  return best.map((id) => ({ id, share: Math.exp(scores[id] - top) / total }))
 }

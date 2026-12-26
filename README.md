@@ -1,17 +1,24 @@
 # Visual Machines
 
-See inside a tiny language model: type a few letters, follow every number that leads to the next guess, change the weights, train it, or bring a model of your own.
+**[visualmachines.app](https://visualmachines.app)**: see inside a language model. Type a few letters, follow every number that leads to the next guess, change the weights, train it, or bring a model of your own. Everything runs in your browser.
 
-The small machines are the ones built step by step in [LLM from scratch](https://ebotwe.dev/writing), up to **Sankofa-8**.
+The small machines are the ones built step by step in [LLM from scratch](https://ebotwe.dev/writing/series/llm-from-scratch), up to **Sankofa-8** and a small transformer.
+
+## What you can do
+
+- Watch each step: cards, places, who looks at whom, heads, scores, shares and the pick.
+- Drag any weight and see the guesses change. Train the card machines in the page.
+- Upload one of our `.json` machines, or a downloaded model (GPT-2, GPT-Neo and Gemma 3 text styles). See [Bring your own model](https://visualmachines.app/docs).
+- Fetch a small ready-to-try model. Its files come straight from Hugging Face to your browser.
 
 ## Run it
+
+Needs Node 22 and pnpm.
 
 ```bash
 pnpm install
 pnpm dev
 ```
-
-## Check it
 
 ```bash
 pnpm typecheck
@@ -24,31 +31,42 @@ pnpm build           # static site in out/
 
 | Folder | What is in it |
 | --- | --- |
-| `lib/` | The sums, with no page code: the recipe engine, the card and attention machines, the file formats, the worker |
+| `lib/` | The sums, with no page code: the recipe engine, the card and attention machines, the file readers, the worker |
 | `lib/recipes/` | One JSON file per architecture: which sums, in which order, on which grids |
+| `lib/wording/` | The titles and sentences of the walk-through |
 | `components/lab/` | The screens |
 | `app/` | The pages (`/` and `/docs`) |
 | `public/lessons/` | The lessons: one JSON file each, and `index.json` listing them |
+| `public/models.json` | The models that are ready to try |
 | `tests/` | Tests, and the articles' numbers to compare against |
 
 ## Lessons
 
-A lesson is data, not code. `index.json` also names the first machine (`start`) and the one the attention side opens on (`startAttention`), and the tests use the machines that are there now. Its file in `public/lessons/` holds the title, a link to the article, and the machines: their weights, practice text and the words shown about them. To add one, write the file and name it in `index.json`; to remove one, take its name out. The training scripts that made the weights live with the articles, not here.
+A lesson is data, not code. Its file in `public/lessons/` holds the title, a link to the article, and the machines: their weights, practice text and the words shown about them. To add one, write the file and name it in `index.json`, which also names the machine shown first.
 
 ## Recipes
 
-A recipe says what to do with a model's grids. The engine (`lib/recipe.ts`) knows these sums: `card`, `place`, `join`, `average`, `rescale`, `grid`, `cut`, `look`, `add`, `copy` and `bend` (GELU or ReLU). A new architecture built from these needs only a JSON file; one that needs a different sum needs that sum added once.
+A recipe says what to do with a model's grids. The engine (`lib/recipe.ts`) knows these sums: `card`, `place`, `join`, `average`, `rescale`, `rms`, `scale`, `grid`, `cut`, `turn` (rotary positions), `look`, `add`, `multiply`, `copy` and `bend` (GELU or ReLU). A new architecture built from these needs only a JSON file; one that needs a different sum needs that sum added once.
 
-### What uses recipes today, and what does not yet
+Downloaded models run entirely from their recipe. The card machines' walk-through and training, and the sums behind the lesson machines' explanations (`lib/tokens.ts`), are still written in code.
 
-- Downloaded models (GPT-2 style) run entirely from their recipe.
-- The card machines and the attention and transformer lesson machines make their guesses from a recipe too.
-- The step-by-step walk-through and training of the card machines are still written for card machines.
-- The step-by-step explanations of the lesson machines are written in `lib/tokens.ts`.
+## Wording
 
-## Releasing
+The walk-through's titles and sentences are in `lib/wording/`. A lesson, a machine or a recipe can replace any of them with a `"wording"` entry:
 
-A merge to `main` deploys to Cloudflare as the `visual-machines` Worker at `visualmachines.app`. Deploying from your own computer needs Node 22.19 or newer (CI uses 22). It needs two repository secrets, added under Settings → Secrets and variables → Actions: `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`.
+```json
+"wording": { "walk.letters.title": "The last letters are {letters}" }
+```
+
+## Downloaded model files
+
+Weights are read from `safetensors` (F32, F16, BF16) or from PyTorch's `pytorch_model.bin`. A `.bin` file is a pickle, which can normally run code; `lib/torch-file.ts` does not run it, and reads only the few instructions a saved set of weights needs.
+
+No model weights from others are kept in this repository. `public/models.json` pins each ready-to-try model to a Hugging Face revision and shows its licence; `untested` stays `true` until somebody has seen it run here. Every model keeps its own licence and terms; Gemma is used under [Google's Gemma Terms of Use](https://ai.google.dev/gemma/terms). The Gemma 3 recipe has so far been checked only on small made-up weights.
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## License
 

@@ -53,7 +53,7 @@ test('it says when the model cannot read further, and reads the newest pieces', 
 
 test('files it cannot run are refused with a plain message', () => {
   assert.throws(() => readReal(...files({ model_type: 'llama' })), /no recipe for “llama”/)
-  assert.throws(() => readReal(...files({ dtype: 'F16' })), /32-bit/)
+  assert.throws(() => readReal(...files({ dtype: 'I32' })), /16-bit and 32-bit/)
   assert.throws(() => whole(readReal(...files({ without: 'h.1.mlp.c_fc.weight' })), 'a'), /h\.1\.mlp\.c_fc/)
 })
 

@@ -4,7 +4,10 @@
 
 import { useEffect, useState } from 'react'
 import type { RealFiles } from '@/lib/real-store'
+import { wording } from '@/lib/wording'
+import defaults from '@/lib/wording/real.json'
 import { useModel } from './use-model'
+import type { Do } from '@/lib/recipe'
 import css from './lab.module.css'
 
 const shown = (piece: string) => piece.replace(/ /g, '␣').replace(/\n/g, '⏎')
@@ -44,6 +47,12 @@ export function RealScreen({ files, onBack }: { files: RealFiles; onBack: () => 
   const look = seen?.looks[block]?.[head] ?? []
   const pieces = seen ? seen.pieces.map(shown) : []
 
+  const say = wording(defaults, model?.recipe.wording, model ? {
+    blocks: model.blocks, heads: model.heads, size: model.size, vocab: count(model.vocab), weights: count(model.weights), recipe: model.recipe.name,
+  } : {})
+  // a recipe is somebody's file: only text is shown
+  const steps = (list: Do[]) => list.filter((s) => typeof s.say === 'string' && s.say)
+
   return (
     <div className={`${css.root} ${css.screen}`} data-pg-screen="">
       <header className={css.walkHead}>
@@ -57,21 +66,19 @@ export function RealScreen({ files, onBack }: { files: RealFiles; onBack: () => 
       </header>
       <div className={css.walkStage}>
         <div className={css.part}>
-          <h1>A real model</h1>
+          <h1>{say('real.title')}</h1>
           {error && <p className={css.say} role="alert">{error}</p>}
-          {!model && !error && <p className={css.say} role="status">Reading the files…</p>}
+          {!model && !error && <p className={css.say} role="status">{say('real.loading')}</p>}
           {model && (
             <>
-              <p className={css.say}>
-                {model.blocks} blocks, {model.heads} heads, {model.size} numbers on a card, {count(model.vocab)} word pieces: {count(model.weights)} weights. Everything runs on this computer.
-              </p>
+              <p className={css.say}>{say('real.about')}</p>
               <textarea className={css.realText} aria-label="Text for the model to continue" rows={4} value={whole} spellCheck={false} onChange={(e) => type(e.target.value)} />
               <div className={css.openAs}>
                 <button type="button" disabled={!whole} onClick={() => setMore(more > 0 ? 0 : 40)}>{more > 0 ? `Stop (${more} to go)` : 'Write 40 more pieces'}</button>
               </div>
 
-              <h2 className={css.realStep}>1. The next piece</h2>
-              <p className={css.note}>Every one of the {count(model.vocab)} pieces gets a score, and the scores become shares. Tap one to add it.</p>
+              <h2 className={css.realStep}>{say('real.next.title')}</h2>
+              <p className={css.note}>{say('real.next.note')}</p>
               <ul className={css.guesses}>
                 {guesses.map((g, i) => (
                   <li key={g.id}>
@@ -83,14 +90,14 @@ export function RealScreen({ files, onBack }: { files: RealFiles; onBack: () => 
                 ))}
               </ul>
 
-              <h2 className={css.realStep}>2. The pieces it read</h2>
-              <p className={css.note}>The text is cut into pieces, and each piece has an ID: the row of its card.</p>
+              <h2 className={css.realStep}>{say('real.read.title')}</h2>
+              <p className={css.note}>{say('real.read.note')}</p>
               <ol className={css.realPieces}>
                 {seen?.ids.map((id, i) => <li key={i}><b>{pieces[i]}</b><span>{id}</span></li>)}
               </ol>
 
-              <h2 className={css.realStep}>3. Where the last piece looks</h2>
-              <p className={css.note}>Each of the {model.blocks} blocks has {model.heads} heads, and every head shares its 100% out in its own way.</p>
+              <h2 className={css.realStep}>{say('real.look.title')}</h2>
+              <p className={css.note}>{say('real.look.note')}</p>
               <div className={css.openAs}>
                 <label>Block <select value={block} onChange={(e) => setBlock(Number(e.target.value))}>{Array.from({ length: model.blocks }, (_, b) => <option key={b} value={b}>{b + 1}</option>)}</select></label>
                 <label>Head <select value={head} onChange={(e) => setHead(Number(e.target.value))}>{Array.from({ length: model.heads }, (_, h) => <option key={h} value={h}>{h + 1}</option>)}</select></label>
@@ -105,21 +112,21 @@ export function RealScreen({ files, onBack }: { files: RealFiles; onBack: () => 
                 ))}
               </ul>
 
-              <h2 className={css.realStep}>4. The recipe it follows</h2>
-              <p className={css.note}>“{model.recipe.name}”: the sums for one piece, in order, with the size of each grid. The engine reads this list; nothing about this model is written into its code.</p>
+              <h2 className={css.realStep}>{say('real.recipe.title')}</h2>
+              <p className={css.note}>{say('real.recipe.note')}</p>
               <ol className={css.realRecipe}>
-                {model.recipe.start.filter((s) => s.say).map((s, i) => <li key={`start ${i}`}><span>{s.say}</span></li>)}
+                {steps(model.recipe.start).map((s, i) => <li key={`start ${i}`}><span>{s.say}</span></li>)}
                 <li className={css.realBlock}>
-                  <b>{model.blocks} blocks, each doing this</b>
+                  <b>{say('real.recipe.blocks')}</b>
                   <ol>
-                    {model.recipe.block.filter((s) => s.say).map((s, i) => {
+                    {steps(model.recipe.block).map((s, i) => {
                       const grid = s.with ? model.shapes[`${s.with.replace('{b}', String(block))}.weight`] : undefined
-                      return <li key={i}><span>{s.say}</span>{grid && <b>{grid.map(count).join(' × ')}</b>}{s.with && <code>{s.with.replace('{b}', String(block))}</code>}</li>
+                      return <li key={i}><span>{s.say}</span>{grid && <b>{(s.flip ? [...grid].reverse() : grid).map(count).join(' × ')}</b>}{s.with && <code>{s.with.replace('{b}', String(block))}</code>}</li>
                     })}
                   </ol>
                 </li>
-                {model.recipe.end.filter((s) => s.say).map((s, i) => <li key={`end ${i}`}><span>{s.say}</span></li>)}
-                <li><span>score every piece against the list</span></li>
+                {steps(model.recipe.end).map((s, i) => <li key={`end ${i}`}><span>{s.say}</span></li>)}
+                <li><span>{say('real.recipe.score')}</span></li>
               </ol>
             </>
           )}

@@ -2,6 +2,7 @@
 // weights and their practice text; index.json says which files there are. Nothing here names a lesson.
 
 import type { Model, TokenModel } from './types'
+import type { Wording } from './wording'
 
 export type Listed = { id: string; name: string; line: string }
 
@@ -17,17 +18,22 @@ type Extra = {
 export type CardMachine = Model & Extra
 export type TokenMachine = TokenModel & Extra
 
-export type Index = { start: string; startAttention?: string; lessons: string[] }
+export type Series = { name: string; href: string }
+export type Index = { series?: Series; start: string; startAttention?: string; lessons: string[] }
 export type LessonFile = {
   lesson: string
   article?: string
   /** settings every machine of the lesson has in common, so they are written once */
   shared?: Partial<Model>
+  /** titles and sentences for every machine of the lesson; a machine's own "wording" wins */
+  wording?: Wording
   machines: (CardMachine | TokenMachine)[]
 }
 
 export type Library = {
   lessons: Lesson[]
+  /** where the lessons are taught */
+  series?: Series
   cards: CardMachine[]
   tokens: TokenMachine[]
   /** the machine on screen first */
@@ -46,6 +52,7 @@ export async function loadLibrary(read: (file: string) => Promise<unknown>): Pro
   const lessons = files.map((file) => {
     const machines = file.machines.map((written) => {
       const machine = { ...file.shared, ...written } as CardMachine | TokenMachine
+      if (file.wording) machine.wording = { ...file.wording, ...machine.wording }
       if (seen.has(machine.id)) throw new Error(`Two machines are called “${machine.id}”.`)
       seen.add(machine.id)
       if (isToken(machine)) tokens.push(machine)
@@ -63,5 +70,5 @@ export async function loadLibrary(read: (file: string) => Promise<unknown>): Pro
   if (!start) throw new Error(`The first machine, “${index.start}”, is not in any lesson.`)
   // the attention side opens on the first of this list
   tokens.sort((a, b) => Number(b.id === index.startAttention) - Number(a.id === index.startAttention))
-  return { lessons, cards, tokens, start }
+  return { lessons, series: index.series, cards, tokens, start }
 }

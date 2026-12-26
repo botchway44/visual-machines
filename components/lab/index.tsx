@@ -5,6 +5,7 @@ import { ReactNode, useEffect, useState } from 'react'
 import { Library, loadLibrary } from '@/lib/library'
 import { CardLab } from './card-lab'
 import type { RealFiles } from '@/lib/real-store'
+import type { ReadyModel } from '@/lib/ready'
 import { LibraryContext } from './library-context'
 import type { Model, TokenModel } from '@/lib/types'
 import type { Shell, View } from './walk'
@@ -12,6 +13,7 @@ import css from './lab.module.css'
 
 // only fetched when someone hands over a downloaded model
 const RealScreen = dynamic(() => import('./real').then((m) => m.RealScreen), { ssr: false })
+const ReadyScreen = dynamic(() => import('./ready').then((m) => m.ReadyScreen), { ssr: false })
 const TokenLab = dynamic(() => import('./token-lab').then((m) => m.TokenLab), {
   ssr: false,
   loading: () => <div className={css.root}><p className={css.top}>Loading…</p></div>,
@@ -57,6 +59,7 @@ function Screens({ library }: { library: Library }) {
   const [flowWidth, setFlowWidth] = useState(320)
   const [lesson, setLesson] = useState<string | null>(null) // a machine asked for from the other family
   const [real, setReal] = useState<RealFiles | null>(null) // a downloaded GPT-2 model the reader handed over
+  const [ready, setReady] = useState<ReadyModel | null>(null) // one from the ready list, not fetched yet
   const shell: Shell = { view, setView, part, setPart, drawer, setDrawer, setup, setSetup, flow, setFlow, flowWidth, setFlowWidth }
 
   useEffect(() => {
@@ -66,9 +69,14 @@ function Screens({ library }: { library: Library }) {
   }, [])
 
   useEffect(() => {
-    const open = (e: Event) => setReal((e as CustomEvent<RealFiles>).detail)
+    const open = (e: Event) => { setReady(null); setReal((e as CustomEvent<RealFiles>).detail) }
+    const offer = (e: Event) => setReady((e as CustomEvent<ReadyModel>).detail)
     window.addEventListener('pg-real', open)
-    return () => window.removeEventListener('pg-real', open)
+    window.addEventListener('pg-ready', offer)
+    return () => {
+      window.removeEventListener('pg-real', open)
+      window.removeEventListener('pg-ready', offer)
+    }
   }, [])
 
   const show = (next: Family) => {
@@ -87,22 +95,10 @@ function Screens({ library }: { library: Library }) {
     else setCard(library.cards.find((m) => m.id === id) ?? null)
   }
 
-  const families = tokens.length === 0 ? null : (
-    <div className={`${css.tabs} ${css.families}`} role="group" aria-label="Which kind of machine">
-      <button type="button" aria-pressed={family === 'cards'} onClick={() => family !== 'cards' && show('cards')}>
-        Cards
-      </button>
-      <button type="button" aria-pressed={family === 'tokens'} onClick={() => family !== 'tokens' && show('tokens')}>
-        Attention and transformer
-      </button>
-    </div>
-  )
-
   const screen = family === 'cards' || tokens.length === 0 ? (
     <CardLab
       shell={shell}
       initial={card}
-      families={families}
       onLesson={(id) => other('tokens', id)}
       onOther={(m) => {
         setToken(m)
@@ -113,7 +109,6 @@ function Screens({ library }: { library: Library }) {
     <TokenLab
       shell={shell}
       initial={token}
-      families={families}
       lesson={lesson}
       onLesson={(id) => other('cards', id)}
       onCards={(m) => {
@@ -125,9 +120,10 @@ function Screens({ library }: { library: Library }) {
 
   return (
     <>
+      {ready && <ReadyScreen key={ready.name} model={ready} onBack={() => setReady(null)} />}
       {real && <RealScreen key={real.name} files={real} onBack={() => setReal(null)} />}
       {/* hidden, not removed, so changed weights and training are still there on the way back */}
-      <div style={{ display: real ? 'none' : 'contents' }}>{screen}</div>
+      <div style={{ display: real || ready ? 'none' : 'contents' }}>{screen}</div>
     </>
   )
 }

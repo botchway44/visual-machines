@@ -6,6 +6,7 @@ import { CSSProperties, ReactNode, useEffect, useRef, useState, useMemo } from '
 import { flushSync } from 'react-dom'
 import { Flow, FlowSide, FlowStage, useNarrow } from './flow'
 import { SpeedContext, StillContext } from './stage'
+import { GuessLines } from './guess-lines'
 import css from './lab.module.css'
 
 export type View = 'start' | 'walk' | 'all'
@@ -32,18 +33,16 @@ type Sides = {
   /** the dropdown that says which machine is on screen */
   machine: ReactNode
   /** the switch between the kinds of machine; nothing when only one kind is released */
-  families: ReactNode
   /** choosing and loading a machine */
   setup: ReactNode
   flow: FlowStage[]
 }
 
 /** The pieces at the side of both screens: the flow panel with its handle, and the machine chooser. */
-function Beside({ shell, families, setup, flow, current, onGo, children }: Omit<Sides, 'machine'> & { current: string | null; onGo: (key: string) => void; children: ReactNode }) {
+function Beside({ shell, setup, flow, current, onGo, children }: Omit<Sides, 'machine'> & { current: string | null; onGo: (key: string) => void; children: ReactNode }) {
   const narrow = useNarrow()
   const list = (
     <>
-      {families}
       <Flow stages={flow} current={current} onGo={(key) => { if (narrow) shell.setFlow(false); onGo(key) }} />
     </>
   )
@@ -152,8 +151,12 @@ function Header({ shell, machine, children }: { shell: Shell; machine: ReactNode
   )
 }
 
-export function Start({ guesses, onPick, warn, missing, onGo, shell, machine, families, setup, flow, onJump, ...type }: TypeProps & Sides & {
+export function Start({ learn, scores, guesses, onPick, warn, missing, onGo, shell, machine, setup, flow, onJump, ...type }: TypeProps & Sides & {
   guesses: Guess[]
+  /** where to read about this machine */
+  learn?: ReactNode
+  /** what rides along the lines out: each guess's score */
+  scores: number[]
   onPick: (i: number) => void
   warn: ReactNode
   /** which letters have no card; nothing for a word machine */
@@ -164,20 +167,24 @@ export function Start({ guesses, onPick, warn, missing, onGo, shell, machine, fa
 }) {
   const [all, setAll] = useState(false)
   const [az, setAz] = useState(false)
+  const area = useRef<HTMLDivElement>(null)
   // Biggest share first. The number kept with each guess is its place in the machine's list.
   const ranked = guesses.map((g, i) => ({ ...g, i })).sort((a, b) => b.share - a.share)
   const top = ranked[0]?.i
   const shown = !all ? ranked.slice(0, 5) : az ? [...ranked].sort(byName) : ranked
+  // the shares of the guesses the lines run to; a new list whenever the text or the numbers change
+  const lined = useMemo(() => (all ? [] : shown.map((g) => g.share)), [all, type.value, guesses])
   return (
     <div className={`${css.root} ${css.screen}`} data-pg-screen="">
       <h1 className={css.srOnly}>Visual Machines: see how a tiny language model guesses</h1>
-      <Beside shell={shell} families={families} setup={setup} flow={flow} current={null} onGo={onJump}>
+      <Beside shell={shell} setup={setup} flow={flow} current={null} onGo={onJump}>
       <div className={css.startMain}>
       <Header shell={shell} machine={machine} />
       <div className={css.middle}>
+        <div ref={area}>
         <TypeBox {...type} />
         <div role="status">{warn}</div>
-        <p className={css.startGuess}>{all ? 'Every guess. Tap one to add it.' : 'The top guesses. Tap one to add it.'}</p>
+        {all ? null : <GuessLines area={area} shares={lined} scores={shown.map((g) => scores[g.i])} />}
         {all && (
           <div className={css.order} role="group" aria-label="Order of the guesses">
             <button type="button" aria-pressed={!az} onClick={() => setAz(false)}>By share</button>
@@ -187,13 +194,15 @@ export function Start({ guesses, onPick, warn, missing, onGo, shell, machine, fa
         <ul className={css.guesses} aria-live="polite">
           {shown.map((g) => (
             <li key={g.i}>
-              <button type="button" className={g.i === top ? css.best : undefined} onClick={() => onPick(g.i)}>
+              <button type="button" data-pg-guess="" className={g.i === top ? css.best : undefined} onClick={() => onPick(g.i)}>
                 <b>{g.name}</b>
                 <span>{(g.share * 100).toFixed(1)}%</span>
               </button>
             </li>
           ))}
         </ul>
+        </div>
+        <p className={css.startGuess}>{all ? 'Every guess. Tap one to add it.' : 'The top guesses. Tap one to add it.'}</p>
         {ranked.length > 5 && (
           <button type="button" className={css.more} aria-expanded={all} onClick={() => setAll(!all)}>
             {all ? 'Show the top 5' : `Show all ${ranked.length} guesses`}
@@ -203,6 +212,7 @@ export function Start({ guesses, onPick, warn, missing, onGo, shell, machine, fa
           </button>
         )}
         {all && missing && <p className={css.note}>{missing}</p>}
+        {learn}
       </div>
       <button type="button" className={css.down} onClick={onGo}>
         <span>See how it guesses</span>
@@ -280,7 +290,7 @@ type WalkProps = Sides & {
   onSheetClose: () => void
 }
 
-export function Walk({ shell, machine, families, setup, flow, parts, drawer, sheet, onSheetClose }: WalkProps) {
+export function Walk({ shell, machine, setup, flow, parts, drawer, sheet, onSheetClose }: WalkProps) {
   const at = Math.min(shell.part, parts.length - 1)
   const part = parts[at]
   // "Show everything" is the same steps, one under another
@@ -361,7 +371,7 @@ export function Walk({ shell, machine, families, setup, flow, parts, drawer, she
         </button>
       </Header>
 
-      <Beside shell={shell} families={families} setup={
+      <Beside shell={shell} setup={
         <>
           <div className={css.openAs}>
             <button type="button" onClick={() => { shell.setSetup(false); shell.setFlow(true) }}>Flow</button>
