@@ -32,7 +32,7 @@ test.describe('when the files of the site are gone, because it was updated while
 
   // Known bug: asking for another round clears the message, and the screen waits for ever. Make it a plain
   // test once that is fixed.
-  test.fixme('and still says so when another round is asked for', async ({ page }) => {
+  test('and still says so when another round is asked for', async ({ page }) => {
     const lab = new Lab(page)
     await lab.open()
     await update(page)
