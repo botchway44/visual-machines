@@ -20,6 +20,6 @@
   ],
   "exclude": [
     "lib/model.worker.ts",
-    "lib/train.worker.ts"
+    "lib/walk.worker.ts"
   ]
 }

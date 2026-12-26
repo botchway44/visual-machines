@@ -165,6 +165,46 @@ const addTo = (a: Float64Array, b: Float64Array) => {
   for (let i = 0; i < a.length; i++) a[i] += b[i]
 }
 
+// ---------- keeping the blame of one piece, so that it can be shown ----------
+
+/** n lists of numbers */
+type Lists = number[][]
+const cut = (x: Float64Array, n: number): Lists => Array.from({ length: n }, (_, i) => Array.from(x.subarray(i * (x.length / n), (i + 1) * (x.length / n))))
+
+export type BlockBlame = {
+  /** the blame of the block's result */
+  out: Lists
+  /** of the middle numbers of the think step, 0 where the number was below zero */
+  kept: Lists | null
+  /** of the list that went into the think step */
+  thinker: Lists | null
+  /** of the list after looking (and adding) */
+  middle: Lists
+  ask: Lists
+  label: Lists
+  content: Lists
+  /** of the list that was looked at (rescaled when the block rescales) */
+  asked: Lists
+  /** of what came into the block */
+  in: Lists
+  /** of every look score: [head][asking token][looked-at token] */
+  score: number[][][]
+}
+
+export type PieceBlame = {
+  ids: number[]
+  targets: number[]
+  /** share − 1 for the right one, share for the others; null where nothing is guessed */
+  letters: (number[] | null)[]
+  /** of every token's final list, as the answer cards see it */
+  final: Lists
+  /** of the list that came out of the last block */
+  top: Lists
+  blocks: BlockBlame[]
+  /** of what the cards put in */
+  cards: Lists
+}
+
 /** Runs one block. Gives back its result, and a function that takes the blame of that result, adds blame to the
  *  block's own tables, and gives back the blame of what came in. */
 function block(x: Float64Array, w: BlockTables, b: BlockTables, n: number, model: TokenModel) {
@@ -212,8 +252,11 @@ function block(x: Float64Array, w: BlockTables, b: BlockTables, n: number, model
     out = w.add ? plus(middle, thought) : thought
   }
 
-  const back = (outBlame: Float64Array) => {
+  const back = (outBlame: Float64Array, keep?: { to: BlockBlame[]; at: number }) => {
     const middleBlame = new Float64Array(n * D)
+    let keptSeen: Float64Array | null = null
+    let thinkerSeen: Float64Array | null = null
+    const scoreSeen: number[][][] = Array.from({ length: heads }, () => [])
     if (w.think) {
       if (w.add) addTo(middleBlame, outBlame)
       const keptBlame = new Float64Array(kept!.length)
@@ -221,6 +264,8 @@ function block(x: Float64Array, w: BlockTables, b: BlockTables, n: number, model
       for (let i = 0; i < keptBlame.length; i++) if (!(hidden![i] > 0)) keptBlame[i] = 0
       const thinkerBlame = new Float64Array(n * D)
       timesBack(thinker, w.think[0], keptBlame, b.think![0], thinkerBlame, n)
+      keptSeen = keptBlame
+      thinkerSeen = thinkerBlame
       if (second) rescaleBack(second, w.norms![1], thinkerBlame, b.norms![1], middleBlame, n)
       else addTo(middleBlame, thinkerBlame)
     } else addTo(middleBlame, outBlame)
@@ -240,6 +285,7 @@ function block(x: Float64Array, w: BlockTables, b: BlockTables, n: number, model
         }
         for (let j = 0; j < s.length; j++) {
           const score = (s[j] * (pull[j] - usual)) / root
+          if (keep) (scoreSeen[h][i] ??= [])[j] = score
           for (let d = h * small; d < (h + 1) * small; d++) {
             askBlame[i * D + d] += score * label[j * D + d]
             labelBlame[j * D + d] += score * ask[i * D + d]
@@ -255,6 +301,11 @@ function block(x: Float64Array, w: BlockTables, b: BlockTables, n: number, model
     if (w.add) addTo(inBlame, middleBlame)
     if (first) rescaleBack(first, w.norms![0], askedBlame, b.norms![0], inBlame, n)
     else addTo(inBlame, askedBlame)
+    if (keep)
+      keep.to[keep.at] = {
+        out: cut(outBlame, n), kept: keptSeen && cut(keptSeen, n), thinker: thinkerSeen && cut(thinkerSeen, n), middle: cut(middleBlame, n),
+        ask: cut(askBlame, n), label: cut(labelBlame, n), content: cut(contentBlame, n), asked: cut(askedBlame, n), in: cut(inBlame, n), score: scoreSeen,
+      }
     return inBlame
   }
   return { out, back }
@@ -263,7 +314,7 @@ function block(x: Float64Array, w: BlockTables, b: BlockTables, n: number, model
 type Tally = { loss: number; right: number; total: number }
 
 /** One piece of practice: adds its blame (a sum, not yet an average) and its loss to the tally. */
-function addBlame(model: TokenModel, w: Tables, b: Tables, { ids, targets }: Example, tally: Tally) {
+function addBlame(model: TokenModel, w: Tables, b: Tables, { ids, targets }: Example, tally: Tally, keep?: PieceBlame[]) {
   const n = ids.length
   const D = w.cards.cols
   const V = w.answers.rows
@@ -271,7 +322,7 @@ function addBlame(model: TokenModel, w: Tables, b: Tables, { ids, targets }: Exa
   ids.forEach((id, i) => {
     for (let d = 0; d < D; d++) x[i * D + d] = w.cards.data[id * D + d] + (w.places ? w.places.data[i * D + d] : 0)
   })
-  const backs: ((blame: Float64Array) => Float64Array)[] = []
+  const backs: ReturnType<typeof block>['back'][] = []
   w.blocks.forEach((tables, k) => {
     const ran = block(x, tables, b.blocks[k], n, model)
     x = ran.out
@@ -282,6 +333,7 @@ function addBlame(model: TokenModel, w: Tables, b: Tables, { ids, targets }: Exa
 
   const finalBlame = new Float64Array(n * D)
   const scores = new Float64Array(V)
+  const letters: (number[] | null)[] = targets.map(() => null)
   targets.forEach((y, i) => {
     if (y < 0) return
     let guess = 0
@@ -299,6 +351,7 @@ function addBlame(model: TokenModel, w: Tables, b: Tables, { ids, targets }: Exa
     tally.total++
     for (let j = 0; j < V; j++) {
       const blame = Math.exp(scores[j] - top) / total - (j === y ? 1 : 0)
+      if (keep) (letters[i] ??= [])[j] = blame
       for (let d = 0; d < D; d++) {
         b.answers.data[j * D + d] += blame * final[i * D + d]
         finalBlame[i * D + d] += blame * w.answers.data[j * D + d]
@@ -311,7 +364,10 @@ function addBlame(model: TokenModel, w: Tables, b: Tables, { ids, targets }: Exa
     blame = new Float64Array(n * D)
     rescaleBack(last, w.lastNorm!, finalBlame, b.lastNorm!, blame, n)
   }
-  for (let k = backs.length - 1; k >= 0; k--) blame = backs[k](blame)
+  const topBlame = blame
+  const blocks: BlockBlame[] = []
+  for (let k = backs.length - 1; k >= 0; k--) blame = backs[k](blame, keep && { to: blocks, at: k })
+  keep?.push({ ids, targets, letters, final: cut(finalBlame, n), top: cut(topBlame, n), blocks, cards: cut(blame, n) })
   ids.forEach((id, i) => {
     for (let d = 0; d < D; d++) {
       b.cards.data[id * D + d] += blame[i * D + d]
@@ -327,11 +383,11 @@ const zeroed = (model: TokenModel) => {
 }
 
 /** The average loss of some pieces of practice, and the average blame of every number. Nothing is changed. */
-export function blameOf(model: TokenModel, examples: Example[]) {
+export function blameOf(model: TokenModel, examples: Example[], keep?: PieceBlame[]) {
   const w = tablesOf(model)
   const b = zeroed(model)
   const tally = { loss: 0, right: 0, total: 0 }
-  for (const example of examples) addBlame(model, w, b, example, tally)
+  for (const example of examples) addBlame(model, w, b, example, tally, keep)
   for (const t of every(b)) for (let i = 0; i < t.data.length; i++) t.data[i] /= tally.total
   return { loss: tally.loss / tally.total, right: tally.right, total: tally.total, blame: modelOf(model, b) }
 }
@@ -339,6 +395,19 @@ export function blameOf(model: TokenModel, examples: Example[]) {
 // ---------- training ----------
 
 export type TokenRound = { loss: number; right: number; total: number }
+
+export type ShownRound = {
+  before: TokenModel
+  after: TokenModel
+  /** Adam's memory of each number before the round */
+  mean: TokenModel
+  square: TokenModel
+  /** which round of Adam's memory this was, from 1 */
+  since: number
+  step: number
+  method: 'plain' | 'adam'
+  examples: Example[]
+}
 
 /** what the last round did to every number: new = old - move */
 export type LastRound = { before: TokenModel; blame: TokenModel; move: TokenModel }
@@ -381,6 +450,10 @@ export function trainer(model: TokenModel, trained = false) {
   let since = 0 // rounds since Adam's memory was last emptied
   let practice: Practice
   let random: ReturnType<typeof pyRandom>
+  // Adam's memory as it was before the last round, the pieces that round read, and its step size
+  const meanBefore = sizes()
+  const squareBefore = sizes()
+  let picked: Example[] = []
 
   /** as the course's train(): Adam starts with an empty memory, and the picking starts again */
   const begin = (part: number) => {
@@ -413,7 +486,8 @@ export function trainer(model: TokenModel, trained = false) {
     if (stage.part && done && done % stage.part === 0 && done < stage.rounds) begin(done / stage.part)
     for (const x of blames) x.data.fill(0)
     const tally = { loss: 0, right: 0, total: 0 }
-    for (const example of pick()) addBlame(model, w, blameTables, example, tally)
+    picked = pick()
+    for (const example of picked) addBlame(model, w, blameTables, example, tally)
     const loss = tally.loss / tally.total
     if (!Number.isFinite(loss)) throw new Error('The numbers grew too large. Start again.')
     rounds++
@@ -424,6 +498,8 @@ export function trainer(model: TokenModel, trained = false) {
     weights.forEach(({ data }, k) => {
       const g = blames[k].data
       before[k].set(data)
+      meanBefore[k].set(mean[k])
+      squareBefore[k].set(square[k])
       for (let i = 0; i < data.length; i++) {
         g[i] /= tally.total
         if (t.method === 'plain') data[i] -= stage.step * g[i]
@@ -450,7 +526,37 @@ export function trainer(model: TokenModel, trained = false) {
 
   const where = (): Where => ({ stage: at, done })
 
-  return { round, now, last, where }
+  const shaped = (values: Float64Array[]) => {
+    const out = zeroed(model)
+    every(out).forEach((x, k) => x.data.set(values[k]))
+    return modelOf(model, out)
+  }
+  /** everything the last round used, so that its sums can be shown */
+  const shown = (): ShownRound => ({
+    before: shaped(before),
+    after: now(),
+    mean: shaped(meanBefore),
+    square: shaped(squareBefore),
+    since,
+    step: stages[at].step,
+    method: t.method,
+    examples: picked,
+  })
+
+  /** where the training is, to come back to later */
+  const save = () => {
+    const state = { weights: weights.map((x) => x.data.slice()), mean: mean.map((x) => x.slice()), square: square.map((x) => x.slice()), rounds, at, done, since, random: random.state() }
+    return () => {
+      state.weights.forEach((v, k) => weights[k].data.set(v))
+      state.mean.forEach((v, k) => mean[k].set(v))
+      state.square.forEach((v, k) => square[k].set(v))
+      ;({ rounds, at, done, since } = state)
+      practice = practiceOf(model, stages[at])
+      random.restore(state.random)
+    }
+  }
+
+  return { round, now, last, where, shown, save }
 }
 
 /** What the machine writes from `ids`, always taking its biggest share. */

@@ -10,7 +10,7 @@ import { Change, Debugger } from './debugger'
 import { engine, prepareClue, traceQuestions } from '@/lib/engine'
 import { useLibrary } from './library-context'
 import { Round, Train } from './train'
-import { TrainingRoom } from './training-room'
+import { TrainWalk } from './train-walk'
 import type { Model, TokenModel } from '@/lib/types'
 import { useDebugger } from './use-debugger'
 import { Cell, known, makeClue, rescore, setWeight, show, tidy, answerCards } from '@/lib/util'
@@ -283,16 +283,19 @@ export function CardLab({ initial, onOther, shell, onLesson }: Props) {
           New to this? It is easier with the lesson: {link(lesson.href, lesson.lesson)}, part of the {link(series.href, `${series.name} series`)}.
         </p>
       )}
-      {room && (
-        <TrainingRoom
-          model={model}
-          start={clue.letters}
-          onKeep={(trained) => { setModel(trained); setRoom(false) }}
-          onClose={() => setRoom(false)}
-        />
-      )}
     </>
   )
+
+  if (room) {
+    return (
+      <TrainWalk
+        model={model}
+        text={clue.letters}
+        onKeep={(trained) => { if (!('kind' in trained)) setModel(trained); setRoom(false) }}
+        onClose={() => setRoom(false)}
+      />
+    )
+  }
 
   if (shell.view === 'start') {
     return (

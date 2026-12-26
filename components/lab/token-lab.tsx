@@ -9,7 +9,7 @@ import { tokenParts } from './token-parts'
 import { tokenFlow } from './flow'
 import { useLibrary } from './library-context'
 import { MachinePicker, Setup } from './setup'
-import { TokenTrainingRoom } from './token-training-room'
+import { TrainWalk } from './train-walk'
 import { Editor } from './stage'
 import { missingLetters, Shell, Start, Walk } from './walk'
 import { forwardTokens, idOf, readClue, traceTokens } from '@/lib/tokens'
@@ -203,25 +203,26 @@ export function TokenLab({ initial, onCards, shell, lesson, onLesson }: Props) {
     return null
   }
 
+  if (room) {
+    return (
+      <TrainWalk
+        model={model}
+        text={text}
+        onKeep={(trained) => { if ('kind' in trained) setModel(trained); setRoom(false) }}
+        onClose={() => setRoom(false)}
+      />
+    )
+  }
+
   if (shell.view === 'start') {
     const next = model.tokens[forward.guess]
     return (
       <Start
         {...sides}
         learn={model.training && (
-          <>
-            <div className={css.openAs} style={{ justifyContent: 'center' }}>
-              <button type="button" onClick={() => setRoom(true)}>Watch it train</button>
-            </div>
-            {room && (
-              <TokenTrainingRoom
-                model={model}
-                text={text}
-                onKeep={(trained) => { setModel(trained); setRoom(false) }}
-                onClose={() => setRoom(false)}
-              />
-            )}
-          </>
+          <div className={css.openAs} style={{ justifyContent: 'center' }}>
+            <button type="button" onClick={() => setRoom(true)}>Watch it train</button>
+          </div>
         )}
         onJump={(key) => {
           const keys = ['ids', 'cards', ...model.blocks.flatMap((block, b) => [`b${b + 1}-look`, `b${b + 1}-mix`, ...(block.add ? [`b${b + 1}-add`] : []), ...(block.think ? [`b${b + 1}-think`] : [])]), 'scores', 'shares', 'pick']

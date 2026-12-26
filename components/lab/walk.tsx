@@ -66,6 +66,8 @@ export type Part = {
   /** one or two plain sentences */
   say: ReactNode
   body: ReactNode
+  /** how long play stays here, when the usual time is too short or too long (milliseconds at ×1) */
+  wait?: number
 }
 
 type TypeProps = {
@@ -293,15 +295,31 @@ type WalkProps = Sides & {
   /** the open calculation, if any */
   sheet: ReactNode
   onSheetClose: () => void
+  drawerTitle?: string
+  /** in place of the usual header */
+  head?: ReactNode
+  /** controls that stay above the step */
+  top?: ReactNode
+  /** play is held by whoever is above, who is also told when it starts and stops */
+  playing?: boolean
+  onPlaying?: (playing: boolean) => void
+  /** still working: play waits */
+  hold?: boolean
+  /** play has reached the last part. True when there is more after it, so play goes on. */
+  onEnd?: () => boolean
+  /** changes when the same parts are about new numbers, so that play times them afresh */
+  run?: number
 }
 
-export function Walk({ shell, machine, setup, flow, parts, drawer, sheet, onSheetClose }: WalkProps) {
+export function Walk({ shell, machine, setup, flow, parts, drawer, sheet, onSheetClose, drawerTitle = 'Weights', head, top, playing: held, onPlaying, hold, onEnd, run }: WalkProps) {
   const at = Math.min(shell.part, parts.length - 1)
   const part = parts[at]
   // "Show everything" is the same steps, one under another
   const whole = shell.view === 'all'
   const stage = useRef<HTMLDivElement>(null)
-  const [playing, setPlaying] = useState(false)
+  const [own, setOwn] = useState(false)
+  const playing = held ?? own
+  const setPlaying = onPlaying ?? setOwn
   const [speed, setSpeed] = useState(1)
   const shared = useMemo<[number, (n: number) => void]>(() => [speed, setSpeed], [speed])
   const busy = shell.drawer || shell.setup || !!sheet
@@ -336,17 +354,19 @@ export function Walk({ shell, machine, setup, flow, parts, drawer, sheet, onShee
 
   // Play runs the whole journey, one part after another, and stops at the pick.
   useEffect(() => {
-    if (!playing || busy) return
-    if (at === parts.length - 1) {
+    if (!playing || busy || hold) return
+    const end = at === parts.length - 1
+    if (end && !onEnd) {
       setPlaying(false)
       return
     }
     const t = setTimeout(() => {
       if (!stage.current?.getClientRects().length) return setPlaying(false)
-      go(at + 1)
-    }, 4500 / speed)
+      if (!end) go(at + 1)
+      else if (!onEnd!()) setPlaying(false)
+    }, (part.wait ?? 4500) / speed)
     return () => clearTimeout(t)
-  }, [playing, busy, at, speed, parts.length])
+  }, [playing, busy, hold, at, speed, parts.length, run])
 
   useEffect(() => {
     if (stage.current) stage.current.scrollTop = 0
@@ -370,11 +390,14 @@ export function Walk({ shell, machine, setup, flow, parts, drawer, sheet, onShee
 
   return (
     <div className={`${css.root} ${css.screen}`} data-pg-screen="">
-      <Header shell={shell} machine={machine}>
-        <button type="button" className={css.back} aria-label="Back to typing" title="Back to typing" onClick={() => shell.setView('start')}>
-          <svg width="10" height="16" viewBox="0 0 10 16" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M8 2 2 8l6 6" /></svg>
-        </button>
-      </Header>
+      {head ?? (
+        <Header shell={shell} machine={machine}>
+          <button type="button" className={css.back} aria-label="Back to typing" title="Back to typing" onClick={() => shell.setView('start')}>
+            <svg width="10" height="16" viewBox="0 0 10 16" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M8 2 2 8l6 6" /></svg>
+          </button>
+        </Header>
+      )}
+      {top}
 
       <Beside shell={shell} setup={
         <>
@@ -418,7 +441,7 @@ export function Walk({ shell, machine, setup, flow, parts, drawer, sheet, onShee
             aria-label={playing ? 'Pause' : 'Play'}
             title={playing ? 'Pause' : 'Play'}
             onClick={() => {
-              if (!playing && at === parts.length - 1) go(0)
+              if (!playing && at === parts.length - 1 && !onEnd?.()) go(0)
               setPlaying(!playing)
             }}
           >
@@ -437,13 +460,14 @@ export function Walk({ shell, machine, setup, flow, parts, drawer, sheet, onShee
             <option value={0.5}>×0.5</option>
             <option value={1}>×1</option>
             <option value={2}>×2</option>
+            <option value={4}>×4</option>
           </select>
           <p className={css.srOnly} aria-live="polite">Part {at + 1} of {parts.length}: {part.title}</p>
         </nav>
       )}
 
       {shell.drawer && (
-        <Modal title="Weights" side onClose={() => shell.setDrawer(false)}>{drawer}</Modal>
+        <Modal title={drawerTitle} side onClose={() => shell.setDrawer(false)}>{drawer}</Modal>
       )}
       {sheet && <Modal title="The calculation" side onClose={onSheetClose}>{sheet}</Modal>}
     </div>

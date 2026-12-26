@@ -24,7 +24,8 @@ type Props = {
   /** what a pool number is called when read out */
   poolName: string
   onPool?: (d: number, v: number) => void
-  onCard: (j: number, d: number, v: number) => void
+  /** left out where the numbers are only to be read */
+  onCard?: (j: number, d: number, v: number) => void
   /** a drawing of the same multiplication, for the letter being looked at */
   diagram?: (j: number) => ReactNode
 }
@@ -75,7 +76,7 @@ function Pairs({ p, j, shown }: { p: Props; j: number; shown: number }) {
             <th scope="row" className={css.mulTried}>× <b>{show(p.tokens[j])}</b> card</th>
             {places.map((d) => (
               <td key={d} {...cell(d)}>
-                <Dial value={card[d]} max={cardMax} label={`Answer card of ${spoken(p.tokens[j])}, number ${d + 1}`} onChange={(v) => p.onCard(j, d, v)} />
+                <Dial value={card[d]} max={cardMax} label={`Answer card of ${spoken(p.tokens[j])}, number ${d + 1}`} onChange={p.onCard && ((v) => p.onCard!(j, d, v))} />
               </td>
             ))}
           </tr>
@@ -200,7 +201,7 @@ export function Multiply(p: Props) {
           <Pairs p={p} j={i} shown={n} />
         </section>
       ))}
-      <p className={css.note}>Each column: the pool number times the card number under it. Drag a number, or press it and type.</p>
+      <p className={css.note}>Each column: the pool number times the card number under it.{p.onCard && ' Drag a number, or press it and type.'}</p>
 
       {done && (
         <>

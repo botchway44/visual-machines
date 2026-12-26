@@ -60,6 +60,11 @@ export function pyRandom(seed: number) {
   return {
     random,
     below,
+    state: () => ({ mt: mt.slice(), at }),
+    restore: (s: { mt: Uint32Array; at: number }) => {
+      mt.set(s.mt)
+      at = s.at
+    },
     uniform: (a: number, b: number) => a + (b - a) * random(),
     choice: <T>(list: readonly T[]) => list[below(list.length)],
     shuffle: <T>(list: T[]) => {
