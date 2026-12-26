@@ -3,6 +3,7 @@ import Link from 'next/link'
 import gpt2 from '@/lib/recipes/gpt2.json'
 import { headline, lessonList } from '../intro'
 import { Code } from './code'
+import { Back } from './back'
 import css from './docs.module.css'
 
 const description = 'What Visual Machines is, the lessons in it, what it can load, and how to get a model ready for it.'
@@ -41,12 +42,7 @@ export default function Page() {
   const { series, lessons } = lessonList()
   return (
     <div className={css.page}>
-      <Link href="/" className={css.back} aria-label="Back to the lab" title="Back to the lab">
-        <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
-          <path d="M12.5 4.5 7 10l5.5 5.5" />
-        </svg>
-        Lab
-      </Link>
+      <Back />
 
       <header className={css.hero}>
         <h1>{headline}</h1>
