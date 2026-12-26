@@ -30,6 +30,8 @@ export type Recipe = {
   shape: { blocks: string; heads: string; size: string; window: string }
   drop: string
   words: string
+  /** titles and sentences for the screen of a downloaded model, in place of the ones in lib/wording/real.json */
+  wording?: Record<string, string>
   start: Do[]
   block: Do[]
   end: Do[]

@@ -1,5 +1,7 @@
 // The shapes shared by the sums and the screens. Change them together.
 
+import type { Wording } from './wording'
+
 /** A set of weights. Anything in this shape can be loaded, typed in or pasted as JSON. */
 export type Model = {
   id: string
@@ -14,6 +16,8 @@ export type Model = {
   text?: string // practice text, needed for training and for the counting table
   /** Fixed practice pairs (the two-question worksheets). Training uses these instead of `text` when present. */
   questions?: { clue: string; answer: string }[]
+  /** its own titles and sentences, in place of the ones in lib/wording/cards.json */
+  wording?: Wording
 }
 
 export type Value = { label: string; value: number }
@@ -77,6 +81,8 @@ export type TokenModel = {
   blocks: Block[]
   lastNorm: Norm | null
   answers: number[][] // [tokens][size]
+  /** its own titles and sentences, in place of the ones in lib/wording/tokens.json */
+  wording?: Wording
 }
 export type Norm = { scale: number[]; shift: number[] }
 export type Block = {

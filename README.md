@@ -26,6 +26,7 @@ pnpm build           # static site in out/
 | --- | --- |
 | `lib/` | The sums, with no page code: the recipe engine, the card and attention machines, the file formats, the worker |
 | `lib/recipes/` | One JSON file per architecture: which sums, in which order, on which grids |
+| `lib/wording/` | The titles and sentences of the walk-through, the calculation steps and the downloaded model screen |
 | `components/lab/` | The screens |
 | `app/` | The pages (`/` and `/docs`) |
 | `public/lessons/` | The lessons: one JSON file each, and `index.json` listing them |
@@ -34,6 +35,20 @@ pnpm build           # static site in out/
 ## Lessons
 
 A lesson is data, not code. `index.json` also names the first machine (`start`) and the one the attention side opens on (`startAttention`), and the tests use the machines that are there now. Its file in `public/lessons/` holds the title, a link to the article, and the machines: their weights, practice text and the words shown about them. To add one, write the file and name it in `index.json`; to remove one, take its name out. The training scripts that made the weights live with the articles, not here.
+
+## Wording
+
+The titles and sentences of the walk-through steps and of the calculation steps are in `lib/wording/cards.json` (card machines) and `tokens.json` (attention and transformer machines); those of the downloaded model screen are in `real.json`. Edit them there to change them everywhere. `{letters}`, `{size}` and the like are filled in with live values.
+
+To change them for one machine only, give it `"wording"` with just the entries you want to replace:
+
+```json
+"wording": { "walk.letters.title": "The last letters are {letters}" }
+```
+
+It can go on a lesson file (for all its machines), on a machine (in a lesson or your own `.json` file), or in a `recipe.json` (for the `real.` entries). The text is shown as plain text. An entry that is missing, empty, not text, or asks for a placeholder that the default sentence has no value for, leaves the default in place. A few placeholders work in any entry: `{size}` and `{count}` (how many letters or words it knows) on both kinds, `{card}` on card machines, `{word}` on the others. Use the rest, such as `{number}`, only where the default does.
+
+Still written in the code: the start screen and buttons, the labels inside the shared tables and pictures (scores, shares, pick, multiplying), screen reader labels, and the formulas.
 
 ## Recipes
 
@@ -44,7 +59,7 @@ A recipe says what to do with a model's grids. The engine (`lib/recipe.ts`) know
 - Downloaded models (GPT-2 style) run entirely from their recipe.
 - The card machines and the attention and transformer lesson machines make their guesses from a recipe too.
 - The step-by-step walk-through and training of the card machines are still written for card machines.
-- The step-by-step explanations of the lesson machines are written in `lib/tokens.ts`.
+- The sums behind the step-by-step explanations of the lesson machines are laid out in `lib/tokens.ts`.
 
 ## Releasing
 
