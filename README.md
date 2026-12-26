@@ -57,6 +57,12 @@ A recipe says what to do with a model's grids. There are recipes for GPT-2 style
 ### What uses recipes today, and what does not yet
 
 - Downloaded models (GPT-2 and GPT-Neo style) run entirely from their recipe.
+A recipe says what to do with a model's grids. The engine (`lib/recipe.ts`) knows these sums: `card`, `place`, `join`, `average`, `rescale`, `rms` (RMSNorm), `scale`, `grid`, `cut`, `turn` (rotary positions), `look`, `add`, `multiply`, `copy` and `bend` (GELU or ReLU). `look` can share label and content heads between asking heads, and a recipe can name blocks that only look back a short way. Weights may be F32, F16 or BF16. Text is cut by byte-level BPE (`byte-bpe`) or SentencePiece-style BPE with byte fallback (`byte-fallback-bpe`). A new architecture built from these needs only a JSON file; one that needs a different sum needs that sum added once.
+
+### What uses recipes today, and what does not yet
+
+- Downloaded models run entirely from their recipe. Recipes for GPT-2 style and Gemma 3 text (`gemma3_text`) models come with the lab.
+- The Gemma 3 recipe is tested only on tiny made-up models, against a second writing of the sums taken from the `transformers` source. It has not been run on Google's real files.
 - The card machines and the attention and transformer lesson machines make their guesses from a recipe too.
 - The step-by-step walk-through and training of the card machines are still written for card machines.
 - The sums behind the step-by-step explanations of the lesson machines are laid out in `lib/tokens.ts`.

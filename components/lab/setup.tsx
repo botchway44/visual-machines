@@ -166,7 +166,7 @@ export function MachinePicker({ model, base, onChoose, onLoad }: Pick<Props, 'mo
           <GuideLink read={guide} onOpen={openedGuide} className={css.pickerHelp} />
           <button type="button" data-option="" className={css.pickerUpload} aria-disabled={!guide} onClick={() => guide && chooser.current?.click()}>
             <b>Upload your own weights</b>
-            <span>Our own .json machines, or a model’s three files (recipes for GPT-2 and GPT-Neo are built in). They stay in your browser.</span>
+            <span>Our own .json machines, or a model’s three files (recipes for GPT-2, GPT-Neo and Gemma 3 are built in). They stay in your browser.</span>
           </button>
           {wrong && <p className={css.note} role="alert">{wrong}</p>}
           {(uploads.length > 0 || reals.length > 0) && (
