@@ -290,24 +290,31 @@ export function cardTrainParts({ show, picks, open, writes }: Props): Part[] {
   })
   const how = join ? 'join' : 'average'
 
+  /** which question is being worked out, and the way to another one */
+  const which = (
+    <div className={css.choose}>
+      <span>question</span>
+      <button type="button" className={css.btn} aria-label="Question before" onClick={() => picks.setG((g + many - 1) % many)}>‹</button>
+      <select className={css.speed} aria-label="Which question" value={g} onChange={(e) => picks.setG(Number(e.target.value))}>
+        {show.questions.slice(from, from + LISTED).map((_, k) => <option key={from + k} value={from + k}>{from + k + 1}. {show.titleOf(from + k)}</option>)}
+      </select>
+      <button type="button" className={css.btn} aria-label="Next question" onClick={() => picks.setG((g + 1) % many)}>›</button>
+    </div>
+  )
+  // every step that works on one question can change it where it stands
+  const ofOne = ['cards', 'scores', 'shares', 'loss', 'letter-blame', 'way1', 'way2', 'again']
+
   /** play shows the first few of a row of sums */
   const few = (n: number) => Math.min(3, n)
 
-  return [
+  const parts: Part[] = [
     {
       key: 'question',
       title: say('train.question.title'),
       say: say(`train.question.say${show.total === 1 ? '.one' : ''}`),
       body: (
         <>
-          <div className={css.choose}>
-            <span>question</span>
-            <button type="button" className={css.btn} aria-label="Question before" onClick={() => picks.setG((g + many - 1) % many)}>‹</button>
-            <select className={css.speed} aria-label="Which question" value={g} onChange={(e) => picks.setG(Number(e.target.value))}>
-              {show.questions.slice(from, from + LISTED).map((_, k) => <option key={from + k} value={from + k}>{from + k + 1}. {show.titleOf(from + k)}</option>)}
-            </select>
-            <button type="button" className={css.btn} aria-label="Next question" onClick={() => picks.setG((g + 1) % many)}>›</button>
-          </div>
+          {which}
           <div className={css.tiles}>
             {names.map((name, p) => (
               <div key={p} className={css.tile} style={{ ['--i' as string]: p }}><b>{name}</b><span>letter {p + 1}</span></div>
@@ -482,6 +489,7 @@ export function cardTrainParts({ show, picks, open, writes }: Props): Part[] {
       ),
     },
   ]
+  return many > 1 ? parts.map((p) => (ofOne.includes(p.key) ? { ...p, body: <>{which}{p.body}</> } : p)) : parts
 }
 
 /** the loss of one question with the new weights */
