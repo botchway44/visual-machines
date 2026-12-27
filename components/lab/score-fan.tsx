@@ -47,6 +47,7 @@ export function ScoreFan({ tokens, values, cards, scores, shares, say, leftTitle
   const beside = answerCard && chosen !== undefined
   return (
     <Wires
+      trace="mul"
       leftTitle={leftTitle}
       // a long word has no room over the column; it is lit on the right
       besideTitle={beside ? show(tokens[chosen]).length > 2 ? 'its card' : <><b className={css.fanLetter}>{show(tokens[chosen])}</b> card</> : undefined}

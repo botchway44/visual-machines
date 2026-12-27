@@ -58,11 +58,12 @@ export function BeforeAfter({ show, g }: { show: CardShow; g: number }) {
 }
 
 /** boxes joined straight across, as on the guess screens: left, what is done to it, and what comes out */
-function Across({ leftTitle, left, besideTitle, beside, sign, rightTitle, right, names, text }: { leftTitle: string; left: number[]; besideTitle?: ReactNode; beside?: number[]; sign?: string; rightTitle: string; right: number[]; names?: string[]; text?: (v: number) => string }) {
+function Across({ trace, leftTitle, left, besideTitle, beside, sign, rightTitle, right, names, text }: { trace?: string; leftTitle: string; left: number[]; besideTitle?: ReactNode; beside?: number[]; sign?: string; rightTitle: string; right: number[]; names?: string[]; text?: (v: number) => string }) {
   const node = (values: number[], name: (d: number) => string, write = fmt) => values.map((value, d) => ({ name: name(d), value, text: write(value) }))
   const place = (d: number) => names?.[d] ?? `${d + 1}`
   return (
     <Wires
+      trace={trace}
       leftTitle={leftTitle}
       besideTitle={besideTitle}
       rightTitle={rightTitle}
@@ -76,7 +77,7 @@ function Across({ leftTitle, left, besideTitle, beside, sign, rightTitle, right,
 }
 
 /** what was added, box by box, and what came out */
-function Sum({ terms, after, pick }: { terms: number[]; after: ReactNode
+function Sum({ terms, after, pick, trace }: { terms: number[]; after: ReactNode; trace?: string
   /** lit like the column of a table that holds the same numbers */
   pick?: boolean }) {
   const [all, setAll] = useState(false)
@@ -84,7 +85,7 @@ function Sum({ terms, after, pick }: { terms: number[]; after: ReactNode
   const rest = terms.slice(shown.length)
   return (
     <p className={css.sumBoxes}>
-      {shown.map((v, i) => <span key={i}>{i > 0 && '+ '}<b data-pick={pick || undefined}>{fmt(v)}</b></span>)}
+      {shown.map((v, i) => <span key={i}>{i > 0 && '+ '}<b data-pick={pick || undefined} data-term={trace && `${trace}:${i}`}>{fmt(v)}</b></span>)}
       {rest.length > 0 && <span>+ <b>{fmt(rest.reduce((s, v) => s + v, 0))}</b> <button type="button" className={css.link} onClick={() => setAll(true)}>the other {rest.length} (show them)</button></span>}
       {after}
     </p>
@@ -114,6 +115,7 @@ function WayTwo({ show, g, open, say }: { show: CardShow; g: number; open: Props
         <p className={css.plainLead}>Each letter brings its <b>blame</b> and its <b>answer card</b>. Multiply them, <b>add up</b>, and that is one <b>pool blame</b> number.</p>
         <Choose label="pool number" items={places(width)} value={d} onChange={setAt} />
         <Wires
+          trace="way2"
           leftTitle="blame"
           besideTitle={<>card, number {d + 1}</>}
           rightTitle="pool blame"
@@ -124,9 +126,9 @@ function WayTwo({ show, g, open, say }: { show: CardShow; g: number; open: Props
           wires={upTo(width).flatMap((k) => letters.map((_, j) => ({ from: j, to: k, weight: product(j, k) })))}
           longest={2}
         />
-        <Sum pick terms={letters.map((_, j) => product(j, d))} after={<span>= <button type="button" onClick={() => open(show.poolBlame(g, d))}>{fmt(q.poolBlame[d])}</button> pool blame {d + 1}</span>} />
+        <Sum pick trace="way2" terms={letters.map((_, j) => product(j, d))} after={<span>= <button type="button" onClick={() => open(show.poolBlame(g, d))}>{fmt(q.poolBlame[d])}</button> pool blame {d + 1}</span>} />
       </section>
-      <Every show={show} title="Every letter and every pool number, added down each column" place={d} values={(j) => upTo(width).map((k) => product(j, k))} beside={(j) => `× ${fmt(q.blame[j])}`} extra={[{ name: '= pool blame', values: q.poolBlame }]} />
+      <Every trace="way2" show={show} title="Every letter and every pool number, added down each column" place={d} values={(j) => upTo(width).map((k) => product(j, k))} beside={(j) => `× ${fmt(q.blame[j])}`} extra={[{ name: '= pool blame', values: q.poolBlame }]} />
       <section className={css.block}>
         <h2>{join ? '2. Cut it back into the clue cards' : `2. Share it between the ${n} clue cards`}</h2>
         <p className={css.plainLead}>{say(`train.way2.${join ? 'join' : 'average'}`)}</p>
@@ -153,7 +155,7 @@ function WayTwo({ show, g, open, say }: { show: CardShow; g: number; open: Props
 }
 
 /** the same sum for every letter, under the drawing of one of them: the one drawn is lit */
-function Every({ show, title, chosen, values, beside, extra, place }: { show: CardShow; title: string; chosen?: number; values: (j: number) => number[]; beside?: (j: number) => string; extra?: { name: string; values: number[] }[]
+function Every({ show, title, chosen, values, beside, extra, place, trace }: { trace?: string; show: CardShow; title: string; chosen?: number; values: (j: number) => number[]; beside?: (j: number) => string; extra?: { name: string; values: number[] }[]
   /** the place picked above, whose column is lit */
   place?: number }) {
   const [all, setAll] = useState(false)
@@ -168,7 +170,7 @@ function Every({ show, title, chosen, values, beside, extra, place }: { show: Ca
   return (
     <>
       <Numbers title={title} heads={cols.map((d) => d + 1)} pick={place === undefined ? undefined : cols.indexOf(place)} rows={[
-        ...listed.map((j) => ({ name: beside ? <>{mark(show.letters[j])}<small>{beside(j)}</small></> : mark(show.letters[j]), said: `${title}, ${spoken(show.letters[j])}`, strong: j === chosen, values: cols.map((d) => values(j)[d]), format: fmt })),
+        ...listed.map((j) => ({ name: beside ? <>{mark(show.letters[j])}<small>{beside(j)}</small></> : mark(show.letters[j]), said: `${title}, ${spoken(show.letters[j])}`, strong: j === chosen, term: trace && `${trace}:${j}`, values: cols.map((d) => values(j)[d]), format: fmt })),
         // where the columns are added, the letters not listed still count
         ...(extra && rest.length ? [{ name: `other ${rest.length} letters`, said: 'the other letters, added', faded: true, values: cols.map((d) => rest.reduce((sum, j) => sum + values(j)[d], 0)), format: fmt }] : []),
         ...(extra ?? []).map((row) => ({ name: row.name, said: row.name, strong: true, values: cols.map((d) => row.values[d]), format: fmt })),
@@ -203,6 +205,7 @@ function Average({ show, g, set, row, col }: { show: CardShow; g: number } & Car
           <h2>1. Each question's blame for number {col + 1} on the {show.setName(set)} of {spoken(show.letters[row])}</h2>
           <p className={css.plainLead}>Each question brings its <b>blame of {letter}</b> and its <b>pool number {col + 1}</b>. Multiply them, and every result flows into one total.</p>
           <Wires
+            trace="average"
             leftTitle="blame"
             besideTitle={`pool ${col + 1}`}
             rightTitle="total"
@@ -214,6 +217,7 @@ function Average({ show, g, set, row, col }: { show: CardShow; g: number } & Car
           />
         </section>
       ) : <Numbers
+        termCol="average"
         title={`1. Each question's blame for number ${col + 1} on the ${show.setName(set)} of ${spoken(show.letters[row])}`}
         heads={[...listed.map((k) => `question ${k + 1}`), `other ${rest.length}`]}
         rows={[
@@ -228,7 +232,7 @@ function Average({ show, g, set, row, col }: { show: CardShow; g: number } & Car
       />}
       <section className={css.block}>
         <h2>2. Add them, then divide by the {many} {many === 1 ? 'question' : 'questions'}</h2>
-        <Sum terms={terms} after={<>
+        <Sum trace="average" terms={terms} after={<>
           <span>= <b>{fmt(total)}</b></span>
           <span>÷ <b>{many}</b></span>
           <span>= <b data-result="true">{fmt(show.weightBlame(set, row, col))}</b> average blame</span>
@@ -250,12 +254,12 @@ function Change({ show, set, row }: { show: CardShow; set: CardPicks['weight']['
       <section className={css.block}>
         <h2>1. How much to change the {show.setName(set)} of {spoken(show.letters[row])}</h2>
         <p className={css.plainLead}>Each number has its <b>average blame</b>. Multiply it by the <b>step size</b>, and that is its <b>change</b>.</p>
-        <Across leftTitle="blame" left={blame} besideTitle="step" beside={blame.map(() => step)} sign="×" text={String} rightTitle="change" right={change} />
+        <Across trace="change" leftTitle="blame" left={blame} besideTitle="step" beside={blame.map(() => step)} sign="×" text={String} rightTitle="change" right={change} />
       </section>
       <section className={css.block}>
         <h2>2. Take the change away from the old number</h2>
         <p className={css.plainLead}>A change <b>below zero</b> moves the number <b>up</b>. A change <b>above zero</b> moves it <b>down</b>.</p>
-        <Across leftTitle="old number" left={old} besideTitle="change" beside={change} sign="−" rightTitle="new number" names={change.map((v) => (v < 0 ? '↑' : v > 0 ? '↓' : '='))} right={now} />
+        <Across trace="change" leftTitle="old number" left={old} besideTitle="change" beside={change} sign="−" rightTitle="new number" names={change.map((v) => (v < 0 ? '↑' : v > 0 ? '↓' : '='))} right={now} />
       </section>
     </>
   )

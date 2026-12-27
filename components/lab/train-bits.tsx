@@ -87,7 +87,7 @@ export function Times({ name, values, by, byName, result, said, open, wide, form
   const results = row.map((v) => v * by)
   return (
     <>
-      <Numbers max={maxAbs([values, values.map((v) => v * by)])} rows={[
+      <Numbers termCol={`times-${said}`} max={maxAbs([values, values.map((v) => v * by)])} rows={[
         { name, said: name, values: row, format },
         { name: <>× {byName}</>, said: 'times', values: row.map(() => by), format: format ? String : fmt },
         { name: <>= {result}</>, said, values: results, strong: true, open, format },

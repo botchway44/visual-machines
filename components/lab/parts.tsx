@@ -22,12 +22,17 @@ export type Row = {
   faded?: boolean
   /** how its numbers are written, where not the usual way */
   format?: (v: number) => string
+  /** the multiplication this row's lit cell belongs to */
+  term?: string
   /** opens the calculation of number d */
   open?: (d: number) => void
 }
 
 /** Rows of numbers with a name on the left and a column for every place on a card. */
-export function Numbers({ title, note, rows, from = 1, max, heads, pick }: { title?: string; note?: ReactNode; rows: Row[]; from?: number; max?: number; heads?: ReactNode[]
+export function Numbers({ title, note, rows, from = 1, max, heads, pick, termCol }: {
+  /** each column is one multiplication of this group */
+  termCol?: string
+ title?: string; note?: ReactNode; rows: Row[]; from?: number; max?: number; heads?: ReactNode[]
   /** a column to light, counted from 0 */
   pick?: number }) {
   const picked = useLit('col', rows[0]?.values.length ?? 0)
@@ -43,15 +48,15 @@ export function Numbers({ title, note, rows, from = 1, max, heads, pick }: { tit
           <thead>
             <tr>
               <th scope="col"><span className={css.srOnly}>row</span></th>
-              {rows[0].values.map((_, d) => <th key={d} scope="col" data-pick={d === lit || undefined}>{heads?.[d] ?? from + d}</th>)}
+              {rows[0].values.map((_, d) => <th key={d} scope="col" data-term={termCol && `${termCol}:${d}`} data-pick={d === lit || undefined}>{heads?.[d] ?? from + d}</th>)}
             </tr>
           </thead>
           <tbody>
             {rows.map((row, i) => (
               <tr key={i} className={`${row.strong ? css.strong : ''} ${row.faded ? css.faded : ''}`} style={step(i)}>
-                <th scope="row">{typeof row.name === 'string' && row.name.length > 8 ? <span className={css.longName}>{row.name}</span> : row.name}</th>
+                <th scope="row" data-term={row.term}>{typeof row.name === 'string' && row.name.length > 8 ? <span className={css.longName}>{row.name}</span> : row.name}</th>
                 {row.values.map((v, d) => (
-                  <td key={d} data-pick={d === lit || undefined} style={{ background: heat(v, top) }}>
+                  <td key={d} data-term={termCol ? `${termCol}:${d}` : d === lit ? row.term : undefined} data-pick={d === lit || undefined} style={{ background: heat(v, top) }}>
                     <Num value={v} text={row.format?.(v)} label={`${row.said}, number ${from + d}: ${row.format?.(v) ?? num(v)}`} open={row.open && (() => row.open!(d))} />
                   </td>
                 ))}
