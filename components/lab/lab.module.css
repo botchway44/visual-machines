@@ -960,3 +960,5 @@
 .root path[data-term][data-dim] { opacity: 0.04 !important; }
 .root path[data-term][data-on] { opacity: 1 !important; }
 .root .wireNode[data-on] .dial, .root .sumBoxes b[data-on], .root .sheet td[data-on], .root .long td[data-on], .root li[data-term][data-on] { outline: 2px solid var(--pg-accent); outline-offset: -2px; }
+/* a multiplication is marked on its numbers: a box round the whole row as well would run into the next one */
+.root .wireNode[data-term].hot { background: none; box-shadow: none; }
