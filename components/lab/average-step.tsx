@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { CardSetName, CardShow, fmt } from '@/lib/train-show'
 import { show as mark } from '@/lib/util'
 import { useMore } from './more'
+import { Line, Matrix } from './steps'
 import { Choose } from './train-bits'
 import css from './lab.module.css'
 
@@ -16,6 +17,8 @@ export function AverageStep({ show, g }: { show: CardShow; g: number }) {
   const many = show.total
   // to begin with, a letter of the clue just followed, so that the first line is not all zero
   const [letter, setLetter] = useState(() => show.question(g).ids[0])
+  // or every letter at once: only the averages, as grids the shape of the cards
+  const [all, setAll] = useState(false)
   const last = many === 2 ? 2 : many
   return (
     <section className={css.block}>
@@ -25,9 +28,26 @@ export function AverageStep({ show, g }: { show: CardShow; g: number }) {
           Now <b>add</b> the {last} results, and <b>divide by {many}</b>.
         </>}
       </p>
-      <Choose label="letter" items={show.letters.map(mark)} value={letter} onChange={setLetter} />
-      {show.sets.map((set) => <Sum key={set} show={show} g={g} set={set} letter={letter} />)}
+      <Choose label="letter" items={['all', ...show.letters.map(mark)]} value={all ? 0 : letter + 1} onChange={(i) => { setAll(i === 0); if (i) setLetter(i - 1) }} />
+      {show.sets.map((set) => (all ? <Every key={set} show={show} set={set} /> : <Sum key={set} show={show} g={g} set={set} letter={letter} />))}
     </section>
+  )
+}
+
+/** the result: the average blame for every number on every card of one kind */
+function Every({ show, set }: { show: CardShow; set: CardSetName }) {
+  const [width, moreNumbers] = useMore(show.table(show.before, set)[0].length, 4, 4, 'numbers')
+  const [height, moreLetters] = useMore(show.letters.length, 8, 8, 'letters')
+  const title = `Average blame for every ${show.setName(set)}`
+  return (
+    <>
+      <Line label={title}>
+        <Matrix name={title.toLowerCase()} rows={upTo(height).map((j) => ({ j, label: mark(show.letters[j]) }))} cols={upTo(width).map((d) => ({ d, label: d + 1 }))}
+          cell={(j, d) => ({ value: fmt(show.weightBlame(set, j, d)) })} />
+      </Line>
+      {moreLetters}
+      {moreNumbers}
+    </>
   )
 }
 
