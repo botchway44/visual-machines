@@ -12,6 +12,7 @@ import defaults from '@/lib/wording/cards.json'
 import { Multiply, poolGroups, sweepMs } from './multiply'
 import { ScoreFan } from './score-fan'
 import { AverageGrids, ChangeGrid } from './average-grid'
+import { Product } from './product'
 import { Numbers, Shares } from './parts'
 import { Wires } from './stage'
 import { CalcView, Choose, Each, places, Small, TURN } from './train-bits'
@@ -404,18 +405,13 @@ export function cardTrainParts({ show, picks, open, writes }: Props): Part[] {
       key: 'way1',
       title: say(`train.way1.title${one ? '.one' : ''}`),
       wait: 2 * TURN,
-      say: say('train.way1.say'),
+      say: '',
       body: (
-        <Each label="letter" items={ofLetters} start={q.y}>
-          {(j) => (
-            <div>
-              <p className={css.plainLead}>The <b>pool stays the same</b>. Multiply every pool number by the <b>blame of {mark(letters[j])}</b>, and that is what the <b>card of {mark(letters[j])}</b> gets.</p>
-              <Across trace="way1" leftTitle="pool" left={q.pool} besideTitle={<>blame of {mark(letters[j])}</>} beside={q.pool.map(() => q.blame[j])} sign="×" rightTitle={`for card ${mark(letters[j])}`} right={q.pool.map((v) => q.blame[j] * v)} />
-              <Every along="way1" show={show} title={one ? 'Blame for every card, worked out the same way' : 'Blame for every answer card, worked out the same way'} chosen={j} values={(k) => q.pool.map((v) => q.blame[k] * v)} beside={(k) => `pool × ${fmt(q.blame[k])}`} />
-              <p className={css.plainLead}>These are <b>blame</b>, not the new numbers yet. The cards change two steps later: <b>new number = old number − step size × average blame</b>.</p>
-            </div>
-          )}
-        </Each>
+        <Product
+          down={{ name: 'blame', from: say('train.blame.title'), labels: ofLetters.map(String), values: q.blame }}
+          across={{ name: 'pool', from: say(`train.cards.title.${how}`), labels: q.pool.map((_, d) => `${d + 1}`), values: q.pool }}
+          result={one ? 'blame for every card' : 'blame for every answer card'}
+        />
       ),
     },
     {
@@ -437,7 +433,9 @@ export function cardTrainParts({ show, picks, open, writes }: Props): Part[] {
         body: (
           <>
             <p className={css.note}>We walked through question {g + 1}. Every other question is worked out the same way, with the same numbers on the cards: nothing changes until all are added.</p>
-            <AverageGrids key={g} show={show} g={g} start={col} way={way}>
+            <AverageGrids key={g} show={show} g={g} start={col} way={way} from={way === 1
+              ? `Going in: each question’s blame from “${say('train.blame.title')}”, and its pool from “${say(`train.cards.title.${how}`)}”.`
+              : `Going in: each question’s pool blame from “${say(`train.way2.title${show.one ? '.one' : ''}`)}”.`}>
             {/* one card's number needs both ways, so it is worked out once, after the second */}
             {(!show.one || way === 2) && <>
               <h2 className={css.oneByOne}>One number on its own</h2>

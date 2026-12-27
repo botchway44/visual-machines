@@ -81,7 +81,7 @@ function Grid({ show, g, set, way, col, title, lead, given, cell, only, pickOnly
 }
 
 /** What comes out of this screen: one average blame for every number on every card, shaped like the cards. The
- *  column worked out below is lit; pressing a heading works out another. */
+ *  column worked out above is lit; pressing a heading works out another. */
 function Out({ show, set, col, pick, only, way, pickOnly }: { show: CardShow; set: CardSetName; col: number; pick: (d: number) => void; only?: number; way?: 1 | 2; pickOnly: (v: number) => void }) {
   // one question by itself: what it alone puts on each number
   const value = (j: number, d: number) => {
@@ -93,7 +93,7 @@ function Out({ show, set, col, pick, only, way, pickOnly }: { show: CardShow; se
   const down = useShown(show.letters.length, ROWS)
   const across = useShown(width, 4, 1)
   const cols = [...upTo(across.n), ...(col >= across.n ? [col] : [])]
-  const title = only === undefined ? `Result: the average blame of every ${show.setName(set)}` : `Question ${only + 1} alone, ${show.titleOf(only)}: its blame for every ${show.setName(set)}`
+  const title = only === undefined ? `So, the average blame of every ${show.setName(set)}` : `Question ${only + 1} alone, ${show.titleOf(only)}: its blame for every ${show.setName(set)}`
   return (
     <>
       <p className={css.plainLead}><b>{title}</b>. It has the same shape as the {show.setName(set)}s: one row for each letter, one box for each number on its card.</p>
@@ -111,14 +111,15 @@ function Out({ show, set, col, pick, only, way, pickOnly }: { show: CardShow; se
           </tbody>
         </table>
       </div>
-      <p className={css.plainLead}>How the lit column, <b>number {col + 1}</b>, is worked out:</p>
     </>
   )
 }
 
 /** The average blame as grids, one way to a screen: Way 1 for the answer cards, Way 2 for the clue cards. One card
  *  does both jobs, so the second screen ends by adding the two. */
-export function AverageGrids({ show, g, start, way, children }: { show: CardShow; g: number; start: number; way: 1 | 2
+export function AverageGrids({ show, g, start, way, from, children }: { show: CardShow; g: number; start: number; way: 1 | 2
+  /** where the numbers going in were worked out */
+  from: string
   /** what belongs under the grids of all the questions, and not under one alone */
   children?: ReactNode }) {
   const [chosen, setChosen] = useState(0) // 0 is all the questions, then one by one
@@ -147,25 +148,28 @@ export function AverageGrids({ show, g, start, way, children }: { show: CardShow
   }
   return (
     <>
-      {one && way === 2 && <section className={css.block}><Out show={show} set="clue" col={col1} pick={pick1} only={only} pickOnly={setChosen} /></section>}
       {way === 1 && <section className={css.block}>
         <h2>Way 1: the {one ? 'card' : 'answer card'} as an answer</h2>
-        {!one && <Out show={show} set={answerSet} col={col1} pick={pick1} pickOnly={setChosen} only={only} way={1} />}
-        {one && <Choose label="number" items={places(width(answerSet))} value={col1} onChange={pick1} />}
+        <p className={css.plainLead}>{from}</p>
+        <Choose label="number" items={places(width(answerSet))} value={col1} onChange={pick1} />
         <Grid only={only} pickOnly={setChosen} show={show} g={g} set={answerSet} way={1} col={col1} title={`Way 1, number ${col1 + 1}`}
           lead={<>In each box: the <b>blame of the letter</b> × the question&apos;s <b>pool number {col1 + 1}</b>.</>}
           given={{ name: `pool number ${col1 + 1}`, value: (k) => show.question(k).pool[col1] }} cell={way1} />
+        {!one && <Out show={show} set={answerSet} col={col1} pick={pick1} pickOnly={setChosen} only={only} way={1} />}
       </section>}
       {way === 2 && <section className={css.block}>
         <h2>Way 2: the {one ? 'card' : 'clue card'} as a clue</h2>
-        {!one && <Out show={show} set="clue" col={col2} pick={pick2} pickOnly={setChosen} only={only} way={2} />}
+        <p className={css.plainLead}>{from}</p>
+        <Choose label="number" items={places(width('clue'))} value={col2} onChange={one ? pick1 : pick2} />
         <Grid only={only} pickOnly={setChosen} show={show} g={g} set="clue" way={2} col={col2} title={`Way 2, number ${col2 + 1}`}
           lead={show.join
             ? <>Only letters in the clue get blame. The cards sit side by side here, so each place in the clue has its own <b>pool blame</b>, and the letter takes the one of its place.</>
             : <>Only letters in the clue get blame: the question&apos;s <b>pool blame {col2 + 1}</b> ÷ the letters in the clue, once for each time the letter is there.</>}
           given={show.join ? undefined : { name: `pool blame ${col2 + 1}`, value: (k) => show.question(k).poolBlame[col2] }} cell={way2} />
+        {!one && <Out show={show} set="clue" col={col2} pick={pick2} pickOnly={setChosen} only={only} way={2} />}
       </section>}
       {one && way === 2 && <Both show={show} col={col1} only={only} />}
+      {one && way === 2 && <section className={css.block}><Out show={show} set="clue" col={col1} pick={pick1} only={only} pickOnly={setChosen} /></section>}
       {only === undefined ? children : <p className={css.note}>This is one question of {show.total}. The average adds the parts of all of them: choose “all {show.total} added” in the filter to see it.</p>}
     </>
   )
