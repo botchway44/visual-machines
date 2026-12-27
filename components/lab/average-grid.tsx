@@ -3,7 +3,6 @@
 import { ReactNode, useState } from 'react'
 import { CardSetName, CardShow, fmt } from '@/lib/train-show'
 import { show as mark, spoken } from '@/lib/util'
-import { Given } from './given'
 import { Choose, places } from './train-bits'
 import { GridFilter, useShown } from './more'
 import css from './lab.module.css'
@@ -18,13 +17,11 @@ const br = (v: number) => (v < 0 ? `(${fmt(v)})` : fmt(v))
 type Cell = { sum?: ReactNode; value: number }
 
 /** Every letter against every question, with the multiplication written inside its box, then added and divided. */
-function Grid({ show, g, set, way, col, title, explain, given, cell, only, pickOnly }: {
-  /** the sum of one box, with its values named */
-  explain: (j: number, k: number) => ReactNode
+function Grid({ show, g, set, way, col, title, lead, given, cell, only, pickOnly }: {
   /** one question looked at by itself */
   only?: number
   pickOnly: (v: number) => void
-  show: CardShow; g: number; set: CardSetName; way: 1 | 2; col: number; title: string
+  show: CardShow; g: number; set: CardSetName; way: 1 | 2; col: number; title: string; lead: ReactNode
   /** the number each question brings to the whole column */
   given?: { name: string; value: (k: number) => number }
   cell: (j: number, k: number) => Cell
@@ -36,19 +33,10 @@ function Grid({ show, g, set, way, col, title, explain, given, cell, only, pickO
   const listed = only === undefined ? upTo(across.n).map((k) => (g + k) % many) : [only]
   const others = only === undefined ? upTo(many).map((k) => (g + k) % many).slice(listed.length) : []
   const rows = upTo(down.n)
-  // the box whose sum is written out above: the one last pointed at. k below zero is the column of averages
-  const [at, setAt] = useState<{ j: number; k: number }>()
-  const spot = { j: at?.j ?? 0, k: at && (at.k < 0 || listed.includes(at.k)) ? at.k : listed[0] }
   const part = (j: number, k: number) => show.parts(k, set, j, col)[way === 1 ? 'way1' : 'way2']
   return (
     <>
-      {spot.k >= 0 ? explain(spot.j, spot.k) : (() => {
-        const total = only === undefined ? upTo(many).reduce((s, k) => s + part(spot.j, k), 0) : part(spot.j, only)
-        return <Given name={only === undefined ? <>average blame of {mark(show.letters[spot.j])}, number {col + 1}</> : <>this question&apos;s part of the average</>} sum={['A', '÷', 'B']} result={total / many} values={[
-          ['A', only === undefined ? `the blames of all ${many} questions, added` : `the blame from question ${only + 1}`, total],
-          ['B', 'questions', many],
-        ]} />
-      })()}
+      <p className={css.plainLead}>{lead}</p>
       <GridFilter rows={down} rowName="letters" cols={across} colName="questions" question={{ value: only === undefined ? 0 : only + 1, total: many, set: pickOnly }} />
       <div className={css.scrollX} tabIndex={0} data-scroll="" role="group" aria-label={title}>
         <table className={css.avgGrid}>
@@ -75,13 +63,13 @@ function Grid({ show, g, set, way, col, title, explain, given, cell, only, pickO
                   {listed.map((k) => {
                     const c = cell(j, k)
                     return (
-                      <td key={k} data-none={!c.sum || undefined} data-over={over === k || undefined} onMouseEnter={() => { setOver(k); setAt({ j, k }) }} onClick={() => setAt({ j, k })} onMouseLeave={() => setOver(undefined)}>
+                      <td key={k} data-none={!c.sum || undefined} data-over={over === k || undefined} onMouseEnter={() => setOver(k)} onMouseLeave={() => setOver(undefined)}>
                         {c.sum ? <><span>{c.sum}</span><b>= {fmt(c.value)}</b></> : <span>not in clue</span>}
                       </td>
                     )
                   })}
                   {others.length > 0 && <td><b>{fmt(others.reduce((s, k) => s + part(j, k), 0))}</b></td>}
-                  <td className={css.avgResult} onMouseEnter={() => setAt({ j, k: -1 })} onClick={() => setAt({ j, k: -1 })}><span>{br(total)} ÷ {many}</span><b>= {fmt(total / many)}</b></td>
+                  <td className={css.avgResult}><span>{br(total)} ÷ {many}</span><b>= {fmt(total / many)}</b></td>
                 </tr>
               )
             })}
@@ -108,7 +96,7 @@ function Out({ show, set, col, pick, only, way, pickOnly }: { show: CardShow; se
   const title = only === undefined ? `Result: the average blame of every ${show.setName(set)}` : `Question ${only + 1} alone, ${show.titleOf(only)}: its blame for every ${show.setName(set)}`
   return (
     <>
-      <p className={css.plainLead}><b>{title}</b></p>
+      <p className={css.plainLead}><b>{title}</b>. It has the same shape as the {show.setName(set)}s: one row for each letter, one box for each number on its card.</p>
       <GridFilter rows={down} rowName="letters" cols={across} colName="numbers" question={{ value: only === undefined ? 0 : only + 1, total: show.total, set: pickOnly }} />
       <div className={css.scrollX} tabIndex={0} data-scroll="" role="group" aria-label={title}>
         <table className={css.avgGrid}>
@@ -123,7 +111,7 @@ function Out({ show, set, col, pick, only, way, pickOnly }: { show: CardShow; se
           </tbody>
         </table>
       </div>
-      <p className={css.plainLead}>The lit column, <b>number {col + 1}</b>, worked out:</p>
+      <p className={css.plainLead}>How the lit column, <b>number {col + 1}</b>, is worked out:</p>
     </>
   )
 }
@@ -157,27 +145,6 @@ export function AverageGrids({ show, g, start, way, children }: { show: CardShow
     if (show.join) return { sum: at.map((p) => `place ${p + 1}: ${fmt(q.poolBlame[p * show.size + col2])}`).join(' + '), value }
     return { sum: <>{br(q.poolBlame[col2])} ÷ {q.ids.length}{at.length > 1 && <> × {at.length}</>}</>, value }
   }
-  const who = (j: number) => mark(show.letters[j])
-  const explain1 = (j: number, k: number) => {
-    const q = show.question(k)
-    return <Given name={<>blame from question {k + 1} for number {col1 + 1} of {who(j)}</>} sum={['A', '×', 'B']} result={q.blame[j] * q.pool[col1]} values={[
-      ['A', <>blame of {who(j)} in question {k + 1}</>, q.blame[j]],
-      ['B', `pool number ${col1 + 1} of question ${k + 1}`, q.pool[col1]],
-    ]} />
-  }
-  const explain2 = (j: number, k: number) => {
-    const q = show.question(k)
-    const at = q.ids.flatMap((id, p) => (id === j ? [p] : []))
-    const result = show.parts(k, 'clue', j, col2).way2
-    const name = <>blame from question {k + 1} for number {col2 + 1} of {who(j)}</>
-    if (!at.length) return <Given name={name} sum={['A']} result={0} values={[['A', <>{who(j)} is not in the clue {show.titleOf(k)}</>, 0]]} />
-    if (show.join) return <Given name={name} sum={at.flatMap((_, i) => (i ? ['+', 'ABCDEFGHIJKL'[i]] : ['A']))} result={result} values={at.map((p, i) => ['ABCDEFGHIJKL'[i], `pool blame ${p * show.size + col2 + 1}: place ${p + 1} of the clue`, q.poolBlame[p * show.size + col2]])} />
-    return <Given name={name} sum={at.length > 1 ? ['A', '÷', 'B', '×', 'C'] : ['A', '÷', 'B']} result={result} values={[
-      ['A', `pool blame ${col2 + 1} of question ${k + 1}`, q.poolBlame[col2]],
-      ['B', 'letters in the clue', q.ids.length],
-      ...(at.length > 1 ? [['C', <>times {who(j)} is in the clue</>, at.length] as [string, ReactNode, number]] : []),
-    ]} />
-  }
   return (
     <>
       {one && way === 2 && <section className={css.block}><Out show={show} set="clue" col={col1} pick={pick1} only={only} pickOnly={setChosen} /></section>}
@@ -186,14 +153,16 @@ export function AverageGrids({ show, g, start, way, children }: { show: CardShow
         {!one && <Out show={show} set={answerSet} col={col1} pick={pick1} pickOnly={setChosen} only={only} way={1} />}
         {one && <Choose label="number" items={places(width(answerSet))} value={col1} onChange={pick1} />}
         <Grid only={only} pickOnly={setChosen} show={show} g={g} set={answerSet} way={1} col={col1} title={`Way 1, number ${col1 + 1}`}
-          explain={explain1}
+          lead={<>In each box: the <b>blame of the letter</b> × the question&apos;s <b>pool number {col1 + 1}</b>.</>}
           given={{ name: `pool number ${col1 + 1}`, value: (k) => show.question(k).pool[col1] }} cell={way1} />
       </section>}
       {way === 2 && <section className={css.block}>
         <h2>Way 2: the {one ? 'card' : 'clue card'} as a clue</h2>
         {!one && <Out show={show} set="clue" col={col2} pick={pick2} pickOnly={setChosen} only={only} way={2} />}
         <Grid only={only} pickOnly={setChosen} show={show} g={g} set="clue" way={2} col={col2} title={`Way 2, number ${col2 + 1}`}
-          explain={explain2}
+          lead={show.join
+            ? <>Only letters in the clue get blame. The cards sit side by side here, so each place in the clue has its own <b>pool blame</b>, and the letter takes the one of its place.</>
+            : <>Only letters in the clue get blame: the question&apos;s <b>pool blame {col2 + 1}</b> ÷ the letters in the clue, once for each time the letter is there.</>}
           given={show.join ? undefined : { name: `pool blame ${col2 + 1}`, value: (k) => show.question(k).poolBlame[col2] }} cell={way2} />
       </section>}
       {one && way === 2 && <Both show={show} col={col1} only={only} />}
@@ -240,8 +209,6 @@ const COLS = 2
  *  place pointed at lights up in all three. */
 export function ChangeGrid({ show, set }: { show: CardShow; set: CardSetName }) {
   const [over, setOver] = useState<string>()
-  // the box whose sum is written out: the one last pointed at
-  const [at, setAt] = useState({ j: 0, d: 0 })
   const old = show.table(show.before, set)
   const after = show.table(show.after, set)
   const width = old[0].length
@@ -260,7 +227,7 @@ export function ChangeGrid({ show, set }: { show: CardShow; set: CardSetName }) 
           <tr key={j}>
             <th scope="row" aria-label={spoken(show.letters[j])}>{mark(show.letters[j])}</th>
             {cols.map((d) => (
-              <td key={d} className={result ? css.gridResult : undefined} data-over={over === `${j}:${d}` || undefined} onMouseEnter={() => { setOver(`${j}:${d}`); setAt({ j, d }) }} onClick={() => setAt({ j, d })} onMouseLeave={() => setOver(undefined)}>{cell(j, d)}</td>
+              <td key={d} className={result ? css.gridResult : undefined} data-over={over === `${j}:${d}` || undefined} onMouseEnter={() => setOver(`${j}:${d}`)} onMouseLeave={() => setOver(undefined)}>{cell(j, d)}</td>
             ))}
           </tr>
         ))}
@@ -270,11 +237,7 @@ export function ChangeGrid({ show, set }: { show: CardShow; set: CardSetName }) 
   return (
     <section className={css.block}>
       <h2>{title}</h2>
-      <Given name={<>new number {at.d + 1} on the {show.setName(set)} of {mark(show.letters[at.j])}</>} sum={['A', '−', 'B', '×', 'C']} result={after[at.j][at.d]} values={[
-        ['A', 'old number', old[at.j][at.d]],
-        ['B', 'step size', step],
-        ['C', 'average blame', show.weightBlame(set, at.j, at.d)],
-      ]} more="Point at any box for its own sum. ↑ the number went up, ↓ it went down." />
+      <p className={css.plainLead}><b>Old numbers</b> − <b>step size</b> ({step}) × <b>average blame</b> = <b>new numbers</b>. The three grids have the same shape: take the box in one place, and do the sum with the box in the same place of the next. ↑ it went up, ↓ it went down.</p>
       <GridFilter rows={down} rowName="letters" cols={across} colName="numbers" />
       <div className={css.scrollX} tabIndex={0} data-scroll="" role="group" aria-label={title}>
         <div className={css.gridSum}>
