@@ -3,7 +3,7 @@
 // One round of training a card machine, step by step: the question, the guess, how wrong, the blame back, the
 // change, and the guess again.
 
-import { ReactNode, useState } from 'react'
+import { ReactNode } from 'react'
 import { engine } from '@/lib/engine'
 import { CardSetName, CardShow, fmt } from '@/lib/train-show'
 import { num, percent, show as mark, spoken } from '@/lib/util'
@@ -11,8 +11,9 @@ import { wording } from '@/lib/wording'
 import defaults from '@/lib/wording/cards.json'
 import { Multiply, poolGroups, sweepMs } from './multiply'
 import { ScoreFan } from './score-fan'
-import { AverageGrids, ChangeGrid } from './average-grid'
+import { AverageGrids } from './average-grid'
 import { Product } from './product'
+import { AgainSteps, ChangeSteps, WayTwoSteps } from './steps'
 import { Numbers, Shares } from './parts'
 import { Wires } from './stage'
 import { CalcView, Choose, Each, places, Small, TURN } from './train-bits'
@@ -98,93 +99,7 @@ function Sum({ terms, after, pick, trace }: { terms: number[]; after: ReactNode;
   )
 }
 
-/** how many places of a long card are shown before the rest are asked for */
-const COLS = 6, ROWS = 6
 const upTo = (n: number) => Array.from({ length: n }, (_, i) => i)
-
-/** Way 2 drawn like the scores, the other way round: every letter's blame times a number on its card flows into
- *  one pool number. Then the pool blame is cut back into the cards the pool was made of. */
-function WayTwo({ show, g, open, say }: { show: CardShow; g: number; open: Props['open']; say: ReturnType<typeof wording> }) {
-  const [at, setAt] = useState(0)
-  const q = show.question(g)
-  const { letters, size, join } = show
-  const width = q.poolBlame.length
-  const d = Math.min(at, width - 1)
-  const product = (j: number, k: number) => q.blame[j] * show.answers[j][k]
-  const ids = Array.from(new Set(q.ids))
-  const repeated = ids.filter((id) => q.ids.filter((other) => other === id).length > 1)
-  const n = q.ids.length
-  return (
-    <>
-      <section className={css.block}>
-        <h2>1. Every letter sends blame to the pool</h2>
-        <p className={css.plainLead}>Each letter brings its <b>blame</b> and its <b>answer card</b>. Multiply them, <b>add up</b>, and that is one <b>pool blame</b> number.</p>
-        <Choose label="pool number" items={places(width)} value={d} onChange={setAt} />
-        <Wires
-          trace="way2"
-          leftTitle="blame"
-          besideTitle={<>card, number {d + 1}</>}
-          rightTitle="pool blame"
-          left={letters.map((ch, j) => ({ name: mark(ch), value: q.blame[j], text: fmt(q.blame[j]) }))}
-          beside={letters.map((_, j) => ({ name: '×', value: show.answers[j][d], text: fmt(show.answers[j][d]) }))}
-          right={q.poolBlame.map((v, k) => ({ name: `${k + 1}`, value: v, text: fmt(v) }))}
-          focus={d}
-          wires={upTo(width).flatMap((k) => letters.map((_, j) => ({ from: j, to: k, weight: product(j, k) })))}
-          longest={2}
-        />
-        <Sum pick trace="way2" terms={letters.map((_, j) => product(j, d))} after={<span>= <button type="button" onClick={() => open(show.poolBlame(g, d))}>{fmt(q.poolBlame[d])}</button> pool blame {d + 1}</span>} />
-      </section>
-      <Every trace="way2" show={show} title="Every letter and every pool number, added down each column" place={d} values={(j) => upTo(width).map((k) => product(j, k))} beside={(j) => `× ${fmt(q.blame[j])}`} extra={[{ name: '= pool blame', values: q.poolBlame }]} />
-      <section className={css.block}>
-        <h2>{join ? '2. Cut it back into the clue cards' : `2. Share it between the ${n} clue cards`}</h2>
-        <p className={css.plainLead}>{say(`train.way2.${join ? 'join' : 'average'}`)}</p>
-        <Across
-          leftTitle="pool blame"
-          left={q.poolBlame}
-          rightTitle="clue card blame"
-          names={join ? upTo(width).map((k) => `${mark(letters[q.ids[Math.floor(k / size)]])} ${(k % size) + 1}`) : undefined}
-          besideTitle={join ? undefined : 'shared'}
-          beside={join ? undefined : q.poolBlame.map(() => n)}
-          sign="÷"
-          text={String}
-          right={join ? q.poolBlame : q.poolBlame.map((v) => v / n)}
-        />
-      </section>
-      {repeated.length > 0 && (
-        <Numbers title="A letter that is in the clue twice gets both, added" rows={repeated.map((id) => ({
-          name: mark(letters[id]), said: `Way 2, blame on the card of ${spoken(letters[id])}`, strong: true,
-          values: upTo(size).map((k) => show.parts(g, 'clue', id, k).way2), open: (k: number) => open(show.way2(g, id, k)),
-        }))} />
-      )}
-    </>
-  )
-}
-
-/** the same sum for every letter, under the drawing of one of them: the one drawn is lit */
-function Every({ show, title, chosen, values, beside, extra, place, trace, along }: { trace?: string; along?: string; show: CardShow; title: string; chosen?: number; values: (j: number) => number[]; beside?: (j: number) => string; extra?: { name: string; values: number[] }[]
-  /** the place picked above, whose column is lit */
-  place?: number }) {
-  const width = values(0).length
-  const [shownCols, moreCols] = useMore(width, COLS, COLS, 'places')
-  const [shownRows, moreRows] = useMore(show.letters.length, ROWS, ROWS, 'letters')
-  // the picked place stays in sight when the others are put away
-  const cols = [...upTo(shownCols), ...(place !== undefined && place >= shownCols ? [place] : [])]
-  // a long alphabet: the first few letters and the one drawn above, the others on request
-  const listed = upTo(show.letters.length).filter((j) => j < shownRows || j === chosen)
-  const rest = upTo(show.letters.length).filter((j) => !listed.includes(j))
-  return (
-    <>
-      <Numbers title={title} heads={cols.map((d) => d + 1)} pick={place === undefined ? undefined : cols.indexOf(place)} rows={[
-        ...listed.map((j) => ({ name: beside ? <>{mark(show.letters[j])}<small>{beside(j)}</small></> : mark(show.letters[j]), said: `${title}, ${spoken(show.letters[j])}`, strong: j === chosen, term: trace && `${trace}:${j}`, along: j === chosen ? along : undefined, values: cols.map((d) => values(j)[d]), format: fmt })),
-        // where the columns are added, the letters not listed still count
-        ...(extra && rest.length ? [{ name: `other ${rest.length} letters`, said: 'the other letters, added', faded: true, values: cols.map((d) => rest.reduce((sum, j) => sum + values(j)[d], 0)), format: fmt }] : []),
-        ...(extra ?? []).map((row) => ({ name: row.name, said: row.name, strong: true, values: cols.map((d) => row.values[d]), format: fmt })),
-      ]} />
-      {moreRows}
-      {moreCols}
-    </>
-  )
-}
 
 /** every question's blame for one number, multiplied out side by side, then added and divided */
 function Average({ show, g, set, row, col }: { show: CardShow; g: number } & CardPicks['weight']) {
@@ -425,8 +340,8 @@ export function cardTrainParts({ show, picks, open, writes }: Props): Part[] {
       key: 'way2',
       title: say(`train.way2.title${one ? '.one' : ''}`),
       wait: 2 * TURN,
-      say: say('train.way2.say'),
-      body: <WayTwo key={g} show={show} g={g} open={open} say={say} />,
+      say: '',
+      body: <WayTwoSteps key={g} show={show} g={g} blameStep={say('train.blame.title')} cardsName="the cards as this round began" />,
     },
     ...([1, 2] as const).map((way) => {
       // each way has its own screen, with its own cards: one card does both jobs, so it is the same card twice
@@ -436,13 +351,10 @@ export function cardTrainParts({ show, picks, open, writes }: Props): Part[] {
         key: way === 1 ? 'average' : 'average2',
         title: say(way === 1 ? 'train.average.title' : 'train.average2.title'),
         wait: 2 * TURN,
-        say: way === 1 ? say(`train.average.say${show.total === 1 ? '.one' : ''}`) : say(`train.average2.say${show.one ? '.one' : ''}`),
+        say: '',
         body: (
           <>
-            <p className={css.note}>We walked through question {g + 1}. Every other question is worked out the same way, with the same numbers on the cards: nothing changes until all are added.</p>
-            <AverageGrids key={g} show={show} g={g} start={col} way={way} from={way === 1
-              ? `Going in: each question’s blame from “${say('train.blame.title')}”, and its pool from “${say(`train.cards.title.${how}`)}”.`
-              : `Going in: each question’s pool blame from “${say(`train.way2.title${show.one ? '.one' : ''}`)}”.`}>
+            <AverageGrids key={g} show={show} g={g} start={col} way={way} blameStep={say('train.blame.title')} poolStep={say(`train.cards.title.${how}`)} way2Step={say(`train.way2.title${show.one ? '.one' : ''}`)}>
             {/* one card's number needs both ways, so it is worked out once, after the second */}
             {(!show.one || way === 2) && <>
               <h2 className={css.oneByOne}>One number on its own</h2>
@@ -460,11 +372,11 @@ export function cardTrainParts({ show, picks, open, writes }: Props): Part[] {
     {
       key: 'change',
       title: say('train.change.title'),
-      say: say('train.change.say'),
+      say: '',
       body: (
         <>
           {!show.one && <div className={css.weightChoice}><Choose label="cards" items={show.sets.map((s) => show.setName(s))} value={show.sets.indexOf(set)} onChange={(i) => picks.setWeight({ set: show.sets[i], row, col: 0 })} /></div>}
-          <ChangeGrid key={set} show={show} set={set} />
+          <ChangeSteps key={set} show={show} set={set} averageStep={say(set === 'answer' && !show.one ? 'train.average.title' : 'train.average2.title')} />
           <h2 className={css.oneByOne}>One card on its own</h2>
           <div className={css.weightChoice}><Choose label="letter" items={show.letters.map(mark)} value={row} onChange={(r) => picks.setWeight({ set, row: r, col: 0 })} /></div>
           <Change show={show} set={set} row={row} />
@@ -474,15 +386,11 @@ export function cardTrainParts({ show, picks, open, writes }: Props): Part[] {
     {
       key: 'again',
       title: say('train.again.title'),
-      say: say('train.again.say'),
+      say: '',
       body: (
         <>
-          <p className={css.note}>Question {(g + 1).toLocaleString('en-US')}: {show.titleOf(g)}</p>
-          <BeforeAfter show={show} g={g} />
-          <p className={css.lossLine}>
-            Loss for this question: <b>{num(q.loss, 4)}</b> → <b>{num(lossAfter(show, g), 4)}</b>
-            {lossAfter(show, g) > q.loss && `. ${say('train.again.worse')}`}
-          </p>
+          <AgainSteps key={g} show={show} g={g} changeStep={say('train.change.title')} />
+          {lossAfter(show, g) > q.loss && <p className={css.note}>{say('train.again.worse')}</p>}
           <p className={css.note}>What it writes now:</p>
           <p className={css.trainSaid}>{writes(show.after)}</p>
         </>
