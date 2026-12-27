@@ -1016,3 +1016,6 @@
 /* one grid for each question, side by side while there is room, with a plus between */
 .gridSum.gridWrap { flex-wrap: wrap; justify-content: center; width: 100%; min-width: 0; gap: 1.75rem 1.25rem; }
 .avgGrid caption span { margin-left: 0.5rem; font-size: 0.6875rem; font-weight: 400; }
+/* the numbered parts of a long step, and one box's sum written out */
+.root h2.part { margin: 3rem 0 1rem; padding-top: 1.5rem; border-top: 1px solid var(--color-line); text-align: center; font-size: 1.05rem; }
+.root .worked { margin: 0 auto 1rem; text-align: center; font-family: var(--pg-mono); font-variant-numeric: tabular-nums; font-size: 0.875rem; }

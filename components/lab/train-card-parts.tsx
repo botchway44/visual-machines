@@ -268,7 +268,7 @@ export function cardTrainParts({ show, picks, open, writes }: Props): Part[] {
       body: (
         <>
           {!show.one && <div className={css.weightChoice}><Choose label="cards" items={show.sets.map((s) => show.setName(s))} value={show.sets.indexOf(set)} onChange={(i) => picks.setWeight({ set: show.sets[i], row, col: 0 })} /></div>}
-          <AverageStep key={set} show={show} g={g} set={set} from={say(set === 'answer' && !show.one ? `train.way1.title` : `train.way2.title${show.one ? '.one' : ''}`)} />
+          <AverageStep key={set} show={show} g={g} set={set} blameStep={say('train.blame.title')} from={say(set === 'answer' && !show.one ? `train.way1.title` : `train.way2.title${show.one ? '.one' : ''}`)} />
         </>
       ),
     },
