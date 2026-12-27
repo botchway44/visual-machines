@@ -11,6 +11,7 @@ import { wording } from '@/lib/wording'
 import defaults from '@/lib/wording/cards.json'
 import { Multiply, poolGroups, sweepMs } from './multiply'
 import { ScoreFan } from './score-fan'
+import { AverageGrids } from './average-grid'
 import { Numbers, Shares } from './parts'
 import { Wires } from './stage'
 import { CalcView, Choose, Each, places, Small, TURN } from './train-bits'
@@ -176,68 +177,6 @@ function Every({ show, title, chosen, values, beside, extra, place, trace, along
         ...(extra ?? []).map((row) => ({ name: row.name, said: row.name, strong: true, values: cols.map((d) => row.values[d]), format: fmt })),
       ]} />
       {(long || many) && <p className={css.note}><button type="button" className={css.link} aria-expanded={all} onClick={() => setAll(!all)}>{all ? 'Show fewer' : many ? `Show all ${show.letters.length} letters${long ? ` and ${width} places` : ''}` : `Show all ${width} places`}</button></p>}
-    </>
-  )
-}
-
-/** every question's blame for one number, multiplied out side by side, then added and divided */
-function Average({ show, g, set, row, col }: { show: CardShow; g: number } & CardPicks['weight']) {
-  const many = show.total
-  const listed = upTo(many > 8 ? 5 : many).map((k) => (g + k) % many)
-  const parts = upTo(many).map((k) => show.parts((g + k) % many, set, row, col))
-  const values = parts.map((p) => p.way1 + p.way2)
-  const rest = values.slice(listed.length)
-  const terms = [...values.slice(0, listed.length), ...(rest.length ? [rest.reduce((s, v) => s + v, 0)] : [])]
-  const total = values.reduce((s, v) => s + v, 0)
-  const one = show.one || set === 'answer'
-  const two = show.one || set === 'clue'
-  const letter = mark(show.letters[row])
-  const last = (v: number) => (rest.length ? [v] : [])
-  const restOf = (of: (p: { way1: number; way2: number }) => number) => last(parts.slice(listed.length).reduce((s, p) => s + of(p), 0))
-  // the other questions come as one column, which has no single multiplication
-  const each = (of: (k: number) => number) => listed.map(of)
-  const blank = (v: number) => (Number.isNaN(v) ? '' : fmt(v))
-  return (
-    <>
-      <p className={css.note}>We walked through question {g + 1}. Every other question is worked out the same way, with the same numbers on the cards: nothing changes until all are added.</p>
-      {one && !two && !rest.length ? (
-        <section className={css.block}>
-          <h2>1. Each question's blame for number {col + 1} on the {show.setName(set)} of {spoken(show.letters[row])}</h2>
-          <p className={css.plainLead}>Each question brings its <b>blame of {letter}</b> and its <b>pool number {col + 1}</b>. Multiply them, and every result flows into one total.</p>
-          <Wires
-            trace="average"
-            leftTitle="blame"
-            besideTitle={`pool ${col + 1}`}
-            rightTitle="total"
-            left={listed.map((k) => ({ name: `q${k + 1}`, value: show.question(k).blame[row], text: fmt(show.question(k).blame[row]) }))}
-            beside={listed.map((k) => ({ name: '×', value: show.question(k).pool[col], text: fmt(show.question(k).pool[col]) }))}
-            right={[{ name: '=', value: total, text: fmt(total) }]}
-            wires={listed.map((_, i) => ({ from: i, to: 0, weight: values[i] }))}
-            longest={2}
-          />
-        </section>
-      ) : <Numbers
-        termCol="average"
-        title={`1. Each question's blame for number ${col + 1} on the ${show.setName(set)} of ${spoken(show.letters[row])}`}
-        heads={[...listed.map((k) => `question ${k + 1}`), `other ${rest.length}`]}
-        rows={[
-          ...(one ? [
-            { name: <>blame of {letter}</>, said: 'blame of the letter', values: [...each((k) => show.question(k).blame[row]), ...last(NaN)], format: blank },
-            { name: <>× pool number {col + 1}</>, said: 'pool number', values: [...each((k) => show.question(k).pool[col]), ...last(NaN)], format: blank },
-            { name: '= Way 1', said: 'Way 1 blame', values: [...listed.map((_, i) => parts[i].way1), ...restOf((p) => p.way1)], format: fmt, strong: !two },
-          ] : []),
-          ...(two ? [{ name: one ? '+ Way 2' : 'Way 2', said: 'Way 2 blame', values: [...listed.map((_, i) => parts[i].way2), ...restOf((p) => p.way2)], format: fmt, strong: !one }] : []),
-          ...(one && two ? [{ name: '= blame', said: 'blame', values: terms, format: fmt, strong: true }] : []),
-        ]}
-      />}
-      <section className={css.block}>
-        <h2>2. Add them, then divide by the {many} {many === 1 ? 'question' : 'questions'}</h2>
-        <Sum trace="average" terms={terms} after={<>
-          <span>= <b>{fmt(total)}</b></span>
-          <span>÷ <b>{many}</b></span>
-          <span>= <b data-result="true">{fmt(show.weightBlame(set, row, col))}</b> average blame</span>
-        </>} />
-      </section>
     </>
   )
 }
@@ -427,9 +366,8 @@ export function cardTrainParts({ show, picks, open, writes }: Props): Part[] {
       say: say(`train.average.say${show.total === 1 ? '.one' : ''}`),
       body: (
         <>
-          <WeightChoice show={show} picks={picks} />
-          <Average show={show} g={g} set={set} row={row} col={col} />
-          <Every show={show} title={`Average blame of every ${show.setName(set)}`} chosen={row} place={col} values={(j) => show.table(show.before, set)[j].map((_, d) => show.weightBlame(set, j, d))} />
+          <p className={css.note}>We walked through question {g + 1}. Every other question is worked out the same way, with the same numbers on the cards: nothing changes until all are added.</p>
+          <AverageGrids key={g} show={show} g={g} start={col} />
         </>
       ),
     },

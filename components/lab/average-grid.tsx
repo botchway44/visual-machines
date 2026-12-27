@@ -1,0 +1,158 @@
+'use client'
+
+import { ReactNode, useState } from 'react'
+import { CardSetName, CardShow, fmt } from '@/lib/train-show'
+import { show as mark, spoken } from '@/lib/util'
+import { Choose, places } from './train-bits'
+import css from './lab.module.css'
+
+/** with more questions than this, the first few are written out and the rest come added in one column */
+const WRITTEN = 8
+/** a long alphabet shows its first letters, the rest on request */
+const ROWS = 8
+
+const upTo = (n: number) => Array.from({ length: n }, (_, i) => i)
+/** a negative number in a multiplication wears brackets */
+const br = (v: number) => (v < 0 ? `(${fmt(v)})` : fmt(v))
+
+type Cell = { sum?: ReactNode; value: number }
+
+/** Every letter against every question, with the multiplication written inside its box, then added and divided. */
+function Grid({ show, g, set, way, col, title, lead, given, cell }: {
+  show: CardShow; g: number; set: CardSetName; way: 1 | 2; col: number; title: string; lead: ReactNode
+  /** the number each question brings to the whole column */
+  given?: { name: string; value: (k: number) => number }
+  cell: (j: number, k: number) => Cell
+}) {
+  const [all, setAll] = useState(false)
+  const [over, setOver] = useState<number>()
+  const many = show.total
+  const listed = upTo(many > WRITTEN ? 4 : many).map((k) => (g + k) % many)
+  const others = upTo(many).map((k) => (g + k) % many).slice(listed.length)
+  const long = show.letters.length > ROWS + 2
+  const rows = upTo(show.letters.length).filter((j) => !long || all || j < ROWS)
+  const part = (j: number, k: number) => show.parts(k, set, j, col)[way === 1 ? 'way1' : 'way2']
+  return (
+    <>
+      <p className={css.plainLead}>{lead}</p>
+      <div className={css.scrollX} tabIndex={0} data-scroll="" role="group" aria-label={title}>
+        <table className={css.avgGrid}>
+          <thead>
+            <tr>
+              <th scope="col">letter</th>
+              {listed.map((k) => <th key={k} scope="col" data-over={over === k || undefined}>question {k + 1}<small>{show.titleOf(k)}</small></th>)}
+              {others.length > 0 && <th scope="col">other {others.length}<small>added</small></th>}
+              <th scope="col">all {many} added</th>
+              <th scope="col" className={css.avgResult}>÷ {many} = average</th>
+            </tr>
+            {given && <tr className={css.avgGiven}>
+              <th scope="row">{given.name}</th>
+              {listed.map((k) => <td key={k} data-over={over === k || undefined}>{fmt(given.value(k))}</td>)}
+              {others.length > 0 && <td data-empty />}
+              <td data-empty /><td data-empty />
+            </tr>}
+          </thead>
+          <tbody>
+            {rows.map((j) => {
+              const total = upTo(many).reduce((s, k) => s + part(j, k), 0)
+              return (
+                <tr key={j}>
+                  <th scope="row" aria-label={spoken(show.letters[j])}>{mark(show.letters[j])}</th>
+                  {listed.map((k) => {
+                    const c = cell(j, k)
+                    return (
+                      <td key={k} data-none={!c.sum || undefined} data-over={over === k || undefined} onMouseEnter={() => setOver(k)} onMouseLeave={() => setOver(undefined)}>
+                        {c.sum ? <><span>{c.sum}</span><b>= {fmt(c.value)}</b></> : <span>not in clue</span>}
+                      </td>
+                    )
+                  })}
+                  {others.length > 0 && <td><b>{fmt(others.reduce((s, k) => s + part(j, k), 0))}</b></td>}
+                  <td><b>{fmt(total)}</b></td>
+                  <td className={css.avgResult}><span>{br(total)} ÷ {many}</span><b>= {fmt(total / many)}</b></td>
+                </tr>
+              )
+            })}
+          </tbody>
+        </table>
+      </div>
+      {long && <p className={css.note}><button type="button" className={css.link} aria-expanded={all} onClick={() => setAll(!all)}>{all ? 'Show fewer' : `Show all ${show.letters.length} letters`}</button></p>}
+    </>
+  )
+}
+
+/** The average blame as grids: Way 1 for the answer cards, Way 2 for the clue cards. One card does both jobs, so
+ *  its two grids are added at the end. */
+export function AverageGrids({ show, g, start }: { show: CardShow; g: number; start: number }) {
+  const width = (set: CardSetName) => show.table(show.before, set)[0].length
+  const one = show.one
+  const answerSet: CardSetName = one ? 'clue' : 'answer'
+  const [picked, setPicked] = useState({ one: start, two: start })
+  const col1 = Math.min(picked.one, width(answerSet) - 1)
+  const col2 = one ? col1 : Math.min(picked.two, width('clue') - 1)
+  const pick1 = (d: number) => setPicked(one ? { one: d, two: d } : { ...picked, one: d })
+  const pick2 = (d: number) => setPicked({ ...picked, two: d })
+
+  const way1 = (j: number, k: number): Cell => {
+    const q = show.question(k)
+    return { sum: <>{br(q.blame[j])} × {br(q.pool[col1])}</>, value: q.blame[j] * q.pool[col1] }
+  }
+  const way2 = (j: number, k: number): Cell => {
+    const q = show.question(k)
+    const at = q.ids.flatMap((id, p) => (id === j ? [p] : []))
+    const value = show.parts(k, 'clue', j, col2).way2
+    if (!at.length) return { value: 0 }
+    // joined cards: each place in the clue has its own pool blame, and nothing is divided
+    if (show.join) return { sum: at.map((p) => `place ${p + 1}: ${fmt(q.poolBlame[p * show.size + col2])}`).join(' + '), value }
+    return { sum: <>{br(q.poolBlame[col2])} ÷ {q.ids.length}{at.length > 1 && <> × {at.length}</>}</>, value }
+  }
+  return (
+    <>
+      <section className={css.block}>
+        <h2>Way 1: the {one ? 'card' : 'answer card'} as an answer</h2>
+        <Choose label="number" items={places(width(answerSet))} value={col1} onChange={pick1} />
+        <Grid show={show} g={g} set={answerSet} way={1} col={col1} title={`Way 1, number ${col1 + 1}`}
+          lead={<>In each box: the <b>blame of the letter</b> × the question&apos;s <b>pool number {col1 + 1}</b>.</>}
+          given={{ name: `pool number ${col1 + 1}`, value: (k) => show.question(k).pool[col1] }} cell={way1} />
+      </section>
+      <section className={css.block}>
+        <h2>Way 2: the {one ? 'card' : 'clue card'} as a clue</h2>
+        {!one && <Choose label="number" items={places(width('clue'))} value={col2} onChange={pick2} />}
+        <Grid show={show} g={g} set="clue" way={2} col={col2} title={`Way 2, number ${col2 + 1}`}
+          lead={show.join
+            ? <>Only letters in the clue get blame. The cards sit side by side here, so each place in the clue has its own <b>pool blame</b>, and the letter takes the one of its place.</>
+            : <>Only letters in the clue get blame: the question&apos;s <b>pool blame {col2 + 1}</b> ÷ the letters in the clue, once for each time the letter is there.</>}
+          given={show.join ? undefined : { name: `pool blame ${col2 + 1}`, value: (k) => show.question(k).poolBlame[col2] }} cell={way2} />
+      </section>
+      {one && <Both show={show} col={col1} />}
+    </>
+  )
+}
+
+/** one card does both jobs, so each of its numbers gets the blame of both ways */
+function Both({ show, col }: { show: CardShow; col: number }) {
+  const many = show.total
+  return (
+    <section className={css.block}>
+      <h2>Way 1 + Way 2: the card&apos;s average blame</h2>
+      <div className={css.scrollX} tabIndex={0} data-scroll="" role="group" aria-label={`Average blame, number ${col + 1}`}>
+        <table className={css.avgGrid}>
+          <thead><tr><th scope="col">letter</th><th scope="col">Way 1 added</th><th scope="col">Way 2 added</th><th scope="col" className={css.avgResult}>(Way 1 + Way 2) ÷ {many}</th></tr></thead>
+          <tbody>
+            {show.letters.map((letter, j) => {
+              let one = 0, two = 0
+              for (let k = 0; k < many; k++) { const p = show.parts(k, 'clue', j, col); one += p.way1; two += p.way2 }
+              return (
+                <tr key={j}>
+                  <th scope="row" aria-label={spoken(letter)}>{mark(letter)}</th>
+                  <td><b>{fmt(one)}</b></td>
+                  <td><b>{fmt(two)}</b></td>
+                  <td className={css.avgResult}><span>({fmt(one)} + {br(two)}) ÷ {many}</span><b>= {fmt(show.weightBlame('clue', j, col))}</b></td>
+                </tr>
+              )
+            })}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  )
+}
