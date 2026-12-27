@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import { fmt } from '@/lib/train-show'
 import { useShown, GridFilter } from './more'
+import { Sign } from './steps'
 import css from './lab.module.css'
 
 /** a negative number in a multiplication wears brackets */
@@ -30,18 +31,20 @@ export function Product({ down, across, result }: {
     <section className={css.block}>
       <GridFilter rows={rows} rowName="letters" cols={cols} colName="numbers" />
       <div className={css.scrollX} tabIndex={0} data-scroll="" role="group" aria-label={`${across.name} and ${down.name}, the numbers that go in`}>
-        <div className={css.gridSum}>
+        <div className={`${css.gridSum} ${css.gridWide}`}>
+          <table className={css.avgGrid}>
+            <caption><b>{down.name}</b> =<small>from “{down.from}”</small></caption>
+            <tbody>{js.map((j) => <tr key={j}><th scope="row">{down.labels[j]}</th><td data-over={over?.j === j || undefined}><b>{fmt(down.values[j])}</b></td></tr>)}</tbody>
+          </table>
+          <Sign op="×" how="each by each" />
           <table className={css.avgGrid}>
             <caption><b>{across.name}</b> =<small>from “{across.from}”</small></caption>
             <thead><tr>{ds.map((d) => <th key={d} scope="col">{across.labels[d]}</th>)}</tr></thead>
             <tbody><tr>{ds.map((d) => <td key={d} data-over={over?.d === d || undefined}><b>{fmt(across.values[d])}</b></td>)}</tr></tbody>
           </table>
-          <table className={css.avgGrid}>
-            <caption><b>{down.name}</b> =<small>from “{down.from}”</small></caption>
-            <tbody>{js.map((j) => <tr key={j}><th scope="row">{down.labels[j]}</th><td data-over={over?.j === j || undefined}><b>{fmt(down.values[j])}</b></td></tr>)}</tbody>
-          </table>
         </div>
       </div>
+      <Sign down op="↓" how={`every ${down.name} × every ${across.name} number`} />
       <div className={css.scrollX} tabIndex={0} data-scroll="" role="group" aria-label={`${sum} = ${result}`}>
         <table className={css.avgGrid}>
           <caption><b>{sum}</b> = <b>{result}</b></caption>

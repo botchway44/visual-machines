@@ -63,7 +63,7 @@ export function Line({ label, wide, children }: { label: string; wide?: boolean;
 }
 
 /** the operation, standing between the grids it joins, or between one line of grids and the next */
-function Sign({ op, how, down }: { op: string; how?: string; down?: boolean }) {
+export function Sign({ op, how, down }: { op: string; how?: string; down?: boolean }) {
   return <p className={down ? `${css.sign} ${css.signDown}` : css.sign}><b>{op}</b>{how && <span>{how}</span>}</p>
 }
 
