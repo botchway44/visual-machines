@@ -20,6 +20,8 @@ export function AverageStep({ show, g }: { show: CardShow; g: number }) {
   // or every letter at once: only the averages, as grids the shape of the cards
   const [all, setAll] = useState(false)
   const last = many === 2 ? 2 : many
+  // the same questions are listed in every table, so that their rows stay level
+  const [shown, moreQuestions] = useMore(many, 4, 20, 'questions', 2, true)
   return (
     <section className={css.block}>
       <p className={css.said}>
@@ -30,7 +32,8 @@ export function AverageStep({ show, g }: { show: CardShow; g: number }) {
       </p>
       <Choose label="letter" items={['all', ...show.letters.map(mark)]} value={all ? 0 : letter + 1} onChange={(i) => { setAll(i === 0); if (i) setLetter(i - 1) }} />
       {!all && <>
-        <div className={css.sideBySide}>{show.sets.map((set) => <Sum key={set} show={show} g={g} set={set} letter={letter} />)}</div>
+        <div className={css.sideBySide}>{show.sets.map((set) => <Sum key={set} show={show} g={g} set={set} letter={letter} shown={shown} />)}</div>
+        {moreQuestions}
         {many > 1 && <Sign down op="↓" how={`the average rows: ${mark(show.letters[letter])}’s row in the result. Every letter is done the same way.`} />}
       </>}
       {(all || many > 1) && <Results show={show} lit={all ? undefined : letter} />}
@@ -68,10 +71,10 @@ function Every({ show, set, height, lit }: { show: CardShow; set: CardSetName; h
 }
 
 /** one card: a row for each question, the sum of them all, and the average */
-function Sum({ show, g, set, letter }: { show: CardShow; g: number; set: CardSetName; letter: number }) {
+function Sum({ show, g, set, letter, shown }: { show: CardShow; g: number; set: CardSetName; letter: number; shown: number }) {
   const many = show.total
   const [width, more] = useMore(show.table(show.before, set)[0].length, 4, 4, 'numbers')
-  const listed = upTo(many > 6 ? 4 : many).map((k) => (g + k) % many)
+  const listed = upTo(shown).map((k) => (g + k) % many)
   const others = upTo(many).filter((k) => !listed.includes(k))
   const cols = upTo(width)
   const of = (k: number, d: number) => { const part = show.parts(k, set, letter, d); return part.way1 + part.way2 }
