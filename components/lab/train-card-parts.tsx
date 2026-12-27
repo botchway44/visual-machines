@@ -11,7 +11,7 @@ import { wording } from '@/lib/wording'
 import defaults from '@/lib/wording/cards.json'
 import { Multiply, poolGroups, sweepMs } from './multiply'
 import { ScoreFan } from './score-fan'
-import { AverageGrids } from './average-grid'
+import { AverageGrids, ChangeGrid } from './average-grid'
 import { Numbers, Shares } from './parts'
 import { Wires } from './stage'
 import { CalcView, Choose, Each, places, Small, TURN } from './train-bits'
@@ -177,29 +177,6 @@ function Every({ show, title, chosen, values, beside, extra, place, trace, along
         ...(extra ?? []).map((row) => ({ name: row.name, said: row.name, strong: true, values: cols.map((d) => row.values[d]), format: fmt })),
       ]} />
       {(long || many) && <p className={css.note}><button type="button" className={css.link} aria-expanded={all} onClick={() => setAll(!all)}>{all ? 'Show fewer' : many ? `Show all ${show.letters.length} letters${long ? ` and ${width} places` : ''}` : `Show all ${width} places`}</button></p>}
-    </>
-  )
-}
-
-/** one card's change, as two sums drawn like the guess screens */
-function Change({ show, set, row }: { show: CardShow; set: CardPicks['weight']['set']; row: number }) {
-  const old = show.table(show.before, set)[row]
-  const now = show.table(show.after, set)[row]
-  const blame = upTo(old.length).map((d) => show.weightBlame(set, row, d))
-  const step = show.before.step
-  const change = blame.map((v) => v * step)
-  return (
-    <>
-      <section className={css.block}>
-        <h2>1. How much to change the {show.setName(set)} of {spoken(show.letters[row])}</h2>
-        <p className={css.plainLead}>Each number has its <b>average blame</b>. Multiply it by the <b>step size</b>, and that is its <b>change</b>.</p>
-        <Across trace="change" leftTitle="blame" left={blame} besideTitle="step" beside={blame.map(() => step)} sign="×" text={String} rightTitle="change" right={change} />
-      </section>
-      <section className={css.block}>
-        <h2>2. Take the change away from the old number</h2>
-        <p className={css.plainLead}>A change <b>below zero</b> moves the number <b>up</b>. A change <b>above zero</b> moves it <b>down</b>.</p>
-        <Across trace="change" leftTitle="old number" left={old} besideTitle="change" beside={change} sign="−" rightTitle="new number" names={change.map((v) => (v < 0 ? '↑' : v > 0 ? '↓' : '='))} right={now} />
-      </section>
     </>
   )
 }
@@ -377,9 +354,8 @@ export function cardTrainParts({ show, picks, open, writes }: Props): Part[] {
       say: say('train.change.say'),
       body: (
         <>
-          <WeightChoice show={show} picks={picks} whole />
-          <Change show={show} set={set} row={row} />
-          <Every along="change" show={show} title={`Every ${show.setName(set)} after this change`} chosen={row} values={(j) => show.table(show.after, set)[j]} />
+          {!show.one && <div className={css.weightChoice}><Choose label="cards" items={show.sets.map((s) => show.setName(s))} value={show.sets.indexOf(set)} onChange={(i) => picks.setWeight({ set: show.sets[i], row, col: 0 })} /></div>}
+          <ChangeGrid key={set} show={show} set={set} />
         </>
       ),
     },

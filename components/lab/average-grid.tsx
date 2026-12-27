@@ -156,3 +156,54 @@ function Both({ show, col }: { show: CardShow; col: number }) {
     </section>
   )
 }
+
+/** the numbers of a long card written out before the rest are asked for */
+const COLS = 2
+
+/** Every card of one set, as three grids of the same shape: old numbers − step × average blame = new numbers. A
+ *  place pointed at lights up in all three. */
+export function ChangeGrid({ show, set }: { show: CardShow; set: CardSetName }) {
+  const [all, setAll] = useState(false)
+  const [over, setOver] = useState<string>()
+  const old = show.table(show.before, set)
+  const after = show.table(show.after, set)
+  const width = old[0].length
+  const step = show.before.step
+  const manyLetters = show.letters.length > ROWS + 2
+  const long = manyLetters || width > COLS + 1
+  const rows = upTo(show.letters.length).filter((j) => !manyLetters || all || j < ROWS)
+  const cols = upTo(width).filter((d) => width <= COLS + 1 || all || d < COLS)
+  const title = `Every ${show.setName(set)}, before and after this change`
+  const grid = (name: string, cell: (j: number, d: number) => ReactNode, result?: boolean) => (
+    <table className={css.avgGrid}>
+      <caption>{name}</caption>
+      <thead><tr><th scope="col" aria-label="letter" />{cols.map((d) => <th key={d} scope="col">{d + 1}</th>)}</tr></thead>
+      <tbody>
+        {rows.map((j) => (
+          <tr key={j}>
+            <th scope="row" aria-label={spoken(show.letters[j])}>{mark(show.letters[j])}</th>
+            {cols.map((d) => (
+              <td key={d} className={result ? css.gridResult : undefined} data-over={over === `${j}:${d}` || undefined} onMouseEnter={() => setOver(`${j}:${d}`)} onMouseLeave={() => setOver(undefined)}>{cell(j, d)}</td>
+            ))}
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  )
+  return (
+    <section className={css.block}>
+      <h2>{title}</h2>
+      <p className={css.plainLead}><b>Old numbers</b> − <b>step size</b> ({step}) × <b>average blame</b> = <b>new numbers</b>. The three grids have the same shape: take the box in one place, and do the sum with the box in the same place of the next. ↑ it went up, ↓ it went down.</p>
+      <div className={css.scrollX} tabIndex={0} data-scroll="" role="group" aria-label={title}>
+        <div className={css.gridSum}>
+          {grid('old numbers', (j, d) => <b>{fmt(old[j][d])}</b>)}
+          <i>−</i>
+          {grid(`${step} × average blame`, (j, d) => <><span>{step} × {br(show.weightBlame(set, j, d))}</span><b>{fmt(step * show.weightBlame(set, j, d))}</b></>)}
+          <i>=</i>
+          {grid('new numbers', (j, d) => <b>{fmt(after[j][d])} {after[j][d] > old[j][d] ? '↑' : after[j][d] < old[j][d] ? '↓' : ''}</b>, true)}
+        </div>
+      </div>
+      {long && <p className={css.note}><button type="button" className={css.link} aria-expanded={all} onClick={() => setAll(!all)}>{all ? 'Show fewer' : 'Show every letter and number'}</button></p>}
+    </section>
+  )
+}

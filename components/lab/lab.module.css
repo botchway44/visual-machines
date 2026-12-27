@@ -981,3 +981,13 @@
 /* the answer stays in sight when the grid is wider than the screen */
 .root .avgGrid .avgResult { position: sticky; right: 0; background: var(--color-paper); }
 .root .avgGrid tbody tr:hover td.avgResult { background: var(--color-paper); }
+/* grids of the same shape side by side, with the sign between them */
+.gridSum { display: flex; align-items: center; justify-content: safe center; gap: 0.6rem; width: max-content; min-width: 100%; }
+.gridSum > i { font-style: normal; font-size: 1.4rem; font-family: var(--pg-mono); }
+.root .gridSum table.avgGrid { margin: 0; }
+.avgGrid caption { font-size: 0.8125rem; color: var(--color-muted); padding-bottom: 0.3rem; white-space: nowrap; }
+.root .gridSum .avgGrid td { height: 3rem; min-width: 4.2rem; }
+.root .gridSum .avgGrid tbody th { position: static; }
+.root .avgGrid td.gridResult { border-color: var(--pg-accent); }
+.root .gridSum .avgGrid tbody tr:hover td { background: none; }
+.root .gridSum .avgGrid td[data-over] { background: var(--pg-soft); border-color: var(--pg-accent); }
