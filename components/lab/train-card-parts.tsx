@@ -12,9 +12,10 @@ import defaults from '@/lib/wording/cards.json'
 import { Multiply, poolGroups, sweepMs } from './multiply'
 import { ScoreFan } from './score-fan'
 import { AverageGrids, ChangeGrid } from './average-grid'
+import { Given, Value } from './given'
 import { Numbers, Shares } from './parts'
 import { Wires } from './stage'
-import { CalcView, Choose, Each, places, Small, TURN } from './train-bits'
+import { Choose, Each, places, Small, TURN } from './train-bits'
 import type { Part } from './walk'
 import { useMore } from './more'
 import css from './lab.module.css'
@@ -103,6 +104,34 @@ const upTo = (n: number) => Array.from({ length: n }, (_, i) => i)
 
 /** Way 2 drawn like the scores, the other way round: every letter's blame times a number on its card flows into
  *  one pool number. Then the pool blame is cut back into the cards the pool was made of. */
+/** one number of the pool */
+function PoolSum({ show, g, d }: { show: CardShow; g: number; d: number }) {
+  const q = show.question(g)
+  const { letters, size, join } = show
+  if (join) {
+    const p = Math.floor(d / size), id = q.ids[p]
+    return <Given name={<>pool number {d + 1}</>} sum={['A']} result={q.pool[d]} values={[['A', <>number {(d % size) + 1} on the card of {mark(letters[id])}, letter {p + 1}</>, show.before.clue[id][d % size]]]} more="The cards sit side by side, so the number is copied." />
+  }
+  // a long clue: the first cards by name, the rest as one
+  const named = q.ids.length > 6 ? 3 : q.ids.length
+  const values: Value[] = q.ids.slice(0, named).map((id, p) => ['ABCDEF'[p], <>number {d + 1} on the card of {mark(letters[id])}</>, show.before.clue[id][d]])
+  if (named < q.ids.length) values.push(['R', `the other ${q.ids.length - named} cards, added`, q.ids.slice(named).reduce((s, id) => s + show.before.clue[id][d], 0)])
+  const letters_ = values.map(([l]) => l)
+  values.push(['N', 'letters in the clue', q.ids.length])
+  return <Given name={<>pool number {d + 1}</>} sum={['(', ...letters_.flatMap((l, i) => (i ? ['+', l] : [l])), ')', '÷', 'N']} result={q.pool[d]} values={values} />
+}
+
+/** one letter's share */
+function ShareSum({ show, g, j }: { show: CardShow; g: number; j: number }) {
+  const q = show.question(g)
+  const top = Math.max(...q.scores)
+  // big scores would give numbers too large to read, so the biggest is taken away first: the shares stay the same
+  const off = top > 20 ? top : 0
+  const values: Value[] = [['A', <>score of {mark(show.letters[j])}</>, q.scores[j]], ['B', `e to the score of each of the ${show.letters.length} letters, added`, q.scores.reduce((s, v) => s + Math.exp(v - off), 0)]]
+  if (off) values.push(['C', 'the biggest score', off])
+  return <Given name={<>share of {mark(show.letters[j])}</>} sum={off ? ['e^(', 'A', '−', 'C', ')', '÷', 'B'] : ['e^', 'A', '÷', 'B']} result={q.shares[j]} values={values} />
+}
+
 function WayTwo({ show, g, open, say }: { show: CardShow; g: number; open: Props['open']; say: ReturnType<typeof wording> }) {
   const [at, setAt] = useState(0)
   const q = show.question(g)
@@ -117,8 +146,11 @@ function WayTwo({ show, g, open, say }: { show: CardShow; g: number; open: Props
     <>
       <section className={css.block}>
         <h2>1. Every letter sends blame to the pool</h2>
-        <p className={css.plainLead}>Each letter brings its <b>blame</b> and its <b>answer card</b>. Multiply them, <b>add up</b>, and that is one <b>pool blame</b> number.</p>
         <Choose label="pool number" items={places(width)} value={d} onChange={setAt} />
+        <Given name={<>pool blame {d + 1}</>} sum={['A', '×', 'B']} result={product(q.y, d)} values={[
+          ['A', <>blame of {mark(letters[q.y])}</>, q.blame[q.y]],
+          ['B', <>number {d + 1} on the {show.one ? 'card' : 'answer card'} of {mark(letters[q.y])}</>, show.answers[q.y][d]],
+        ]} more={`One of ${letters.length} multiplications, one for each letter. All of them added: pool blame ${d + 1}, ${fmt(q.poolBlame[d])}.`} />
         <Wires
           trace="way2"
           leftTitle="blame"
@@ -136,7 +168,9 @@ function WayTwo({ show, g, open, say }: { show: CardShow; g: number; open: Props
       <Every trace="way2" show={show} title="Every letter and every pool number, added down each column" place={d} values={(j) => upTo(width).map((k) => product(j, k))} beside={(j) => `× ${fmt(q.blame[j])}`} extra={[{ name: '= pool blame', values: q.poolBlame }]} />
       <section className={css.block}>
         <h2>{join ? '2. Cut it back into the clue cards' : `2. Share it between the ${n} clue cards`}</h2>
-        <p className={css.plainLead}>{say(`train.way2.${join ? 'join' : 'average'}`)}</p>
+        {join
+          ? <Given name={<>blame for number 1 on the clue card of {mark(letters[q.ids[0]])}</>} sum={['A']} result={q.poolBlame[0]} values={[['A', 'pool blame 1, the same place in the pool', q.poolBlame[0]]]} more="The pool is the cards side by side, so each card takes the pool blame at its own places." />
+          : <Given name={<>blame for number {d + 1} on each clue card</>} sum={['A', '÷', 'B']} result={q.poolBlame[d] / n} values={[['A', <>pool blame {d + 1}</>, q.poolBlame[d]], ['B', 'letters in the clue', n]]} />}
         <Across
           leftTitle="pool blame"
           left={q.poolBlame}
@@ -321,10 +355,10 @@ export function cardTrainParts({ show, picks, open, writes }: Props): Part[] {
       key: 'cards',
       title: say(`train.cards.title.${how}`),
       wait: few(q.pool.length) * TURN,
-      say: say(`train.cards.say.${how}`),
+      say: '',
       body: (
         <>
-          <Each label="pool number" items={places(q.pool.length)} tour={3}>{(d) => <CalcView calc={show.pool(g, d)} />}</Each>
+          <Each label="pool number" items={places(q.pool.length)} tour={3}>{(d) => <PoolSum show={show} g={g} d={d} />}</Each>
           <Numbers
             rows={[
               ...q.ids.map((id, p) => ({ name: <>{mark(letters[id])}<small>letter {p + 1}</small></>, said: `card of ${spoken(letters[id])}`, values: show.before.clue[id] })),
@@ -338,11 +372,16 @@ export function cardTrainParts({ show, picks, open, writes }: Props): Part[] {
     {
       key: 'scores',
       title: say('train.scores.title'),
-      say: say('train.scores.say'),
+      say: '',
       wait: sweepMs(q.pool.length, letters.length, 600),
       paced: true,
       brief: 9000,
       body: (
+        <>
+        <Given name={<>score of {mark(letters[q.y])}</>} sum={['A', '×', 'B']} result={show.answers[q.y][0] * q.pool[0]} values={[
+          ['A', <>number 1 on the {one ? 'card' : 'answer card'} of {mark(letters[q.y])}</>, show.answers[q.y][0]],
+          ['B', 'pool number 1', q.pool[0]],
+        ]} more={`The first of ${q.pool.length} places. Each place the same way, then all added: the score, ${fmt(q.scores[q.y])}.`} />
         <Multiply
           key={`${g}`}
           tokens={letters}
@@ -358,16 +397,17 @@ export function cardTrainParts({ show, picks, open, writes }: Props): Part[] {
           poolName="Pool number"
           diagram={(j, seen) => <ScoreFan tokens={letters} values={q.pool} cards={show.answers} scores={q.scores} shares={q.shares} say={say} leftTitle="pool" rightTitle="scores" chosen={j} answerCard seen={seen} />}
         />
+        </>
       ),
     },
     {
       key: 'shares',
       title: say('train.shares.title'),
       wait: 3 * TURN,
-      say: say('train.shares.say'),
+      say: '',
       body: (
         <>
-          <Each label="letter" items={ofLetters} start={q.y} tour={3}>{(j) => <CalcView calc={show.share(g, j)} />}</Each>
+          <Each label="letter" items={ofLetters} start={q.y} tour={3}>{(j) => <ShareSum show={show} g={g} j={j} />}</Each>
           <Shares tokens={letters} scores={q.scores} shares={q.shares} guess={q.guess} answer={q.y} openPower={(j) => open(show.share(g, j))} openShare={(j) => open(show.share(g, j))} openTotal={() => open(show.shareTotal(g))} />
         </>
       ),
@@ -375,10 +415,10 @@ export function cardTrainParts({ show, picks, open, writes }: Props): Part[] {
     {
       key: 'loss',
       title: say('train.loss.title'),
-      say: say('train.loss.say'),
+      say: '',
       body: (
         <>
-          <CalcView calc={show.questionLoss(g)} />
+          <Given name="loss" sum={['−ln(', 'A', ')']} result={q.loss} values={[['A', <>share of the right letter, {mark(letters[q.y])}</>, q.shares[q.y]]]} />
           <p className={css.lossLine}>The average loss over all {show.total} questions is <b>{num(show.loss, 4)}</b>. The biggest share was right for <b>{show.right}</b> of them.</p>
         </>
       ),
@@ -387,11 +427,13 @@ export function cardTrainParts({ show, picks, open, writes }: Props): Part[] {
       key: 'letter-blame',
       title: say('train.blame.title'),
       wait: 3 * TURN,
-      say: say('train.blame.say'),
+      say: '',
       body: (
         <>
-          <Each label="letter" items={ofLetters} start={q.y} tour={3}>{(j) => <CalcView calc={show.letterBlame(g, j)} />}</Each>
-          <p className={css.note}>{say('train.blame.sign')}</p>
+          <Each label="letter" items={ofLetters} start={q.y} tour={3}>{(j) => <Given name={<>blame of {mark(letters[j])}</>} sum={['A', '−', 'B']} result={q.blame[j]} values={[
+            ['A', <>share {mark(letters[j])} got</>, q.shares[j]],
+            ['B', <>share it should have got ({j === q.y ? 'the right letter: 1' : 'not the right letter: 0'})</>, j === q.y ? 1 : 0],
+          ]} more={say('train.blame.sign')} />}</Each>
           <Small
             label="Blame of every letter"
             head={['letter', 'share it got', '− share it should have got', '= blame']}
@@ -404,15 +446,17 @@ export function cardTrainParts({ show, picks, open, writes }: Props): Part[] {
       key: 'way1',
       title: say(`train.way1.title${one ? '.one' : ''}`),
       wait: 2 * TURN,
-      say: say('train.way1.say'),
+      say: '',
       body: (
         <Each label="letter" items={ofLetters} start={q.y}>
           {(j) => (
             <div>
-              <p className={css.plainLead}>The <b>pool stays the same</b>. Multiply every pool number by the <b>blame of {mark(letters[j])}</b>, and that is what the <b>card of {mark(letters[j])}</b> gets.</p>
+              <Given name={<>blame for number 1 on the {one ? 'card' : 'answer card'} of {mark(letters[j])}</>} sum={['A', '×', 'B']} result={q.blame[j] * q.pool[0]} values={[
+                ['A', <>blame of {mark(letters[j])}</>, q.blame[j]],
+                ['B', 'pool number 1', q.pool[0]],
+              ]} more="Every other number on the card: the same A, times its own pool number." />
               <Across trace="way1" leftTitle="pool" left={q.pool} besideTitle={<>blame of {mark(letters[j])}</>} beside={q.pool.map(() => q.blame[j])} sign="×" rightTitle={`for card ${mark(letters[j])}`} right={q.pool.map((v) => q.blame[j] * v)} />
               <Every along="way1" show={show} title={one ? 'Blame for every card, worked out the same way' : 'Blame for every answer card, worked out the same way'} chosen={j} values={(k) => q.pool.map((v) => q.blame[k] * v)} beside={(k) => `pool × ${fmt(q.blame[k])}`} />
-              <p className={css.plainLead}>These are <b>blame</b>, not the new numbers yet. The cards change two steps later: <b>new number = old number − step size × average blame</b>.</p>
             </div>
           )}
         </Each>
@@ -422,7 +466,7 @@ export function cardTrainParts({ show, picks, open, writes }: Props): Part[] {
       key: 'way2',
       title: say(`train.way2.title${one ? '.one' : ''}`),
       wait: 2 * TURN,
-      say: say('train.way2.say'),
+      say: '',
       body: <WayTwo key={g} show={show} g={g} open={open} say={say} />,
     },
     ...([1, 2] as const).map((way) => {
@@ -433,10 +477,9 @@ export function cardTrainParts({ show, picks, open, writes }: Props): Part[] {
         key: way === 1 ? 'average' : 'average2',
         title: say(way === 1 ? 'train.average.title' : 'train.average2.title'),
         wait: 2 * TURN,
-        say: way === 1 ? say(`train.average.say${show.total === 1 ? '.one' : ''}`) : say(`train.average2.say${show.one ? '.one' : ''}`),
+        say: '',
         body: (
           <>
-            <p className={css.note}>We walked through question {g + 1}. Every other question is worked out the same way, with the same numbers on the cards: nothing changes until all are added.</p>
             <AverageGrids key={g} show={show} g={g} start={col} way={way}>
             {/* one card's number needs both ways, so it is worked out once, after the second */}
             {(!show.one || way === 2) && <>
@@ -455,7 +498,7 @@ export function cardTrainParts({ show, picks, open, writes }: Props): Part[] {
     {
       key: 'change',
       title: say('train.change.title'),
-      say: say('train.change.say'),
+      say: '',
       body: (
         <>
           {!show.one && <div className={css.weightChoice}><Choose label="cards" items={show.sets.map((s) => show.setName(s))} value={show.sets.indexOf(set)} onChange={(i) => picks.setWeight({ set: show.sets[i], row, col: 0 })} /></div>}

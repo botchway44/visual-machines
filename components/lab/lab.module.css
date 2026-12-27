@@ -1004,3 +1004,13 @@
 .filter label { display: inline-flex; align-items: center; gap: 0.4rem; }
 .filter input, .filter select { font: inherit; color: var(--color-ink); background: var(--color-paper); border: 1px solid var(--color-line); border-radius: 6px; padding: 0.2rem 0.4rem; }
 .filter input { width: 4.5rem; }
+/* a sum with its values named: in letters, each letter's value, then with the values in */
+.given { margin: 0.75rem auto; width: fit-content; max-width: 100%; padding: 0.7rem 1rem; border: 1px solid var(--color-line); border-radius: 10px; font-family: var(--pg-mono); font-variant-numeric: tabular-nums; font-size: 0.875rem; }
+.given figcaption { margin-bottom: 0.5rem; }
+.given dl { display: grid; grid-template-columns: auto 1fr auto; gap: 0.15rem 0.9rem; margin: 0 0 0.5rem; }
+.given dt { color: var(--pg-accent); font-weight: 700; }
+.given dd { margin: 0; }
+.given dd:last-of-type, .given dd + dd { text-align: right; }
+.given p { margin: 0; }
+.given p + p { margin-top: 0.4rem; }
+.root .givenMore { color: var(--color-muted); font-size: 0.75rem; font-family: var(--font-sans, inherit); }
