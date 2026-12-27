@@ -1,5 +1,7 @@
 'use client'
 
+import { madeHere } from '@/lib/new-machine'
+import { clearPlace, readPlace, savePlace } from '@/lib/place'
 // Watch a machine learn. A round is walked through like a guess: one step on the screen, the same pill at the
 // bottom. Play goes on into the next rounds. The rounds themselves are worked out in a worker.
 
@@ -116,19 +118,21 @@ export function TrainWalk({ model, text, onKeep, onClose }: {
   const training = isToken(model) ? model.training! : null
   const stages = useMemo(() => (training ? stagesOf(training) : []), [training])
   // the worksheets start from the weights they give; everything else is first seen learning from nothing
-  const [random, setRandom] = useState(!('questions' in model && model.questions))
+  // after a reload, the screen the reader was on
+  const [saved] = useState(() => { const p = readPlace(); return p?.id === model.id ? p : null })
+  const [random, setRandom] = useState(saved?.random ?? !('questions' in model && model.questions))
   const suggested = isToken(model)
     ? random ? stages.reduce((a, s) => a + s.rounds, 0) : stages[stages.length - 1].rounds
     : model.training?.rounds ?? 100
-  const [last, setLast] = useState<number | null>(null)
+  const [last, setLast] = useState<number | null>(saved?.last ?? null)
   const total = last ?? suggested
-  const [round, setRound] = useState(1)
-  const [quick, setQuick] = useState(false)
+  const [round, setRound] = useState(saved?.round ?? 1)
+  const [quick, setQuick] = useState(saved?.quick ?? false)
   /** play shows one sum of every step, not every kind of sum */
-  const [brief, setBrief] = useState(false)
+  const [brief, setBrief] = useState(saved?.brief ?? false)
   const [jump, setJump] = useState(1)
   const [playing, setPlaying] = useState(false)
-  const [part, setPart] = useState(0)
+  const [part, setPart] = useState(saved?.part ?? 0)
   const [flow, setFlow] = useState(false)
   const [flowWidth, setFlowWidth] = useState(320)
   const [drawer, setDrawer] = useState(false)
@@ -138,6 +142,10 @@ export function TrainWalk({ model, text, onKeep, onClose }: {
   const [e, setE] = useState(0)
   const [i, setI] = useState<number | null>(null)
   const [weight, setWeight] = useState<CardPicks['weight'] | TokenPicks['weight'] | null>(null)
+
+  useEffect(() => {
+    savePlace({ id: model.id, model: !isToken(model) && madeHere(model.id) ? model : undefined, round, part, random, quick, brief, last })
+  }, [model, round, part, random, quick, brief, last])
 
   const { data, busy, wrong, broken, waiting } = useRounds(model, random, round)
   const cards = useMemo(() => (data?.kind === 'card' ? cardShow(data.before, data.after) : null), [data])
@@ -234,7 +242,11 @@ export function TrainWalk({ model, text, onKeep, onClose }: {
   }]
   if (!parts.length) parts = [{ key: 'wait', title: 'Getting ready', say: 'Working out the first round.', body: null }]
 
-  const leave = () => onClose(data ? { trained: data.kind === 'card' ? data.after : data.shown.after, round: data.round, random } : undefined)
+  const leave = () => {
+    clearPlace()
+    onClose(data ? { trained: data.kind === 'card' ? data.after : data.shown.after, round: data.round, random } : undefined)
+  }
+  const keep = (trained: Model | TokenModel) => { clearPlace(); onKeep(trained) }
   const at = Math.min(part, parts.length - 1)
   const shell: Shell = {
     view: 'walk', setView: leave, part: at, setPart, drawer, setDrawer, setup, setSetup,
@@ -302,7 +314,7 @@ export function TrainWalk({ model, text, onKeep, onClose }: {
       sheet={calc && <CalcView calc={calc} />}
       onSheetClose={() => setCalc(null)}
       drawerTitle="Numbers over all rounds"
-      drawer={data && <Overall model={model} data={data} text={text} writes={data.kind === 'card' ? cardWrites(data.after, text) : tokenWrites(data.shown.after, ids)} onKeep={onKeep} />}
+      drawer={data && <Overall model={model} data={data} text={text} writes={data.kind === 'card' ? cardWrites(data.after, text) : tokenWrites(data.shown.after, ids)} onKeep={keep} />}
       playing={playing}
       onPlaying={setPlaying}
       hold={waiting || !show}

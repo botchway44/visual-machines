@@ -7,6 +7,7 @@ import { CardLab } from './card-lab'
 import { uploads } from './files'
 import { NEW_TRAINING, NewTraining, usualDraft } from './new-training'
 import { madeId, newMachine } from '@/lib/new-machine'
+import { readPlace } from '@/lib/place'
 import type { RealFiles } from '@/lib/real-store'
 import type { ReadyModel } from '@/lib/ready'
 import { LibraryContext } from './library-context'
@@ -102,6 +103,16 @@ function Screens({ library }: { library: Library }) {
     const q = new URLSearchParams(window.location.search)
     // a link to a machine that does not exist falls back to the first card machine
     if (tokens.includes(q.get('model') ?? '')) setFamily('tokens')
+    // a reload in the middle of training a machine made here: bring the machine back, which opens its training
+    const kept = readPlace()?.model
+    if (kept) {
+      if (!uploads.some((m) => m.id === kept.id)) uploads.push(kept)
+      const n = Number(kept.id.split('-').pop())
+      made.current = Math.max(made.current, n)
+      setFamily('cards')
+      setCard(kept)
+      setFresh(n)
+    }
   }, [])
 
   useEffect(() => {

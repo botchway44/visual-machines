@@ -78,6 +78,37 @@ function Grid({ show, g, set, way, col, title, lead, given, cell }: {
   )
 }
 
+/** What comes out of this screen: one average blame for every number on every card, shaped like the cards. The
+ *  column worked out below is lit; pressing a heading works out another. */
+function Out({ show, set, col, pick }: { show: CardShow; set: CardSetName; col: number; pick: (d: number) => void }) {
+  const width = show.table(show.before, set)[0].length
+  const [shownRows, moreRows] = useMore(show.letters.length, ROWS, ROWS, 'letters')
+  const [shownCols, moreCols] = useMore(width, 4, 4, 'numbers on a card', 1)
+  const cols = [...upTo(shownCols), ...(col >= shownCols ? [col] : [])]
+  const title = `Result: the average blame of every ${show.setName(set)}`
+  return (
+    <>
+      <p className={css.plainLead}><b>{title}</b>. It has the same shape as the {show.setName(set)}s: one row for each letter, one box for each number on its card.</p>
+      <div className={css.scrollX} tabIndex={0} data-scroll="" role="group" aria-label={title}>
+        <table className={css.avgGrid}>
+          <thead><tr><th scope="col">letter</th>{cols.map((d) => <th key={d} scope="col"><button type="button" className={css.link} aria-pressed={d === col} onClick={() => pick(d)}>number {d + 1}</button></th>)}</tr></thead>
+          <tbody>
+            {upTo(shownRows).map((j) => (
+              <tr key={j}>
+                <th scope="row" aria-label={spoken(show.letters[j])}>{mark(show.letters[j])}</th>
+                {cols.map((d) => <td key={d} data-over={d === col || undefined}><b>{fmt(show.weightBlame(set, j, d))}</b></td>)}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {moreRows}
+      {moreCols}
+      <p className={css.plainLead}>How the lit column, <b>number {col + 1}</b>, is worked out:</p>
+    </>
+  )
+}
+
 /** The average blame as grids: Way 1 for the answer cards, Way 2 for the clue cards. One card does both jobs, so
  *  its two grids are added at the end. */
 export function AverageGrids({ show, g, start }: { show: CardShow; g: number; start: number }) {
@@ -105,16 +136,18 @@ export function AverageGrids({ show, g, start }: { show: CardShow; g: number; st
   }
   return (
     <>
+      {one && <section className={css.block}><Out show={show} set="clue" col={col1} pick={pick1} /></section>}
       <section className={css.block}>
         <h2>Way 1: the {one ? 'card' : 'answer card'} as an answer</h2>
-        <Choose label="number" items={places(width(answerSet))} value={col1} onChange={pick1} />
+        {!one && <Out show={show} set={answerSet} col={col1} pick={pick1} />}
+        {one && <Choose label="number" items={places(width(answerSet))} value={col1} onChange={pick1} />}
         <Grid show={show} g={g} set={answerSet} way={1} col={col1} title={`Way 1, number ${col1 + 1}`}
           lead={<>In each box: the <b>blame of the letter</b> × the question&apos;s <b>pool number {col1 + 1}</b>.</>}
           given={{ name: `pool number ${col1 + 1}`, value: (k) => show.question(k).pool[col1] }} cell={way1} />
       </section>
       <section className={css.block}>
         <h2>Way 2: the {one ? 'card' : 'clue card'} as a clue</h2>
-        {!one && <Choose label="number" items={places(width('clue'))} value={col2} onChange={pick2} />}
+        {!one && <Out show={show} set="clue" col={col2} pick={pick2} />}
         <Grid show={show} g={g} set="clue" way={2} col={col2} title={`Way 2, number ${col2 + 1}`}
           lead={show.join
             ? <>Only letters in the clue get blame. The cards sit side by side here, so each place in the clue has its own <b>pool blame</b>, and the letter takes the one of its place.</>
