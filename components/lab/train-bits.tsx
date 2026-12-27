@@ -8,6 +8,7 @@ import { br, Calc, fmt } from '@/lib/train-show'
 import { maxAbs } from '@/lib/util'
 import { Numbers } from './parts'
 import { PlayContext, SpeedContext } from './stage'
+import { useLight, useLit } from './linked'
 import css from './lab.module.css'
 
 /** how many terms are written out before the rest are added in one line */
@@ -99,6 +100,8 @@ export function Times({ name, values, by, byName, result, said, open, wide, form
 /** A row of buttons to choose which one is written out in full. */
 export function Choose({ label, items, value, onChange }: { label: string; items: ReactNode[]; value: number; onChange: (i: number) => void }) {
   const row = useRef<HTMLDivElement>(null)
+  // places are numbers, so they light a column; letters light a row
+  useLight(typeof items[0] === 'number' ? 'col' : 'row', label === 'which sum' || label === 'cards' ? 0 : items.length, value)
   // the chosen one stays in sight; only sideways, so that the page does not move
   useEffect(() => {
     const box = row.current!
@@ -186,7 +189,8 @@ export function Small({ label, head, rows }: { label: string; head: ReactNode[];
   const [all, setAll] = useState(false)
   // a long table: its first rows and the lit ones, the others on request
   const long = rows.length > 10
-  const shown = long && !all ? rows.filter((r, i) => i < 6 || r.strong) : rows
+  const pick = useLit('row', rows.length)
+  const shown = long && !all ? rows.filter((r, i) => i < 6 || r.strong || i === pick) : rows
   return (
     <>
     <div className={css.scrollX} tabIndex={0} data-scroll="" role="group" aria-label={label}>
@@ -198,7 +202,7 @@ export function Small({ label, head, rows }: { label: string; head: ReactNode[];
           {shown.map((r, i) => (
             <tr key={i} className={r.strong ? css.strong : ''} style={{ ['--i' as string]: Math.min(i, 24) }}>
               <th scope="row">{r.name}</th>
-              {r.cells.map((c, d) => <td key={d} className={css.smallCell}>{c}</td>)}
+              {r.cells.map((c, d) => <td key={d} className={css.smallCell} data-pick={rows.indexOf(r) === pick || undefined}>{c}</td>)}
             </tr>
           ))}
         </tbody>

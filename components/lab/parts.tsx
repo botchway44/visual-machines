@@ -5,6 +5,7 @@
 import { ReactNode, useState } from 'react'
 import { Count, Ruler, step } from './stage'
 import { heat, maxAbs, num, percent, pickAt, show, spoken } from '@/lib/util'
+import { useLit } from './linked'
 import css from './lab.module.css'
 
 export { step }
@@ -29,7 +30,9 @@ export type Row = {
 export function Numbers({ title, note, rows, from = 1, max, heads, pick }: { title?: string; note?: ReactNode; rows: Row[]; from?: number; max?: number; heads?: ReactNode[]
   /** a column to light, counted from 0 */
   pick?: number }) {
+  const picked = useLit('col', rows[0]?.values.length ?? 0)
   if (!rows.length) return null
+  const lit = pick ?? picked
   const top = max ?? maxAbs(rows.map((r) => r.values))
   return (
     <section className={css.block}>
@@ -40,7 +43,7 @@ export function Numbers({ title, note, rows, from = 1, max, heads, pick }: { tit
           <thead>
             <tr>
               <th scope="col"><span className={css.srOnly}>row</span></th>
-              {rows[0].values.map((_, d) => <th key={d} scope="col" data-pick={d === pick || undefined}>{heads?.[d] ?? from + d}</th>)}
+              {rows[0].values.map((_, d) => <th key={d} scope="col" data-pick={d === lit || undefined}>{heads?.[d] ?? from + d}</th>)}
             </tr>
           </thead>
           <tbody>
@@ -48,7 +51,7 @@ export function Numbers({ title, note, rows, from = 1, max, heads, pick }: { tit
               <tr key={i} className={`${row.strong ? css.strong : ''} ${row.faded ? css.faded : ''}`} style={step(i)}>
                 <th scope="row">{typeof row.name === 'string' && row.name.length > 8 ? <span className={css.longName}>{row.name}</span> : row.name}</th>
                 {row.values.map((v, d) => (
-                  <td key={d} data-pick={d === pick || undefined} style={{ background: heat(v, top) }}>
+                  <td key={d} data-pick={d === lit || undefined} style={{ background: heat(v, top) }}>
                     <Num value={v} text={row.format?.(v)} label={`${row.said}, number ${from + d}: ${row.format?.(v) ?? num(v)}`} open={row.open && (() => row.open!(d))} />
                   </td>
                 ))}
@@ -151,7 +154,8 @@ export function Scores(p: Scored & { cards: number[][]; openScore: (j: number) =
 export function Shares(p: Scored & { openPower: (j: number) => void; openShare: (j: number) => void; openTotal: () => void }) {
   const [all, setAll] = useState(false)
   const order = byShare(p.shares)
-  const shown = all ? order : order.slice(0, SHORT)
+  const picked = useLit('row', p.tokens.length)
+  const shown = all ? order : order.filter((j, i) => i < SHORT || j === picked)
   // Big scores would give numbers too large to read, so the biggest score is taken away first.
   const top = Math.max(...p.scores)
   const shifted = top > 20
@@ -178,9 +182,9 @@ export function Shares(p: Scored & { openPower: (j: number) => void; openShare: 
             {shown.map((j, i) => (
               <tr key={j} className={`${j === p.guess ? css.strong : ''} ${j === p.answer ? css.answerRow : ''}`} style={step(i)}>
                 <th scope="row">{show(p.tokens[j])}</th>
-                <td><span className={css.num}>{num(p.scores[j])}</span></td>
-                <td><Num value={e[j]} label={`e to the score of ${spoken(p.tokens[j])}: ${num(e[j])}`} open={() => p.openPower(j)} /></td>
-                <td><Num value={p.shares[j]} text={percent(p.shares[j])} label={`Share of ${spoken(p.tokens[j])}: ${percent(p.shares[j])}`} open={() => p.openShare(j)} /></td>
+                <td data-pick={j === picked || undefined}><span className={css.num}>{num(p.scores[j])}</span></td>
+                <td data-pick={j === picked || undefined}><Num value={e[j]} label={`e to the score of ${spoken(p.tokens[j])}: ${num(e[j])}`} open={() => p.openPower(j)} /></td>
+                <td data-pick={j === picked || undefined}><Num value={p.shares[j]} text={percent(p.shares[j])} label={`Share of ${spoken(p.tokens[j])}: ${percent(p.shares[j])}`} open={() => p.openShare(j)} /></td>
                 <td className={css.barCell} aria-hidden="true">
                   <span className={css.bar}><span className={css.grow} style={{ width: `${(p.shares[j] * 100).toFixed(2)}%` }} /></span>
                 </td>
