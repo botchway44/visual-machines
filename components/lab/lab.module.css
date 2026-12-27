@@ -1038,3 +1038,7 @@
 .sideBySide .lessonTable { margin-block: 0; }
 .sideBySide .lessonTable th, .sideBySide .lessonTable td { padding-inline: 0.45rem; }
 .lessonTable caption small { display: block; margin-top: 0.15rem; font-size: 0.75rem; color: var(--color-muted); }
+/* the line under a grid's columns that says they are added */
+.root .avgGrid tbody tr.addRow th { font-size: 1.25rem; color: var(--pg-accent); }
+.root .avgGrid tbody tr.addRow td { border: 0; border-top: 2px solid var(--pg-accent); border-radius: 0; text-align: center; font-size: 0.75rem; color: var(--color-muted); background: none; padding: 0.4rem; }
+.root .written { max-width: 40rem; margin: 1rem auto 0; text-align: center; font-family: var(--pg-mono); font-size: 0.8125rem; line-height: 1.8; }

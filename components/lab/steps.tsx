@@ -28,7 +28,7 @@ export function Matrix({ name, from, rows, cols, cell, at, point, foot }: {
   at?: At
   point?: (at: At) => void
   /** a row under the others: what the columns add up to */
-  foot?: { label: ReactNode; cell: (col: number) => Box }
+  foot?: { label: ReactNode; cell: (col: number) => Box; adding?: string; others?: { label: ReactNode; cell: (col: number) => Box } }
 }) {
   const lit = (j?: number, d?: number) => at && (at.j === undefined || j === undefined || at.j === j) && (at.d === undefined || d === undefined || at.d === d) && ((at.j !== undefined && j !== undefined) || (at.d !== undefined && d !== undefined))
   const box = (b: Box) => <>{b.sum !== undefined && <span>{b.sum}</span>}<b>{b.sum !== undefined && '= '}{b.value}</b></>
@@ -46,6 +46,13 @@ export function Matrix({ name, from, rows, cols, cell, at, point, foot }: {
             })}
           </tr>
         ))}
+        {foot?.others && (
+          <tr>
+            <th scope="row">{foot.others.label}</th>
+            {cols.map((c, k) => <td key={k}>{box(foot.others!.cell(k))}</td>)}
+          </tr>
+        )}
+        {foot?.adding && <tr className={css.addRow}><th aria-label="add" scope="row">+</th><td colSpan={cols.length}>{foot.adding}</td></tr>}
         {foot && (
           <tr>
             <th scope="row">{foot.label}</th>
@@ -75,6 +82,8 @@ export function WayTwoSteps({ show, g, blameStep, cardsName }: { show: CardShow;
   const down = useShown(letters.length, 6)
   const across = useShown(q.poolBlame.length, 4, 1)
   const js = upTo(down.n), ds = upTo(across.n)
+  const hidden = upTo(letters.length).slice(down.n)
+  const added = (of: number[], d: number) => of.reduce((sum, j) => sum + q.blame[j] * show.answers[j][d], 0)
   const rows = js.map((j) => ({ j, label: mark(letters[j]) }))
   const cols = ds.map((d) => ({ d, label: d + 1 }))
   const one = show.one ? 'card' : 'answer card'
@@ -94,9 +103,12 @@ export function WayTwoSteps({ show, g, blameStep, cardsName }: { show: CardShow;
       <Line label="Each letter's blame times its card, added down each column">
         <Matrix name={`blame × ${one}s, added down`} rows={rows} cols={cols} at={at} point={point}
           cell={(j, d) => ({ sum: <>{br(q.blame[j])} × {br(show.answers[j][d])}</>, value: fmt(q.blame[j] * show.answers[j][d]) })}
-          foot={{ label: 'pool blame', cell: (d) => ({ value: fmt(q.poolBlame[d]) }) }} />
+          foot={{
+            label: 'sum = pool blame', adding: 'add each column, top to bottom', cell: (d) => ({ value: fmt(q.poolBlame[d]) }),
+            others: hidden.length ? { label: `the other ${hidden.length}`, cell: (d) => ({ value: fmt(added(hidden, d)) }) } : undefined,
+          }} />
       </Line>
-      {letters.length > down.n && <p className={css.note}>The pool blame adds all {letters.length} letters, also those not shown here.</p>}
+      <p className={css.written}>pool blame 1 = column 1 added = {js.map((j, i) => <span key={j}>{i > 0 && ' + '}{br(q.blame[j] * show.answers[j][0])}</span>)}{hidden.length > 0 && <> + {br(added(hidden, 0))}</>} = <b>{fmt(q.poolBlame[0])}</b></p>
       <Sign down op="↓" how={join ? 'cut the pool blame back into the cards' : 'share the pool blame between the cards'} />
       {join ? (
         <Line label="The pool blame, cut back into the cards of the clue">
