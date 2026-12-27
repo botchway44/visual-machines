@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { CardSetName, CardShow, fmt } from '@/lib/train-show'
 import { show as mark } from '@/lib/util'
 import { useMore } from './more'
-import { Line, Matrix } from './steps'
+import { Line, Matrix, Sign } from './steps'
 import { Choose } from './train-bits'
 import css from './lab.module.css'
 
@@ -29,31 +29,37 @@ export function AverageStep({ show, g }: { show: CardShow; g: number }) {
         </>}
       </p>
       <Choose label="letter" items={['all', ...show.letters.map(mark)]} value={all ? 0 : letter + 1} onChange={(i) => { setAll(i === 0); if (i) setLetter(i - 1) }} />
-      {all ? <Results show={show} /> : <div className={css.sideBySide}>{show.sets.map((set) => <Sum key={set} show={show} g={g} set={set} letter={letter} />)}</div>}
+      {!all && <>
+        <div className={css.sideBySide}>{show.sets.map((set) => <Sum key={set} show={show} g={g} set={set} letter={letter} />)}</div>
+        {many > 1 && <Sign down op="↓" how={`the average rows: ${mark(show.letters[letter])}’s row in the result. Every letter is done the same way.`} />}
+      </>}
+      {(all || many > 1) && <Results show={show} lit={all ? undefined : letter} />}
     </section>
   )
 }
 
 /** the results for every letter: one grid for each kind of card, side by side where there is room */
-function Results({ show }: { show: CardShow }) {
+function Results({ show, lit }: { show: CardShow; lit?: number }) {
   // the same letters are shown in every grid, so that their rows stay level
   const [height, moreLetters] = useMore(show.letters.length, 8, 8, 'letters')
   return (
     <>
-      <div className={css.sideBySide}>{show.sets.map((set) => <Every key={set} show={show} set={set} height={height} />)}</div>
+      <div className={css.sideBySide}>{show.sets.map((set) => <Every key={set} show={show} set={set} height={height} lit={lit} />)}</div>
       {moreLetters}
     </>
   )
 }
 
 /** the average blame for every number on every card of one kind */
-function Every({ show, set, height }: { show: CardShow; set: CardSetName; height: number }) {
+function Every({ show, set, height, lit }: { show: CardShow; set: CardSetName; height: number; lit?: number }) {
   const [width, moreNumbers] = useMore(show.table(show.before, set)[0].length, 4, 4, 'numbers')
   const title = `Average blame for every ${show.setName(set)}`
+  // the lit letter is always in the grid, even when it comes after the letters shown
+  const rows = [...upTo(height), ...(lit !== undefined && lit >= height ? [lit] : [])]
   return (
     <div>
       <Line label={title}>
-        <Matrix name={title.toLowerCase()} rows={upTo(height).map((j) => ({ j, label: mark(show.letters[j]) }))} cols={upTo(width).map((d) => ({ d, label: d + 1 }))}
+        <Matrix name={title.toLowerCase()} rows={rows.map((j) => ({ j, label: mark(show.letters[j]) }))} at={{ j: lit }} cols={upTo(width).map((d) => ({ d, label: d + 1 }))}
           cell={(j, d) => ({ value: fmt(show.weightBlame(set, j, d)) })} />
       </Line>
       {moreNumbers}
