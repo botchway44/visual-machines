@@ -3,7 +3,7 @@
 import { ReactNode, useState } from 'react'
 import { CardSetName, CardShow, fmt } from '@/lib/train-show'
 import { show as mark, spoken } from '@/lib/util'
-import { Line, Matrix } from './steps'
+import { Line, Matrix, Sign } from './steps'
 import { GridFilter, useShown } from './more'
 import css from './lab.module.css'
 
@@ -36,8 +36,10 @@ function Grid({ show, g, set, way, col, title, lead, cell, only, pickOnly, input
   const part = (j: number, k: number) => show.parts(k, set, j, col)[way === 1 ? 'way1' : 'way2']
   return (
     <>
+      <Sign down op="↓" how="the lit column needs these, from every question" />
       <GridFilter rows={down} rowName="letters" cols={across} colName="questions" question={{ value: only === undefined ? 0 : only + 1, total: many, set: pickOnly }} />
       {inputs(rows, listed)}
+      <Sign down op="↓" how={way === 1 ? 'multiply for each question, add, divide' : 'share out for each question, add, divide'} />
       <p className={css.plainLead}>{lead}</p>
       <div className={css.scrollX} tabIndex={0} data-scroll="" role="group" aria-label={title}>
         <table className={css.avgGrid}>
@@ -91,6 +93,7 @@ function Out({ show, set, col, pick, only, way, pickOnly }: { show: CardShow; se
   const title = only === undefined ? `So, the average blame of every ${show.setName(set)}` : `Question ${only + 1} alone, ${show.titleOf(only)}: its blame for every ${show.setName(set)}`
   return (
     <>
+      <Sign down op="↓" how="the same for every column" />
       <p className={css.plainLead}><b>{title}</b>. It has the same shape as the {show.setName(set)}s: one row for each letter, one box for each number on its card.</p>
       <GridFilter rows={down} rowName="letters" cols={across} colName="numbers" question={{ value: only === undefined ? 0 : only + 1, total: show.total, set: pickOnly }} />
       <div className={css.scrollX} tabIndex={0} data-scroll="" role="group" aria-label={title}>
@@ -175,16 +178,18 @@ export function AverageGrids({ show, g, start, way, blameStep, poolStep, way2Ste
   const named = (rows: number[]) => rows.map((j) => ({ j, label: mark(show.letters[j]) }))
   const asked_ = (ks: number[]) => ks.map((k, d) => ({ d, label: `question ${k + 1}` }))
   const inputs1 = (rows: number[], ks: number[]) => (
-    <Line label="The numbers that go in">
+    <Line wide label="The numbers that go in">
       <Matrix name="blame" from={blameStep} rows={named(rows)} cols={asked_(ks)} cell={(i, k) => ({ value: fmt(show.question(ks[k]).blame[rows[i]]) })} />
+      <Sign op="×" how="same question" />
       <Matrix name={`pool number ${col1 + 1}`} from={poolStep} rows={[{ label: 'pool' }]} cols={asked_(ks)} cell={(_, k) => ({ value: fmt(show.question(ks[k]).pool[col1]) })} />
     </Line>
   )
   const inputs2 = (rows: number[], ks: number[]) => (
-    <Line label="The numbers that go in">
+    <Line wide label="The numbers that go in">
       {show.join
         ? <Matrix name={`pool blame for number ${col2 + 1} of each place`} from={way2Step} rows={upTo(show.question(ks[0]).ids.length).map((p) => ({ label: `place ${p + 1}` }))} cols={asked_(ks)} cell={(p, k) => ({ value: fmt(show.question(ks[k]).poolBlame[p * show.size + col2]) })} />
         : <Matrix name={`pool blame ${col2 + 1}`} from={way2Step} rows={[{ label: 'pool blame' }]} cols={asked_(ks)} cell={(_, k) => ({ value: fmt(show.question(ks[k]).poolBlame[col2]) })} />}
+      <Sign op={show.join ? '→' : '÷'} how={show.join ? 'to the letter at that place' : 'shared, for each time there'} />
       <Matrix name={show.join ? 'where each letter stands in the clue' : 'times each letter is in the clue'} from="the question" rows={named(rows)} cols={asked_(ks)}
         cell={(i, k) => {
           const at = show.question(ks[k]).ids.flatMap((id, p) => (id === rows[i] ? [p + 1] : []))
@@ -212,6 +217,7 @@ export function AverageGrids({ show, g, start, way, blameStep, poolStep, way2Ste
           cell={way2} />
         {!one && <Out show={show} set="clue" col={col2} pick={pick2} pickOnly={setChosen} only={only} way={2} />}
       </section>}
+      {one && way === 2 && <Sign down op="+" how="add what the card got as an answer" />}
       {one && way === 2 && <Both show={show} col={col1} only={only} />}
       {one && way === 2 && <section className={css.block}><Out show={show} set="clue" col={col1} pick={pick1} only={only} pickOnly={setChosen} /></section>}
       {only === undefined ? children : <p className={css.note}>This is one question of {show.total}. The average adds the parts of all of them: choose “all {show.total} added” in the filter to see it.</p>}

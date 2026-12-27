@@ -58,7 +58,7 @@ export function GridFilter({ rows, rowName, cols, colName, question }: {
   const said = [
     question && question.total > 1 && (question.value ? `question ${question.value} alone` : `all ${question.total} questions`),
     `${rows.n} of ${rows.total} ${rowName}`,
-    cols && !(question?.value && colName === 'questions') && `${cols.n} of ${cols.total} ${colName}`,
+    cols && !(question && colName === 'questions' && (question.value || cols.n === cols.total)) && `${cols.n} of ${cols.total} ${colName}${question && colName === 'questions' ? ' shown' : ''}`,
   ].filter(Boolean).join(' · ')
   return (
     <div className={css.filter}>
