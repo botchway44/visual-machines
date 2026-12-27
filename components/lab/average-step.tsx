@@ -12,7 +12,7 @@ import css from './lab.module.css'
  * already been finished by Way 1 and Way 2: here its results are only added, and divided. */
 
 const upTo = (n: number) => Array.from({ length: n }, (_, i) => i)
-const LAYOUTS = ['A. as in the lesson', 'B. grids with +', 'C. one card at a time', 'D. four parts (before)']
+const LAYOUTS = ['A. as in the lesson', 'B. grids with +', 'C. four parts (before)']
 const SAVED = 'vm-average-layout'
 
 type Props = { show: CardShow; g: number; set: CardSetName; blameStep: string; from: string }
@@ -20,12 +20,12 @@ type Props = { show: CardShow; g: number; set: CardSetName; blameStep: string; f
 export function AverageLayouts(props: Props) {
   const [layout, setLayout] = useState(0)
   // the choice stays when the page is loaded again
-  useEffect(() => setLayout(Number(sessionStorage.getItem(SAVED)) || 0), [])
+  useEffect(() => setLayout(Math.min(Number(sessionStorage.getItem(SAVED)) || 0, LAYOUTS.length - 1)), [])
   const choose = (i: number) => { setLayout(i); sessionStorage.setItem(SAVED, String(i)) }
   return (
     <>
       <div className={css.weightChoice}><Choose label="layout" items={LAYOUTS} value={layout} onChange={choose} /></div>
-      {layout === 3 ? <AverageStep {...props} /> : <Layout {...props} layout={layout} />}
+      {layout === 2 ? <AverageStep {...props} /> : <Layout {...props} layout={layout} />}
     </>
   )
 }
@@ -47,7 +47,8 @@ function Layout({ show, g, set, layout }: Props & { layout: number }) {
   // the box that is followed (B) and the card that is opened (C): changed by a click, never by pointing
   const [box, setBox] = useState<{ j: number; d: number }>({ j: 0, d: 0 })
   const one = { j: Math.min(box.j, down.n - 1), d: Math.min(box.d, across.n - 1) }
-  const [card, setCard] = useState(0)
+  // to begin with, a card the question just followed did something to: the right letter's, or one in the clue
+  const [card, setCard] = useState(() => (set === 'answer' ? show.questions[g].y : show.question(g).ids[0]))
 
   /** one card's sum the way the lesson writes it: a row for each question, the sum, then the average */
   const table = (j: number) => (
@@ -55,14 +56,14 @@ function Layout({ show, g, set, layout }: Props & { layout: number }) {
       <caption>{name} of <b>{mark(show.letters[j])}</b></caption>
       <thead><tr><th scope="col" />{cols.map((c) => <th key={c.d} scope="col">number {c.d + 1}</th>)}</tr></thead>
       <tbody>
-        {listed.map((k, i) => <tr key={k}><th scope="row">{layout === 2 && (i ? '+ ' : '  ')}question {k + 1}{layout === 0 && <small>{i ? 'same steps' : 'the one you followed'}</small>}</th>{cols.map((c) => <td key={c.d}>{fmt(of(k, j, c.d))}</td>)}</tr>)}
-        {others.length > 0 && <tr><th scope="row">{layout === 2 && '+ '}the other {others.length}</th>{cols.map((c) => <td key={c.d}>{fmt(added(others, j, c.d))}</td>)}</tr>}
+        {listed.map((k, i) => <tr key={k}><th scope="row">question {k + 1}<small>{i ? 'same steps' : 'the one you followed'}</small></th>{cols.map((c) => <td key={c.d}>{fmt(of(k, j, c.d))}</td>)}</tr>)}
+        {others.length > 0 && <tr><th scope="row">the other {others.length}</th>{cols.map((c) => <td key={c.d}>{fmt(added(others, j, c.d))}</td>)}</tr>}
         <tr className={css.sumRow}><th scope="row">sum of all {many}</th>{cols.map((c) => <td key={c.d}>{fmt(added(all, j, c.d))}</td>)}</tr>
         <tr className={css.averageRow}><th scope="row">average (sum ÷ {many})</th>{cols.map((c) => <td key={c.d}><b>{fmt(added(all, j, c.d) / many)}</b></td>)}</tr>
       </tbody>
     </table>
   )
-  const result = (title: ReactNode, value: (j: number, d: number) => { sum?: ReactNode; value: ReactNode }, at?: { j: number; d: number }) => (
+  const result = (title: ReactNode, value: (j: number, d: number) => { sum?: ReactNode; value: ReactNode }, at?: { j?: number; d?: number }) => (
     <Matrix name={title} rows={rows} cols={cols} at={at} pick={(to) => to?.j !== undefined && to.d !== undefined && setBox({ j: to.j, d: to.d })} cell={value} />
   )
   const filters = (
@@ -71,7 +72,6 @@ function Layout({ show, g, set, layout }: Props & { layout: number }) {
       <GridFilter rows={down} rowName="letters" cols={across} colName="numbers" />
     </>
   )
-  const source = <p className={css.worked}>Each question’s row is already worked out, by {show.one ? 'Way 1 and Way 2' : set === 'answer' ? 'Way 1' : 'Way 2'}. Nothing is left but to add and divide.</p>
 
   if (layout === 0) return (
     <section className={css.block}>
@@ -82,21 +82,13 @@ function Layout({ show, g, set, layout }: Props & { layout: number }) {
           <li>Now <b>sum</b> the {many} results, and <b>divide by {many}</b>.</li>
         </ol>
       )}
-      {filters}
-      <div className={css.lessonCards}>{rows.map((r) => table(r.j))}</div>
-    </section>
-  )
-
-  if (layout === 2) return (
-    <section className={css.block}>
       <Choose label="card of" items={show.letters.map(mark)} value={card} onChange={setCard} />
       {many > 5 && <GridFilter rows={asked} rowName="questions" />}
       <GridFilter rows={down} rowName="letters" cols={across} colName="numbers" />
-      {source}
       <div className={css.lessonCards}>{table(card)}</div>
-      <Sign down op="↓" how="every card, the same way" />
+      <Sign down op="↓" how="every other letter’s card, the same way" />
       <Line label={`Average blame for every ${name}`}>
-        {result(`average blame for every ${name}`, (j, d) => ({ value: fmt(added(all, j, d) / many) }))}
+        {result(`average blame for every ${name}`, (j, d) => ({ value: fmt(added(all, j, d) / many) }), { j: card })}
       </Line>
     </section>
   )
