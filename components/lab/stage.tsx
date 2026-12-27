@@ -263,19 +263,12 @@ export function Wires({ left, right, wires, leftTitle, rightTitle, beside: secon
 
   return (
     <div className={`${css.wires} ${beside ? css.paired : ''}`}>
-      {beside ? (
-        // each heading sits over its own column of boxes
-        <div className={css.wireTitles}>
-          <span className={css.wireHead} style={{ width: node }}><span>{leftTitle}</span></span>
-          <span className={css.wireHead} style={{ width: extra }}><span>{besideTitle}</span></span>
-          <span className={`${css.wireHead} ${css.wireHeadEnd}`} style={{ width: end }}><span>{rightTitle}</span></span>
-        </div>
-      ) : (
-        <div className={css.wireTitles}>
-          <span>{leftTitle}</span>
-          <span>{rightTitle}</span>
-        </div>
-      )}
+      {/* each heading sits over its own column of boxes */}
+      <div className={css.wireTitles}>
+        <span className={css.wireHead} style={{ width: node }}><span>{leftTitle}</span></span>
+        {beside && <span className={css.wireHead} style={{ width: extra }}><span>{besideTitle}</span></span>}
+        <span className={`${css.wireHead} ${css.wireHeadEnd}`} style={{ width: end }}><span>{rightTitle}</span></span>
+      </div>
       <div className={css.wireBox} ref={box}>
         {column(lefts, 'from')}
         {beside && column(beside.slice(0, limit), 'from', extra)}

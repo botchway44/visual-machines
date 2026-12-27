@@ -301,7 +301,8 @@
 .wireCol { position: relative; flex: none; }
 .wireNode { position: absolute; left: 0; right: 0; display: flex; align-items: center; gap: 0.3rem; border-radius: 8px; animation: pg-in calc(0.4s / var(--speed, 1)) ease both; animation-delay: calc(var(--i) * 40ms / var(--speed, 1)); }
 .wireNode > b { flex: 1; min-width: 0; text-align: right; white-space: nowrap; overflow: hidden; font-family: var(--pg-mono); font-weight: 400; font-size: 0.6875rem; }
-.wireNode > .dial { flex: none; min-width: 3.1rem; height: 100%; min-height: 0; }
+/* one width for every box in a column, so that their edges and headings line up */
+.wireNode > .dial { flex: none; width: min(4.6rem, 70%); min-width: 3.1rem; height: 100%; min-height: 0; justify-content: center; text-align: center; }
 .hot { background: var(--pg-soft); box-shadow: 0 0 0 1px var(--pg-accent); }
 .line { fill: none; stroke-dasharray: 8 4; animation: pg-flow2 1.6s linear infinite; }
 .linePos { stroke: var(--pg-pos); }
@@ -650,7 +651,9 @@
 .wireNode.focused > .dial { outline: 2px solid var(--pg-accent); font-weight: 700; }
 .paired .wireTitles { justify-content: flex-start; gap: 0; align-items: flex-end; }
 .wireHead { display: flex; flex: none; justify-content: flex-end; }
-.wireHead > span { width: 3.6rem; text-align: center; white-space: nowrap; }
+.wireHead > span { width: min(4.6rem, 70%); }
+.paired .wireHead > span { width: 3.6rem; }
+.wireHead > span { display: flex; justify-content: center; text-align: center; white-space: nowrap; }
 .wireHeadEnd { margin-left: auto; }
 .root .paired .wireNode > .dial { width: 3.6rem; min-width: 0; justify-content: center; text-align: center; }
 
@@ -978,9 +981,6 @@
 .root .avgGrid tbody tr:hover td { background: var(--pg-soft); }
 .root .avgGrid td.avgResult { border-color: var(--pg-accent); }
 .root .avgGiven td[data-empty] { background: none; border-color: transparent; }
-/* the answer stays in sight when the grid is wider than the screen */
-.root .avgGrid .avgResult { position: sticky; right: 0; background: var(--color-paper); }
-.root .avgGrid tbody tr:hover td.avgResult { background: var(--color-paper); }
 /* grids of the same shape side by side, with the sign between them */
 .gridSum { display: flex; align-items: center; justify-content: safe center; gap: 0.6rem; width: max-content; min-width: 100%; }
 .gridSum > i { font-style: normal; font-size: 1.4rem; font-family: var(--pg-mono); }
@@ -993,3 +993,6 @@
 .root .gridSum .avgGrid td[data-over] { background: var(--pg-soft); border-color: var(--pg-accent); }
 /* under the grids, the same sum for one at a time */
 .root h2.oneByOne { margin: 2.5rem 0 1rem; padding-top: 1.5rem; border-top: 1px solid var(--color-line); text-align: center; font-size: 1.25rem; font-weight: 600; }
+/* a long heading over the last column grows inwards instead of being cut */
+.root .wireHeadEnd > span { width: auto; min-width: min(4.6rem, 70%); }
+.root .paired .wireHeadEnd > span { min-width: 3.6rem; }

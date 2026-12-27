@@ -42,14 +42,13 @@ function Grid({ show, g, set, way, col, title, lead, given, cell }: {
               <th scope="col">letter</th>
               {listed.map((k) => <th key={k} scope="col" data-over={over === k || undefined}>question {k + 1}<small>{show.titleOf(k)}</small></th>)}
               {others.length > 0 && <th scope="col">other {others.length}<small>added</small></th>}
-              <th scope="col">all {many} added</th>
-              <th scope="col" className={css.avgResult}>÷ {many} = average</th>
+              <th scope="col" className={css.avgResult}>all {many} added<small>÷ {many} = average</small></th>
             </tr>
             {given && <tr className={css.avgGiven}>
               <th scope="row">{given.name}</th>
               {listed.map((k) => <td key={k} data-over={over === k || undefined}>{fmt(given.value(k))}</td>)}
               {others.length > 0 && <td data-empty />}
-              <td data-empty /><td data-empty />
+              <td data-empty />
             </tr>}
           </thead>
           <tbody>
@@ -67,7 +66,6 @@ function Grid({ show, g, set, way, col, title, lead, given, cell }: {
                     )
                   })}
                   {others.length > 0 && <td><b>{fmt(others.reduce((s, k) => s + part(j, k), 0))}</b></td>}
-                  <td><b>{fmt(total)}</b></td>
                   <td className={css.avgResult}><span>{br(total)} ÷ {many}</span><b>= {fmt(total / many)}</b></td>
                 </tr>
               )
