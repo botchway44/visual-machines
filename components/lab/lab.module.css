@@ -1006,3 +1006,9 @@
 .filter input { width: 4.5rem; }
 .avgGrid caption small { display: block; font-size: 0.6875rem; font-weight: 400; }
 .block > .choose, .gridSum + .choose { width: 100%; max-width: 100%; contain: inline-size; }
+/* grids that are combined stand apart, with the operation between them */
+.gridWide { gap: 2rem; padding-block: 0.5rem; }
+.root .sign { display: flex; flex-direction: column; align-items: center; gap: 0.2rem; margin: 0; font-family: var(--pg-mono); }
+.sign b { font-size: 2rem; line-height: 1; font-weight: 400; color: var(--pg-accent); }
+.sign span { font-size: 0.75rem; color: var(--color-muted); }
+.root .signDown { margin-block: 1.75rem; text-align: center; }

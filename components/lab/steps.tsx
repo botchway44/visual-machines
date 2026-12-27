@@ -58,8 +58,13 @@ export function Matrix({ name, from, rows, cols, cell, at, point, foot }: {
 }
 
 /** grids that stand side by side, with a sign between them if one belongs there; wide ones scroll */
-export function Line({ label, children }: { label: string; children: ReactNode }) {
-  return <div className={css.scrollX} tabIndex={0} data-scroll="" role="group" aria-label={label}><div className={css.gridSum}>{children}</div></div>
+export function Line({ label, wide, children }: { label: string; wide?: boolean; children: ReactNode }) {
+  return <div className={css.scrollX} tabIndex={0} data-scroll="" role="group" aria-label={label}><div className={wide ? `${css.gridSum} ${css.gridWide}` : css.gridSum}>{children}</div></div>
+}
+
+/** the operation, standing between the grids it joins, or between one line of grids and the next */
+function Sign({ op, how, down }: { op: string; how?: string; down?: boolean }) {
+  return <p className={down ? `${css.sign} ${css.signDown}` : css.sign}><b>{op}</b>{how && <span>{how}</span>}</p>
 }
 
 /** Way 2: the blame goes back through the pool to the cards of the clue. */
@@ -80,16 +85,19 @@ export function WayTwoSteps({ show, g, blameStep, cardsName }: { show: CardShow;
   return (
     <section className={css.block}>
       <GridFilter rows={down} rowName="letters" cols={across} colName="numbers" />
-      <Line label="Blame and the answer cards, which go in">
+      <Line wide label="Blame and the answer cards, which go in">
         <Matrix name="blame" from={blameStep} rows={rows} cols={[{ label: '' }]} at={at} point={point} cell={(j) => ({ value: fmt(q.blame[j]) })} />
+        <Sign op="×" how="row by row" />
         <Matrix name={`${one}s`} from={cardsName} rows={rows} cols={cols} at={at} point={point} cell={(j, d) => ({ value: fmt(show.answers[j][d]) })} />
       </Line>
+      <Sign down op="↓" how="each letter’s blame × every number on its card" />
       <Line label="Each letter's blame times its card, added down each column">
         <Matrix name={`blame × ${one}s, added down`} rows={rows} cols={cols} at={at} point={point}
           cell={(j, d) => ({ sum: <>{br(q.blame[j])} × {br(show.answers[j][d])}</>, value: fmt(q.blame[j] * show.answers[j][d]) })}
           foot={{ label: 'pool blame', cell: (d) => ({ value: fmt(q.poolBlame[d]) }) }} />
       </Line>
       {letters.length > down.n && <p className={css.note}>The pool blame adds all {letters.length} letters, also those not shown here.</p>}
+      <Sign down op="↓" how={join ? 'cut the pool blame back into the cards' : 'share the pool blame between the cards'} />
       {join ? (
         <Line label="The pool blame, cut back into the cards of the clue">
           <Matrix name="pool blame, cut back into the cards of the clue" rows={places.map((p) => ({ label: <>{mark(letters[q.ids[p]])}<small> letter {p + 1}</small></> }))} cols={numbers.map((d) => ({ label: d + 1 }))}
