@@ -1037,3 +1037,4 @@
 .sideBySide caption { padding-bottom: 0.75rem; }
 .sideBySide .lessonTable { margin-block: 0; }
 .sideBySide .lessonTable th, .sideBySide .lessonTable td { padding-inline: 0.45rem; }
+.lessonTable caption small { display: block; margin-top: 0.15rem; font-size: 0.75rem; color: var(--color-muted); }

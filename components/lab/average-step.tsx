@@ -75,7 +75,7 @@ function Sum({ show, g, set, letter }: { show: CardShow; g: number; set: CardSet
     <div>
       <div className={css.scrollX} tabIndex={0} data-scroll="" role="group" aria-label={`Average blame on the ${show.setName(set)}`}>
         <table className={css.lessonTable}>
-          <caption>{show.setName(set)} of <b>{mark(show.letters[letter])}</b></caption>
+          <caption>{show.setName(set)} of <b>{mark(show.letters[letter])}</b><small>from {show.one ? 'Way 1 + Way 2' : set === 'answer' ? 'Way 1' : 'Way 2'}</small></caption>
           <thead><tr><th scope="col" />{cols.map((d) => <th key={d} scope="col">number {d + 1}</th>)}</tr></thead>
           <tbody>
             {listed.map((k) => <tr key={k}><th scope="row">question {k + 1}</th>{cols.map((d) => <td key={d}>{fmt(of(k, d))}</td>)}</tr>)}
