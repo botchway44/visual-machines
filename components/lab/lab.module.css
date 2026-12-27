@@ -1012,3 +1012,4 @@
 .sign b { font-size: 2rem; line-height: 1; font-weight: 400; color: var(--pg-accent); }
 .sign span { font-size: 0.75rem; color: var(--color-muted); }
 .root .signDown { margin-block: 1.75rem; text-align: center; }
+.root .avgGrid td.pickable { cursor: pointer; }

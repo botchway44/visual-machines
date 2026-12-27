@@ -4,7 +4,6 @@ import { ReactNode, useState } from 'react'
 import { CardSetName, CardShow, fmt } from '@/lib/train-show'
 import { show as mark, spoken } from '@/lib/util'
 import { Line, Matrix } from './steps'
-import { Choose, places } from './train-bits'
 import { GridFilter, useShown } from './more'
 import css from './lab.module.css'
 
@@ -111,6 +110,35 @@ function Out({ show, set, col, pick, only, way, pickOnly }: { show: CardShow; se
   )
 }
 
+/** The cards whose numbers are about to change, as they are now. The lit column is the one worked out below;
+ *  any number of another column, or its heading, picks that one. */
+function Cards({ show, set, col, pick }: { show: CardShow; set: CardSetName; col: number; pick: (d: number) => void }) {
+  const cards = show.table(show.before, set)
+  const down = useShown(show.letters.length, ROWS)
+  const across = useShown(cards[0].length, 4, 1)
+  const cols = [...upTo(across.n), ...(col >= across.n ? [col] : [])]
+  const name = `${show.setName(set)}s`
+  return (
+    <>
+      <GridFilter rows={down} rowName="letters" cols={across} colName="numbers" />
+      <Line label={`The ${name}, whose numbers are about to change`}>
+        <table className={css.avgGrid}>
+          <caption><b>{name}</b> =<small>the numbers we are about to change</small></caption>
+          <thead><tr><th aria-label="letter" />{cols.map((d) => <th key={d} scope="col"><button type="button" className={css.link} aria-pressed={d === col} aria-label={`number ${d + 1}`} onClick={() => pick(d)}>{d + 1}</button></th>)}</tr></thead>
+          <tbody>
+            {upTo(down.n).map((j) => (
+              <tr key={j}>
+                <th scope="row" aria-label={spoken(show.letters[j])}>{mark(show.letters[j])}</th>
+                {cols.map((d) => <td key={d} className={css.pickable} data-over={d === col || undefined} onClick={() => pick(d)}><b>{fmt(cards[j][d])}</b></td>)}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </Line>
+    </>
+  )
+}
+
 /** The average blame as grids, one way to a screen: Way 1 for the answer cards, Way 2 for the clue cards. One card
  *  does both jobs, so the second screen ends by adding the two. */
 export function AverageGrids({ show, g, start, way, blameStep, poolStep, way2Step, children }: { show: CardShow; g: number; start: number; way: 1 | 2
@@ -168,7 +196,7 @@ export function AverageGrids({ show, g, start, way, blameStep, poolStep, way2Ste
     <>
       {way === 1 && <section className={css.block}>
         <h2>Way 1: the {one ? 'card' : 'answer card'} as an answer</h2>
-        <Choose label="number" items={places(width(answerSet))} value={col1} onChange={pick1} />
+        <Cards show={show} set={answerSet} col={col1} pick={pick1} />
         <Grid inputs={inputs1} only={only} pickOnly={setChosen} show={show} g={g} set={answerSet} way={1} col={col1} title={`Way 1, number ${col1 + 1}`}
           lead={<>In each box: the <b>blame of the letter</b> × the question&apos;s <b>pool number {col1 + 1}</b>.</>}
           cell={way1} />
@@ -176,7 +204,7 @@ export function AverageGrids({ show, g, start, way, blameStep, poolStep, way2Ste
       </section>}
       {way === 2 && <section className={css.block}>
         <h2>Way 2: the {one ? 'card' : 'clue card'} as a clue</h2>
-        <Choose label="number" items={places(width('clue'))} value={col2} onChange={one ? pick1 : pick2} />
+        <Cards show={show} set="clue" col={col2} pick={one ? pick1 : pick2} />
         <Grid inputs={inputs2} only={only} pickOnly={setChosen} show={show} g={g} set="clue" way={2} col={col2} title={`Way 2, number ${col2 + 1}`}
           lead={show.join
             ? <>Only letters in the clue get blame. The cards sit side by side here, so each place in the clue has its own <b>pool blame</b>, and the letter takes the one of its place.</>
