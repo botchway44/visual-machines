@@ -991,3 +991,5 @@
 .root .avgGrid td.gridResult { border-color: var(--pg-accent); }
 .root .gridSum .avgGrid tbody tr:hover td { background: none; }
 .root .gridSum .avgGrid td[data-over] { background: var(--pg-soft); border-color: var(--pg-accent); }
+/* under the grids, the same sum for one at a time */
+.root h2.oneByOne { margin: 2.5rem 0 1rem; padding-top: 1.5rem; border-top: 1px solid var(--color-line); text-align: center; font-size: 1.25rem; font-weight: 600; }

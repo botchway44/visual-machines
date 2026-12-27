@@ -181,6 +181,91 @@ function Every({ show, title, chosen, values, beside, extra, place, trace, along
   )
 }
 
+/** every question's blame for one number, multiplied out side by side, then added and divided */
+function Average({ show, g, set, row, col }: { show: CardShow; g: number } & CardPicks['weight']) {
+  const many = show.total
+  const listed = upTo(many > 8 ? 5 : many).map((k) => (g + k) % many)
+  const parts = upTo(many).map((k) => show.parts((g + k) % many, set, row, col))
+  const values = parts.map((p) => p.way1 + p.way2)
+  const rest = values.slice(listed.length)
+  const terms = [...values.slice(0, listed.length), ...(rest.length ? [rest.reduce((s, v) => s + v, 0)] : [])]
+  const total = values.reduce((s, v) => s + v, 0)
+  const one = show.one || set === 'answer'
+  const two = show.one || set === 'clue'
+  const letter = mark(show.letters[row])
+  const last = (v: number) => (rest.length ? [v] : [])
+  const restOf = (of: (p: { way1: number; way2: number }) => number) => last(parts.slice(listed.length).reduce((s, p) => s + of(p), 0))
+  // the other questions come as one column, which has no single multiplication
+  const each = (of: (k: number) => number) => listed.map(of)
+  const blank = (v: number) => (Number.isNaN(v) ? '' : fmt(v))
+  return (
+    <>
+      {one && !two && !rest.length ? (
+        <section className={css.block}>
+          <h2>1. Each question's blame for number {col + 1} on the {show.setName(set)} of {spoken(show.letters[row])}</h2>
+          <p className={css.plainLead}>Each question brings its <b>blame of {letter}</b> and its <b>pool number {col + 1}</b>. Multiply them, and every result flows into one total.</p>
+          <Wires
+            trace="average"
+            leftTitle="blame"
+            besideTitle={`pool ${col + 1}`}
+            rightTitle="total"
+            left={listed.map((k) => ({ name: `q${k + 1}`, value: show.question(k).blame[row], text: fmt(show.question(k).blame[row]) }))}
+            beside={listed.map((k) => ({ name: '×', value: show.question(k).pool[col], text: fmt(show.question(k).pool[col]) }))}
+            right={[{ name: '=', value: total, text: fmt(total) }]}
+            wires={listed.map((_, i) => ({ from: i, to: 0, weight: values[i] }))}
+            longest={2}
+          />
+        </section>
+      ) : <Numbers
+        termCol="average"
+        pick={-1}
+        title={`1. Each question's blame for number ${col + 1} on the ${show.setName(set)} of ${spoken(show.letters[row])}`}
+        heads={[...listed.map((k) => `question ${k + 1}`), `other ${rest.length}`]}
+        rows={[
+          ...(one ? [
+            { name: <>blame of {letter}</>, said: 'blame of the letter', values: [...each((k) => show.question(k).blame[row]), ...last(NaN)], format: blank },
+            { name: <>× pool number {col + 1}</>, said: 'pool number', values: [...each((k) => show.question(k).pool[col]), ...last(NaN)], format: blank },
+            { name: '= Way 1', said: 'Way 1 blame', values: [...listed.map((_, i) => parts[i].way1), ...restOf((p) => p.way1)], format: fmt, strong: !two },
+          ] : []),
+          ...(two ? [{ name: one ? '+ Way 2' : 'Way 2', said: 'Way 2 blame', values: [...listed.map((_, i) => parts[i].way2), ...restOf((p) => p.way2)], format: fmt, strong: !one }] : []),
+          ...(one && two ? [{ name: '= blame', said: 'blame', values: terms, format: fmt, strong: true }] : []),
+        ]}
+      />}
+      <section className={css.block}>
+        <h2>2. Add them, then divide by the {many} {many === 1 ? 'question' : 'questions'}</h2>
+        <Sum trace="average" terms={terms} after={<>
+          <span>= <b>{fmt(total)}</b></span>
+          <span>÷ <b>{many}</b></span>
+          <span>= <b data-result="true">{fmt(show.weightBlame(set, row, col))}</b> average blame</span>
+        </>} />
+      </section>
+    </>
+  )
+}
+
+/** one card's change, as two sums drawn like the guess screens */
+function Change({ show, set, row }: { show: CardShow; set: CardPicks['weight']['set']; row: number }) {
+  const old = show.table(show.before, set)[row]
+  const now = show.table(show.after, set)[row]
+  const blame = upTo(old.length).map((d) => show.weightBlame(set, row, d))
+  const step = show.before.step
+  const change = blame.map((v) => v * step)
+  return (
+    <>
+      <section className={css.block}>
+        <h2>1. How much to change the {show.setName(set)} of {spoken(show.letters[row])}</h2>
+        <p className={css.plainLead}>Each number has its <b>average blame</b>. Multiply it by the <b>step size</b>, and that is its <b>change</b>.</p>
+        <Across trace="change" leftTitle="blame" left={blame} besideTitle="step" beside={blame.map(() => step)} sign="×" text={String} rightTitle="change" right={change} />
+      </section>
+      <section className={css.block}>
+        <h2>2. Take the change away from the old number</h2>
+        <p className={css.plainLead}>A change <b>below zero</b> moves the number <b>up</b>. A change <b>above zero</b> moves it <b>down</b>.</p>
+        <Across trace="change" leftTitle="old number" left={old} besideTitle="change" beside={change} sign="−" rightTitle="new number" names={change.map((v) => (v < 0 ? '↑' : v > 0 ? '↓' : '='))} right={now} />
+      </section>
+    </>
+  )
+}
+
 /** a long list would make the page slow, so it holds the questions around the one that is followed */
 const LISTED = 3000
 
@@ -345,6 +430,9 @@ export function cardTrainParts({ show, picks, open, writes }: Props): Part[] {
         <>
           <p className={css.note}>We walked through question {g + 1}. Every other question is worked out the same way, with the same numbers on the cards: nothing changes until all are added.</p>
           <AverageGrids key={g} show={show} g={g} start={col} />
+          <h2 className={css.oneByOne}>One number on its own</h2>
+          <WeightChoice show={show} picks={picks} />
+          <Average show={show} g={g} set={set} row={row} col={col} />
         </>
       ),
     },
@@ -356,6 +444,9 @@ export function cardTrainParts({ show, picks, open, writes }: Props): Part[] {
         <>
           {!show.one && <div className={css.weightChoice}><Choose label="cards" items={show.sets.map((s) => show.setName(s))} value={show.sets.indexOf(set)} onChange={(i) => picks.setWeight({ set: show.sets[i], row, col: 0 })} /></div>}
           <ChangeGrid key={set} show={show} set={set} />
+          <h2 className={css.oneByOne}>One card on its own</h2>
+          <div className={css.weightChoice}><Choose label="letter" items={show.letters.map(mark)} value={row} onChange={(r) => picks.setWeight({ set, row: r, col: 0 })} /></div>
+          <Change show={show} set={set} row={row} />
         </>
       ),
     },
