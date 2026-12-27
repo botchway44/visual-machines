@@ -1013,3 +1013,6 @@
 .sign span { font-size: 0.75rem; color: var(--color-muted); }
 .root .signDown { margin-block: 1.75rem; text-align: center; }
 .root .avgGrid td.pickable { cursor: pointer; }
+/* one grid for each question, side by side while there is room, with a plus between */
+.gridSum.gridWrap { flex-wrap: wrap; justify-content: center; width: 100%; min-width: 0; gap: 1.75rem 1.25rem; }
+.avgGrid caption span { margin-left: 0.5rem; font-size: 0.6875rem; font-weight: 400; }

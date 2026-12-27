@@ -1,6 +1,6 @@
 'use client'
 
-import { ReactNode, useState } from 'react'
+import { Fragment, ReactNode, useState } from 'react'
 import { engine } from '@/lib/engine'
 import { CardSetName, CardShow, fmt } from '@/lib/train-show'
 import { num, percent, show as mark, spoken } from '@/lib/util'
@@ -111,6 +111,62 @@ export function WayTwoSteps({ show, g, blameStep, cardsName }: { show: CardShow;
               return { sum: <>{br(q.poolBlame[d])} ÷ {n}{times > 1 && <> × {times}</>}</>, value: fmt((q.poolBlame[d] / n) * times), out: true }
             }} />
         </Line>
+      )}
+      <Sign down op={show.one ? '+' : '↓'} how={show.one ? 'add what each card got as an answer (Way 1)' : 'put it on each letter’s card; a letter not in the clue gets 0'} />
+      <Line label="This question’s blame for every card, finished">
+        <Matrix name={show.one ? 'this question’s blame for every card' : 'this question’s blame for every clue card'} rows={rows} cols={cols} at={at} point={point}
+          cell={(j, d) => {
+            const part = show.parts(g, 'clue', j, d)
+            return show.one
+              ? { sum: <>{fmt(part.way1)} + {br(part.way2)}</>, value: fmt(part.way1 + part.way2), out: true }
+              : { value: fmt(part.way2), out: true }
+          }} />
+      </Line>
+    </section>
+  )
+}
+
+/** Every question has been finished on its own, giving one blame for every number on every card. Only now are they
+ *  put together: added box by box, and divided by how many there are. No multiplying here. */
+export function AverageStep({ show, g, set, from }: { show: CardShow; g: number; set: CardSetName; from: string }) {
+  const many = show.total
+  const width = show.table(show.before, set)[0].length
+  const [at, point] = useState<At>()
+  const asked = useShown(many, 3, 1)
+  const down = useShown(show.letters.length, 6)
+  const across = useShown(width, 4, 1)
+  const listed = upTo(asked.n).map((k) => (g + k) % many)
+  const others = upTo(many).map((k) => (g + k) % many).slice(listed.length)
+  const rows = upTo(down.n).map((j) => ({ j, label: mark(show.letters[j]) }))
+  const cols = upTo(across.n).map((d) => ({ d, label: d + 1 }))
+  const of = (k: number, j: number, d: number) => { const part = show.parts(k, set, j, d); return part.way1 + part.way2 }
+  const added = (ks: number[], j: number, d: number) => ks.reduce((sum, k) => sum + of(k, j, d), 0)
+  const all = upTo(many)
+  const name = `${show.setName(set)}`
+  const grid = (title: ReactNode, value: (j: number, d: number) => number, source?: string) => (
+    <Matrix name={title} from={source} rows={rows} cols={cols} at={at} point={point} cell={(j, d) => ({ value: fmt(value(j, d)) })} />
+  )
+  return (
+    <section className={css.block}>
+      {many > 3 && <GridFilter rows={asked} rowName="questions" />}
+      <GridFilter rows={down} rowName="letters" cols={across} colName="numbers" />
+      <div className={`${css.gridSum} ${css.gridWrap}`} role="group" aria-label={`Each question’s blame for every ${name}`}>
+        {listed.map((k, i) => (
+          <Fragment key={k}>
+            {i > 0 && <Sign op="+" />}
+            {grid(<>question {k + 1}’s blame <span>{show.titleOf(k)}</span></>, (j, d) => of(k, j, d), from)}
+          </Fragment>
+        ))}
+        {others.length > 0 && <><Sign op="+" />{grid(<>the other {others.length} questions, added</>, (j, d) => added(others, j, d))}</>}
+      </div>
+      {many === 1 ? <p className={css.note}>There is one question, so its blame is already the average.</p> : (
+        <>
+          <Sign down op="↓" how={`add them box by box, then divide by the ${many} questions`} />
+          <Line label={`Average blame for every ${name}`}>
+            <Matrix name={`average blame for every ${name}`} rows={rows} cols={cols} at={at} point={point}
+              cell={(j, d) => { const total = added(all, j, d); return { sum: <>{br(total)} ÷ {many}</>, value: fmt(total / many), out: true } }} />
+          </Line>
+        </>
       )}
     </section>
   )
