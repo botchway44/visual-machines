@@ -1,6 +1,6 @@
 'use client'
 
-import { Fragment, ReactNode, useState } from 'react'
+import { ReactNode, useState } from 'react'
 import { engine } from '@/lib/engine'
 import { CardSetName, CardShow, fmt } from '@/lib/train-show'
 import { num, percent, show as mark, spoken } from '@/lib/util'
@@ -18,7 +18,7 @@ type Box = { sum?: ReactNode; value: ReactNode; out?: boolean }
 /** the place pointed at, which lights in every grid that has it: a row, a column, or one box */
 type At = { j?: number; d?: number } | undefined
 
-export function Matrix({ name, from, rows, cols, cell, at, point, pick, foot }: {
+export function Matrix({ name, from, rows, cols, cell, at, point, foot }: {
   name: ReactNode
   from?: string
   /** the row's own number, for lighting it, and its name */
@@ -27,8 +27,6 @@ export function Matrix({ name, from, rows, cols, cell, at, point, pick, foot }: 
   cell: (row: number, col: number) => Box
   at?: At
   point?: (at: At) => void
-  /** a click only, where pointing must not move anything */
-  pick?: (at: At) => void
   /** a row under the others: what the columns add up to */
   foot?: { label: ReactNode; cell: (col: number) => Box }
 }) {
@@ -44,7 +42,7 @@ export function Matrix({ name, from, rows, cols, cell, at, point, pick, foot }: 
             <th scope="row">{r.label}</th>
             {cols.map((c, k) => {
               const b = cell(i, k)
-              return <td key={k} className={b.out ? css.gridResult : undefined} data-over={lit(r.j, c.d) || undefined} onMouseEnter={() => point?.({ j: r.j, d: c.d })} onClick={() => (pick ?? point)?.({ j: r.j, d: c.d })} onMouseLeave={() => point?.(undefined)}>{box(b)}</td>
+              return <td key={k} className={b.out ? css.gridResult : undefined} data-over={lit(r.j, c.d) || undefined} onMouseEnter={() => point?.({ j: r.j, d: c.d })} onClick={() => point?.({ j: r.j, d: c.d })} onMouseLeave={() => point?.(undefined)}>{box(b)}</td>
             })}
           </tr>
         ))}
@@ -124,69 +122,6 @@ export function WayTwoSteps({ show, g, blameStep, cardsName }: { show: CardShow;
               : { value: fmt(part.way2), out: true }
           }} />
       </Line>
-    </section>
-  )
-}
-
-/** Every question has been finished on its own. Only now are they put together, and no multiplying is left:
- *  first everything that goes in is listed, one by one, then it is added, then divided. */
-export function AverageStep({ show, g, set, blameStep, from }: { show: CardShow; g: number; set: CardSetName; blameStep: string; from: string }) {
-  const many = show.total
-  const width = show.table(show.before, set)[0].length
-  const [at, point] = useState<At>()
-  // the box whose adding is written out: the one last pointed at
-  const [box, setBox] = useState<{ j: number; d: number }>()
-  const asked = useShown(many, 6, 1)
-  const down = useShown(show.letters.length, 6)
-  const across = useShown(width, 4, 1)
-  const listed = upTo(asked.n).map((k) => (g + k) % many).sort((x, y) => x - y)
-  const others = upTo(many).filter((k) => !listed.includes(k))
-  const rows = upTo(down.n).map((j) => ({ j, label: mark(show.letters[j]) }))
-  const cols = upTo(across.n).map((d) => ({ d, label: d + 1 }))
-  const of = (k: number, j: number, d: number) => { const part = show.parts(k, set, j, d); return part.way1 + part.way2 }
-  const added = (ks: number[], j: number, d: number) => ks.reduce((sum, k) => sum + of(k, j, d), 0)
-  const all = upTo(many)
-  const name = `${show.setName(set)}`
-  // to begin with, a box that something was added to
-  const first = rows.flatMap((r) => cols.map((c) => ({ j: r.j, d: c.d }))).find((x) => listed.filter((k) => of(k, x.j, x.d) !== 0).length > 1)
-  const one = box && box.j < down.n && box.d < across.n ? box : first ?? { j: 0, d: 0 }
-  const pointed = (to: At) => { point(to); if (to?.j !== undefined && to.d !== undefined) setBox({ j: to.j, d: to.d }) }
-  const total = added(all, one.j, one.d)
-  const where = <>{mark(show.letters[one.j])} · {one.d + 1}</>
-  const grid = (title: ReactNode, value: (j: number, d: number) => number, source?: string, out?: boolean) => (
-    <Matrix name={title} from={source} rows={rows} cols={cols} at={at ?? { j: one.j, d: one.d }} point={pointed} cell={(j, d) => ({ value: fmt(value(j, d)), out })} />
-  )
-  return (
-    <section className={css.block}>
-      {many > 6 && <GridFilter rows={asked} rowName="questions" />}
-      <GridFilter rows={down} rowName="letters" cols={across} colName="numbers" />
-
-      <h2 className={css.part}>1. Letter blame: one number for each letter, for each question</h2>
-      <Line label="Each question’s blame for each letter">
-        <Matrix name="letter blame" from={blameStep} rows={listed.map((k) => ({ label: `question ${k + 1}` }))} cols={rows.map((r) => ({ label: r.label }))}
-          cell={(i, k) => ({ value: fmt(show.question(listed[i]).blame[k]) })} />
-      </Line>
-
-      <h2 className={css.part}>2. Each question’s blame for every number on every {name}</h2>
-      <div className={`${css.gridSum} ${css.gridWrap}`} role="group" aria-label={`Each question’s blame for every ${name}`}>
-        {listed.map((k) => <Fragment key={k}>{grid(<>question {k + 1} <span>{show.titleOf(k)}</span></>, (j, d) => of(k, j, d), from)}</Fragment>)}
-        {others.length > 0 && grid(<>the other {others.length} questions, added</>, (j, d) => added(others, j, d))}
-      </div>
-
-      {many === 1 ? <p className={css.note}>There is one question, so its blame is already the average.</p> : (
-        <>
-          <h2 className={css.part}>3. Add them, box by box</h2>
-          <p className={css.worked}>box {where}: total = {listed.map((k, i) => <Fragment key={k}>{i > 0 && ' + '}{br(of(k, one.j, one.d))}</Fragment>)}{others.length > 0 && <> + {br(added(others, one.j, one.d))}</>} = <b>{fmt(total)}</b></p>
-          <Line label={`Total blame for every ${name}`}>{grid('total', (j, d) => added(all, j, d), undefined, true)}</Line>
-
-          <h2 className={css.part}>4. Average: total ÷ {many} questions</h2>
-          <p className={css.worked}>box {where}: average = {br(total)} ÷ {many} = <b>{fmt(total / many)}</b></p>
-          <Line label={`Average blame for every ${name}`}>
-            <Matrix name={`average blame for every ${name}`} rows={rows} cols={cols} at={at ?? { j: one.j, d: one.d }} point={pointed}
-              cell={(j, d) => { const sum = added(all, j, d); return { sum: <>{br(sum)} ÷ {many}</>, value: fmt(sum / many), out: true } }} />
-          </Line>
-        </>
-      )}
     </section>
   )
 }

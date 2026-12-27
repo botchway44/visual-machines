@@ -11,7 +11,7 @@ import { wording } from '@/lib/wording'
 import defaults from '@/lib/wording/cards.json'
 import { Multiply, poolGroups, sweepMs } from './multiply'
 import { ScoreFan } from './score-fan'
-import { AverageLayouts } from './average-step'
+import { AverageStep } from './average-step'
 import { Product } from './product'
 import { AgainSteps, ChangeSteps, WayTwoSteps } from './steps'
 import { Numbers, Shares } from './parts'
@@ -266,12 +266,7 @@ export function cardTrainParts({ show, picks, open, writes }: Props): Part[] {
       title: say('train.average.title'),
       wait: 2 * TURN,
       say: '',
-      body: (
-        <>
-          {!show.one && <div className={css.weightChoice}><Choose label="cards" items={show.sets.map((s) => show.setName(s))} value={show.sets.indexOf(set)} onChange={(i) => picks.setWeight({ set: show.sets[i], row, col: 0 })} /></div>}
-          <AverageLayouts key={set} show={show} g={g} set={set} blameStep={say('train.blame.title')} from={say(set === 'answer' && !show.one ? `train.way1.title` : `train.way2.title${show.one ? '.one' : ''}`)} />
-        </>
-      ),
+      body: <AverageStep key={g} show={show} g={g} />,
     },
     {
       key: 'change',
