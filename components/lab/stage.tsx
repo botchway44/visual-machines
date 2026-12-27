@@ -6,6 +6,7 @@
 import { CSSProperties, PointerEvent, ReactNode, useEffect, useRef, useState, createContext, useId } from 'react'
 import { heat, maxAbs, num, percent, pickAt, show, spoken } from '@/lib/util'
 import { AllCards } from './all-cards'
+import { useMore } from './more'
 import css from './lab.module.css'
 
 /** Delays one item of an entrance, so things arrive one after another. */
@@ -212,9 +213,8 @@ export function Wires({ left, right, wires, leftTitle, rightTitle, beside: secon
     return () => see.disconnect()
   }, [])
 
-  const [all, setAll] = useState(false)
-  const limit = all ? Infinity : 16
   const long = Math.max(left.length, right.length)
+  const [limit, more] = useMore(long, 16, 16, 'rows', 0)
   const lefts = left.slice(0, limit)
   const rights = right.slice(0, limit)
   const rows = Math.max(lefts.length, rights.length)
@@ -292,11 +292,7 @@ export function Wires({ left, right, wires, leftTitle, rightTitle, beside: secon
         </svg>
         {column(rights, 'to')}
       </div>
-      {long > 16 && (
-        <div className={css.actions}>
-          <button type="button" className={css.btn} aria-expanded={all} onClick={() => setAll(!all)}>{all ? 'Show the first 16 rows' : `Show all ${long} rows`}</button>
-        </div>
-      )}
+      {more}
       <p className={css.note} aria-live="polite">
         {said ?? `${byRow ? 'Each row on the left has its own colour. A thick, strong line is a big number.' : 'Thick, strong line: a big number. Grey line: below zero.'} Point at a box, or tap it, to see only its lines.`}
       </p>

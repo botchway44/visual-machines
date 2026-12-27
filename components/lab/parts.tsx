@@ -6,6 +6,7 @@ import { ReactNode, useState } from 'react'
 import { Count, Ruler, step } from './stage'
 import { heat, maxAbs, num, percent, pickAt, show, spoken } from '@/lib/util'
 import { useLit } from './linked'
+import { useMore } from './more'
 import css from './lab.module.css'
 
 export { step }
@@ -109,9 +110,9 @@ export function OnRequest({ label, children }: { label: string; children: ReactN
 
 export function Scores(p: Scored & { cards: number[][]; openScore: (j: number) => void; openCell: (j: number, d: number) => void; cardName: string }) {
   const [sorted, setSorted] = useState(true)
-  const [all, setAll] = useState(false)
+  const [n, more] = useMore(p.tokens.length, SHORT, SHORT, 'letters', 0)
   const order = sorted ? byShare(p.shares) : p.tokens.map((_, i) => i)
-  const shown = all ? order : order.slice(0, SHORT)
+  const shown = order.slice(0, n)
   const top = maxAbs(p.cards)
   return (
     <section className={css.block}>
@@ -119,9 +120,6 @@ export function Scores(p: Scored & { cards: number[][]; openScore: (j: number) =
       <button type="button" className={css.link} onClick={() => setSorted(!sorted)}>
         {sorted ? 'Biggest share first. Show in ID order' : 'In ID order. Show biggest share first'}
       </button>
-      {all && (
-        <button type="button" className={css.link} onClick={() => setAll(false)}>Show only {SHORT}</button>
-      )}
       <div className={css.scrollX} tabIndex={0} data-scroll="" role="group" aria-label="Scores and answer cards">
         <table className={`${css.sheet} ${css.withScore}`}>
           <thead>
@@ -148,21 +146,17 @@ export function Scores(p: Scored & { cards: number[][]; openScore: (j: number) =
           </tbody>
         </table>
       </div>
-      {order.length > SHORT && (
-        <button type="button" className={css.link} aria-expanded={all} onClick={() => setAll(!all)}>
-          {all ? `Show only ${SHORT}` : `Show all ${order.length}`}
-        </button>
-      )}
+      {more}
     </section>
   )
 }
 
 /** Scores to shares: e to the score, then divide by the total. */
 export function Shares(p: Scored & { openPower: (j: number) => void; openShare: (j: number) => void; openTotal: () => void }) {
-  const [all, setAll] = useState(false)
+  const [n, more] = useMore(p.tokens.length, SHORT, SHORT, 'letters', 0)
   const order = byShare(p.shares)
   const picked = useLit('row', p.tokens.length)
-  const shown = all ? order : order.filter((j, i) => i < SHORT || j === picked)
+  const shown = order.filter((j, i) => i < n || j === picked)
   // Big scores would give numbers too large to read, so the biggest score is taken away first.
   const top = Math.max(...p.scores)
   const shifted = top > 20
@@ -171,9 +165,6 @@ export function Shares(p: Scored & { openPower: (j: number) => void; openShare: 
   return (
     <section className={css.block}>
       {shifted && <p className={css.note}>The scores are large, so the biggest score is taken away from each one first. The shares stay the same.</p>}
-      {all && (
-        <button type="button" className={css.link} onClick={() => setAll(false)}>Show only the top {SHORT}</button>
-      )}
       <div className={css.scrollX} tabIndex={0} data-scroll="" role="group" aria-label="Scores and shares">
         <table className={`${css.sheet} ${css.shares}`}>
           <thead>
@@ -209,11 +200,7 @@ export function Shares(p: Scored & { openPower: (j: number) => void; openShare: 
           </tfoot>
         </table>
       </div>
-      {order.length > SHORT && (
-        <button type="button" className={css.link} aria-expanded={all} onClick={() => setAll(!all)}>
-          {all ? `Show only the top ${SHORT}` : `Show all ${order.length}`}
-        </button>
-      )}
+      {more}
     </section>
   )
 }

@@ -9,6 +9,7 @@ import { maxAbs } from '@/lib/util'
 import { Numbers } from './parts'
 import { PlayContext, SpeedContext } from './stage'
 import { useLight, useLit } from './linked'
+import { useMore } from './more'
 import css from './lab.module.css'
 
 /** how many terms are written out before the rest are added in one line */
@@ -18,11 +19,11 @@ const SHORT = 6
 export function CalcView({ calc, quiet }: { calc: Calc; quiet?: boolean }) {
   const [speed] = useContext(SpeedContext)
   const { mode } = useContext(PlayContext)
-  const [all, setAll] = useState(false)
   // each line of the sum is one term: pointing at it, or clicking it, sets it apart from the others
   const group = useId()
   const terms = calc.terms ?? []
-  const listed = all || terms.length <= SHORT + 2 ? terms : terms.slice(0, SHORT)
+  const [n, more] = useMore(terms.length, SHORT, SHORT * 2, 'terms')
+  const listed = terms.slice(0, n)
   const rest = terms.slice(listed.length)
   const lines = listed.length + (rest.length ? 1 : 0)
   const id = `${calc.title} ${calc.result}`
@@ -41,7 +42,7 @@ export function CalcView({ calc, quiet }: { calc: Calc; quiet?: boolean }) {
       setStep({ id, n })
     }, Math.min(450, 2200 / (lines + 1)) / speed)
     return () => clearInterval(t)
-  }, [id, speed, quiet, mode])
+  }, [id, speed, quiet, mode, lines])
   const product = (t: { a: number; b?: number }) => t.a * (t.b ?? 1)
   const running = terms.slice(0, shown >= lines ? terms.length : shown).reduce((s, t) => s + product(t), 0)
   const done = shown > lines
@@ -59,12 +60,13 @@ export function CalcView({ calc, quiet }: { calc: Calc; quiet?: boolean }) {
           ))}
           {rest.length > 0 && (
             <li data-in={shown >= lines}>
-              <button type="button" className={css.link} onClick={() => setAll(true)}>the other {rest.length} terms, added up (show them)</button>
+              <span>the other {rest.length} terms, added up</span>
               <b>{fmt(rest.reduce((s, t) => s + product(t), 0))}</b>
             </li>
           )}
         </ul>
       )}
+      {more}
       <p className={css.calcTotal}>
         {calc.terms && terms.length > 0 && (calc.divide ? <span>total {fmt(running)}{done && <> ÷ {Number.isInteger(calc.divide) ? calc.divide : fmt(calc.divide)} {calc.after}</>}</span> : <span>total</span>)}
         {/* a total that is still to be divided is not the answer yet */}
@@ -82,9 +84,8 @@ export function Times({ name, values, by, byName, result, said, open, wide, form
   /** every place or only the first few, where one button rules several of these */
   wide?: boolean
   format?: (v: number) => string }) {
-  const [own, setAll] = useState(false)
-  const all = wide ?? own
-  const shown = all || values.length <= PLACES + 2 ? values.length : PLACES
+  const [own, more] = useMore(values.length, PLACES, PLACES, 'places')
+  const shown = wide === undefined ? own : wide || values.length <= PLACES + 2 ? values.length : PLACES
   const row = values.slice(0, shown)
   const results = row.map((v) => v * by)
   return (
@@ -94,7 +95,7 @@ export function Times({ name, values, by, byName, result, said, open, wide, form
         { name: <>× {byName}</>, said: 'times', values: row.map(() => by), format: format ? String : fmt },
         { name: <>= {result}</>, said, values: results, strong: true, open, format },
       ]} />
-      {wide === undefined && values.length > PLACES + 2 && <p className={css.note}><button type="button" className={css.link} aria-expanded={all} onClick={() => setAll(!all)}>{all ? `Show the first ${PLACES}` : `Show all ${values.length}`}</button></p>}
+      {wide === undefined && more}
     </>
   )
 }
@@ -188,11 +189,10 @@ export const places = (n: number) => Array.from({ length: n }, (_, i) => i + 1)
 
 /** a table with a name on the left of every row */
 export function Small({ label, head, rows }: { label: string; head: ReactNode[]; rows: { name: ReactNode; cells: ReactNode[]; strong?: boolean }[] }) {
-  const [all, setAll] = useState(false)
-  // a long table: its first rows and the lit ones, the others on request
-  const long = rows.length > 10
+  // a long table: its first rows and the lit ones, a few more on request
+  const [n, more] = useMore(rows.length, 6, 10, 'rows', 4)
   const pick = useLit('row', rows.length)
-  const shown = long && !all ? rows.filter((r, i) => i < 6 || r.strong || i === pick) : rows
+  const shown = rows.filter((r, i) => i < n || r.strong || i === pick)
   return (
     <>
     <div className={css.scrollX} tabIndex={0} data-scroll="" role="group" aria-label={label}>
@@ -210,7 +210,7 @@ export function Small({ label, head, rows }: { label: string; head: ReactNode[];
         </tbody>
       </table>
     </div>
-    {long && <p className={css.note}><button type="button" className={css.link} aria-expanded={all} onClick={() => setAll(!all)}>{all ? 'Show fewer' : `Show all ${rows.length}`}</button></p>}
+    {more}
     </>
   )
 }

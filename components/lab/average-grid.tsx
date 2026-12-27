@@ -4,12 +4,11 @@ import { ReactNode, useState } from 'react'
 import { CardSetName, CardShow, fmt } from '@/lib/train-show'
 import { show as mark, spoken } from '@/lib/util'
 import { Choose, places } from './train-bits'
+import { useMore } from './more'
 import css from './lab.module.css'
 
-/** with more questions than this, the first few are written out and the rest come added in one column */
-const WRITTEN = 8
 /** a long alphabet shows its first letters, the rest on request */
-const ROWS = 8
+const ROWS = 6
 
 const upTo = (n: number) => Array.from({ length: n }, (_, i) => i)
 /** a negative number in a multiplication wears brackets */
@@ -24,13 +23,13 @@ function Grid({ show, g, set, way, col, title, lead, given, cell }: {
   given?: { name: string; value: (k: number) => number }
   cell: (j: number, k: number) => Cell
 }) {
-  const [all, setAll] = useState(false)
   const [over, setOver] = useState<number>()
   const many = show.total
-  const listed = upTo(many > WRITTEN ? 4 : many).map((k) => (g + k) % many)
+  const [asked, moreQuestions] = useMore(many, 4, 4, 'questions', 1)
+  const [shownRows, moreRows] = useMore(show.letters.length, ROWS, ROWS, 'letters')
+  const listed = upTo(asked).map((k) => (g + k) % many)
   const others = upTo(many).map((k) => (g + k) % many).slice(listed.length)
-  const long = show.letters.length > ROWS + 2
-  const rows = upTo(show.letters.length).filter((j) => !long || all || j < ROWS)
+  const rows = upTo(shownRows)
   const part = (j: number, k: number) => show.parts(k, set, j, col)[way === 1 ? 'way1' : 'way2']
   return (
     <>
@@ -73,7 +72,8 @@ function Grid({ show, g, set, way, col, title, lead, given, cell }: {
           </tbody>
         </table>
       </div>
-      {long && <p className={css.note}><button type="button" className={css.link} aria-expanded={all} onClick={() => setAll(!all)}>{all ? 'Show fewer' : `Show all ${show.letters.length} letters`}</button></p>}
+      {moreQuestions}
+      {moreRows}
     </>
   )
 }
@@ -129,6 +129,7 @@ export function AverageGrids({ show, g, start }: { show: CardShow; g: number; st
 /** one card does both jobs, so each of its numbers gets the blame of both ways */
 function Both({ show, col }: { show: CardShow; col: number }) {
   const many = show.total
+  const [shownRows, moreRows] = useMore(show.letters.length, ROWS, ROWS, 'letters')
   return (
     <section className={css.block}>
       <h2>Way 1 + Way 2: the card&apos;s average blame</h2>
@@ -136,7 +137,7 @@ function Both({ show, col }: { show: CardShow; col: number }) {
         <table className={css.avgGrid}>
           <thead><tr><th scope="col">letter</th><th scope="col">Way 1 added</th><th scope="col">Way 2 added</th><th scope="col" className={css.avgResult}>(Way 1 + Way 2) ÷ {many}</th></tr></thead>
           <tbody>
-            {show.letters.map((letter, j) => {
+            {show.letters.slice(0, shownRows).map((letter, j) => {
               let one = 0, two = 0
               for (let k = 0; k < many; k++) { const p = show.parts(k, 'clue', j, col); one += p.way1; two += p.way2 }
               return (
@@ -151,6 +152,7 @@ function Both({ show, col }: { show: CardShow; col: number }) {
           </tbody>
         </table>
       </div>
+      {moreRows}
     </section>
   )
 }
@@ -161,16 +163,15 @@ const COLS = 2
 /** Every card of one set, as three grids of the same shape: old numbers − step × average blame = new numbers. A
  *  place pointed at lights up in all three. */
 export function ChangeGrid({ show, set }: { show: CardShow; set: CardSetName }) {
-  const [all, setAll] = useState(false)
   const [over, setOver] = useState<string>()
   const old = show.table(show.before, set)
   const after = show.table(show.after, set)
   const width = old[0].length
   const step = show.before.step
-  const manyLetters = show.letters.length > ROWS + 2
-  const long = manyLetters || width > COLS + 1
-  const rows = upTo(show.letters.length).filter((j) => !manyLetters || all || j < ROWS)
-  const cols = upTo(width).filter((d) => width <= COLS + 1 || all || d < COLS)
+  const [shownRows, moreRows] = useMore(show.letters.length, ROWS, ROWS, 'letters')
+  const [shownCols, moreCols] = useMore(width, COLS, 4, 'numbers on a card', 1)
+  const rows = upTo(shownRows)
+  const cols = upTo(shownCols)
   const title = `Every ${show.setName(set)}, before and after this change`
   const grid = (name: string, cell: (j: number, d: number) => ReactNode, result?: boolean) => (
     <table className={css.avgGrid}>
@@ -201,7 +202,8 @@ export function ChangeGrid({ show, set }: { show: CardShow; set: CardSetName }) 
           {grid('new numbers', (j, d) => <b>{fmt(after[j][d])} {after[j][d] > old[j][d] ? '↑' : after[j][d] < old[j][d] ? '↓' : ''}</b>, true)}
         </div>
       </div>
-      {long && <p className={css.note}><button type="button" className={css.link} aria-expanded={all} onClick={() => setAll(!all)}>{all ? 'Show fewer' : 'Show every letter and number'}</button></p>}
+      {moreRows}
+      {moreCols}
     </section>
   )
 }

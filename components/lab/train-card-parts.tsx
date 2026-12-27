@@ -16,6 +16,7 @@ import { Numbers, Shares } from './parts'
 import { Wires } from './stage'
 import { CalcView, Choose, Each, places, Small, TURN } from './train-bits'
 import type { Part } from './walk'
+import { useMore } from './more'
 import css from './lab.module.css'
 
 export type CardPicks = {
@@ -81,15 +82,18 @@ function Across({ trace, leftTitle, left, besideTitle, beside, sign, rightTitle,
 function Sum({ terms, after, pick, trace }: { terms: number[]; after: ReactNode; trace?: string
   /** lit like the column of a table that holds the same numbers */
   pick?: boolean }) {
-  const [all, setAll] = useState(false)
-  const shown = terms.length > 10 && !all ? terms.slice(0, 6) : terms
+  const [n, more] = useMore(terms.length, 6, 12, 'terms', 4)
+  const shown = terms.slice(0, n)
   const rest = terms.slice(shown.length)
   return (
+    <>
     <p className={css.sumBoxes}>
       {shown.map((v, i) => <span key={i}>{i > 0 && '+ '}<b data-pick={pick || undefined} data-term={trace && `${trace}:${i}`}>{fmt(v)}</b></span>)}
-      {rest.length > 0 && <span>+ <b>{fmt(rest.reduce((s, v) => s + v, 0))}</b> <button type="button" className={css.link} onClick={() => setAll(true)}>the other {rest.length} (show them)</button></span>}
+      {rest.length > 0 && <span>+ <b>{fmt(rest.reduce((s, v) => s + v, 0))}</b> the other {rest.length}</span>}
       {after}
     </p>
+    {more}
+    </>
   )
 }
 
@@ -159,14 +163,13 @@ function WayTwo({ show, g, open, say }: { show: CardShow; g: number; open: Props
 function Every({ show, title, chosen, values, beside, extra, place, trace, along }: { trace?: string; along?: string; show: CardShow; title: string; chosen?: number; values: (j: number) => number[]; beside?: (j: number) => string; extra?: { name: string; values: number[] }[]
   /** the place picked above, whose column is lit */
   place?: number }) {
-  const [all, setAll] = useState(false)
   const width = values(0).length
-  const long = width > COLS + 2
+  const [shownCols, moreCols] = useMore(width, COLS, COLS, 'places')
+  const [shownRows, moreRows] = useMore(show.letters.length, ROWS, ROWS, 'letters')
   // the picked place stays in sight when the others are put away
-  const cols = long && !all ? [...upTo(COLS), ...(place !== undefined && place >= COLS ? [place] : [])] : upTo(width)
+  const cols = [...upTo(shownCols), ...(place !== undefined && place >= shownCols ? [place] : [])]
   // a long alphabet: the first few letters and the one drawn above, the others on request
-  const many = show.letters.length > ROWS + 2
-  const listed = upTo(show.letters.length).filter((j) => !many || all || j < ROWS || j === chosen)
+  const listed = upTo(show.letters.length).filter((j) => j < shownRows || j === chosen)
   const rest = upTo(show.letters.length).filter((j) => !listed.includes(j))
   return (
     <>
@@ -176,7 +179,8 @@ function Every({ show, title, chosen, values, beside, extra, place, trace, along
         ...(extra && rest.length ? [{ name: `other ${rest.length} letters`, said: 'the other letters, added', faded: true, values: cols.map((d) => rest.reduce((sum, j) => sum + values(j)[d], 0)), format: fmt }] : []),
         ...(extra ?? []).map((row) => ({ name: row.name, said: row.name, strong: true, values: cols.map((d) => row.values[d]), format: fmt })),
       ]} />
-      {(long || many) && <p className={css.note}><button type="button" className={css.link} aria-expanded={all} onClick={() => setAll(!all)}>{all ? 'Show fewer' : many ? `Show all ${show.letters.length} letters${long ? ` and ${width} places` : ''}` : `Show all ${width} places`}</button></p>}
+      {moreRows}
+      {moreCols}
     </>
   )
 }
