@@ -109,9 +109,9 @@ function Out({ show, set, col, pick }: { show: CardShow; set: CardSetName; col: 
   )
 }
 
-/** The average blame as grids: Way 1 for the answer cards, Way 2 for the clue cards. One card does both jobs, so
- *  its two grids are added at the end. */
-export function AverageGrids({ show, g, start }: { show: CardShow; g: number; start: number }) {
+/** The average blame as grids, one way to a screen: Way 1 for the answer cards, Way 2 for the clue cards. One card
+ *  does both jobs, so the second screen ends by adding the two. */
+export function AverageGrids({ show, g, start, way }: { show: CardShow; g: number; start: number; way: 1 | 2 }) {
   const width = (set: CardSetName) => show.table(show.before, set)[0].length
   const one = show.one
   const answerSet: CardSetName = one ? 'clue' : 'answer'
@@ -136,16 +136,16 @@ export function AverageGrids({ show, g, start }: { show: CardShow; g: number; st
   }
   return (
     <>
-      {one && <section className={css.block}><Out show={show} set="clue" col={col1} pick={pick1} /></section>}
-      <section className={css.block}>
+      {one && way === 2 && <section className={css.block}><Out show={show} set="clue" col={col1} pick={pick1} /></section>}
+      {way === 1 && <section className={css.block}>
         <h2>Way 1: the {one ? 'card' : 'answer card'} as an answer</h2>
         {!one && <Out show={show} set={answerSet} col={col1} pick={pick1} />}
         {one && <Choose label="number" items={places(width(answerSet))} value={col1} onChange={pick1} />}
         <Grid show={show} g={g} set={answerSet} way={1} col={col1} title={`Way 1, number ${col1 + 1}`}
           lead={<>In each box: the <b>blame of the letter</b> × the question&apos;s <b>pool number {col1 + 1}</b>.</>}
           given={{ name: `pool number ${col1 + 1}`, value: (k) => show.question(k).pool[col1] }} cell={way1} />
-      </section>
-      <section className={css.block}>
+      </section>}
+      {way === 2 && <section className={css.block}>
         <h2>Way 2: the {one ? 'card' : 'clue card'} as a clue</h2>
         {!one && <Out show={show} set="clue" col={col2} pick={pick2} />}
         <Grid show={show} g={g} set="clue" way={2} col={col2} title={`Way 2, number ${col2 + 1}`}
@@ -153,8 +153,8 @@ export function AverageGrids({ show, g, start }: { show: CardShow; g: number; st
             ? <>Only letters in the clue get blame. The cards sit side by side here, so each place in the clue has its own <b>pool blame</b>, and the letter takes the one of its place.</>
             : <>Only letters in the clue get blame: the question&apos;s <b>pool blame {col2 + 1}</b> ÷ the letters in the clue, once for each time the letter is there.</>}
           given={show.join ? undefined : { name: `pool blame ${col2 + 1}`, value: (k) => show.question(k).poolBlame[col2] }} cell={way2} />
-      </section>
-      {one && <Both show={show} col={col1} />}
+      </section>}
+      {one && way === 2 && <Both show={show} col={col1} />}
     </>
   )
 }

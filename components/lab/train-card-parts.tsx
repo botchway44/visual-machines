@@ -425,21 +425,32 @@ export function cardTrainParts({ show, picks, open, writes }: Props): Part[] {
       say: say('train.way2.say'),
       body: <WayTwo key={g} show={show} g={g} open={open} say={say} />,
     },
-    {
-      key: 'average',
-      title: say('train.average.title'),
-      wait: 2 * TURN,
-      say: say(`train.average.say${show.total === 1 ? '.one' : ''}`),
-      body: (
-        <>
-          <p className={css.note}>We walked through question {g + 1}. Every other question is worked out the same way, with the same numbers on the cards: nothing changes until all are added.</p>
-          <AverageGrids key={g} show={show} g={g} start={col} />
-          <h2 className={css.oneByOne}>One number on its own</h2>
-          <WeightChoice show={show} picks={picks} />
-          <Average show={show} g={g} set={set} row={row} col={col} />
-        </>
-      ),
-    },
+    ...([1, 2] as const).map((way) => {
+      // each way has its own screen, with its own cards: one card does both jobs, so it is the same card twice
+      const own: CardSetName = way === 1 && !show.one ? 'answer' : 'clue'
+      const d = Math.min(col, show.table(show.before, own)[0].length - 1)
+      return {
+        key: way === 1 ? 'average' : 'average2',
+        title: say(way === 1 ? 'train.average.title' : 'train.average2.title'),
+        wait: 2 * TURN,
+        say: way === 1 ? say(`train.average.say${show.total === 1 ? '.one' : ''}`) : say(`train.average2.say${show.one ? '.one' : ''}`),
+        body: (
+          <>
+            <p className={css.note}>We walked through question {g + 1}. Every other question is worked out the same way, with the same numbers on the cards: nothing changes until all are added.</p>
+            <AverageGrids key={g} show={show} g={g} start={col} way={way} />
+            {/* one card's number needs both ways, so it is worked out once, after the second */}
+            {(!show.one || way === 2) && <>
+              <h2 className={css.oneByOne}>One number on its own</h2>
+              <div className={css.weightChoice}>
+                <Choose label="letter" items={show.letters.map(mark)} value={row} onChange={(r) => picks.setWeight({ set: own, row: r, col: d })} />
+                <Choose label="number" items={places(show.table(show.before, own)[0].length)} value={d} onChange={(to) => picks.setWeight({ set: own, row, col: to })} />
+              </div>
+              <Average show={show} g={g} set={own} row={row} col={d} />
+            </>}
+          </>
+        ),
+      }
+    }),
     {
       key: 'change',
       title: say('train.change.title'),
