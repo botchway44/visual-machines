@@ -437,7 +437,7 @@ export function cardTrainParts({ show, picks, open, writes }: Props): Part[] {
         body: (
           <>
             <p className={css.note}>We walked through question {g + 1}. Every other question is worked out the same way, with the same numbers on the cards: nothing changes until all are added.</p>
-            <AverageGrids key={g} show={show} g={g} start={col} way={way} />
+            <AverageGrids key={g} show={show} g={g} start={col} way={way}>
             {/* one card's number needs both ways, so it is worked out once, after the second */}
             {(!show.one || way === 2) && <>
               <h2 className={css.oneByOne}>One number on its own</h2>
@@ -447,6 +447,7 @@ export function cardTrainParts({ show, picks, open, writes }: Props): Part[] {
               </div>
               <Average show={show} g={g} set={own} row={row} col={d} />
             </>}
+            </AverageGrids>
           </>
         ),
       }
