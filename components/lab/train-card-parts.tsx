@@ -76,13 +76,15 @@ function Across({ leftTitle, left, besideTitle, beside, sign, rightTitle, right,
 }
 
 /** what was added, box by box, and what came out */
-function Sum({ terms, after }: { terms: number[]; after: ReactNode }) {
+function Sum({ terms, after, pick }: { terms: number[]; after: ReactNode
+  /** lit like the column of a table that holds the same numbers */
+  pick?: boolean }) {
   const [all, setAll] = useState(false)
   const shown = terms.length > 10 && !all ? terms.slice(0, 6) : terms
   const rest = terms.slice(shown.length)
   return (
     <p className={css.sumBoxes}>
-      {shown.map((v, i) => <span key={i}>{i > 0 && '+ '}<b>{fmt(v)}</b></span>)}
+      {shown.map((v, i) => <span key={i}>{i > 0 && '+ '}<b data-pick={pick || undefined}>{fmt(v)}</b></span>)}
       {rest.length > 0 && <span>+ <b>{fmt(rest.reduce((s, v) => s + v, 0))}</b> <button type="button" className={css.link} onClick={() => setAll(true)}>the other {rest.length} (show them)</button></span>}
       {after}
     </p>
@@ -122,9 +124,9 @@ function WayTwo({ show, g, open, say }: { show: CardShow; g: number; open: Props
           wires={upTo(width).flatMap((k) => letters.map((_, j) => ({ from: j, to: k, weight: product(j, k) })))}
           longest={2}
         />
-        <Sum terms={letters.map((_, j) => product(j, d))} after={<span>= <button type="button" onClick={() => open(show.poolBlame(g, d))}>{fmt(q.poolBlame[d])}</button> pool blame {d + 1}</span>} />
+        <Sum pick terms={letters.map((_, j) => product(j, d))} after={<span>= <button type="button" onClick={() => open(show.poolBlame(g, d))}>{fmt(q.poolBlame[d])}</button> pool blame {d + 1}</span>} />
       </section>
-      <Every show={show} title="Every letter and every pool number, added down each column" values={(j) => upTo(width).map((k) => product(j, k))} beside={(j) => `× ${fmt(q.blame[j])}`} extra={[{ name: '= pool blame', values: q.poolBlame }]} />
+      <Every show={show} title="Every letter and every pool number, added down each column" place={d} values={(j) => upTo(width).map((k) => product(j, k))} beside={(j) => `× ${fmt(q.blame[j])}`} extra={[{ name: '= pool blame', values: q.poolBlame }]} />
       <section className={css.block}>
         <h2>{join ? '2. Cut it back into the clue cards' : `2. Share it between the ${n} clue cards`}</h2>
         <p className={css.plainLead}>{say(`train.way2.${join ? 'join' : 'average'}`)}</p>
@@ -151,18 +153,21 @@ function WayTwo({ show, g, open, say }: { show: CardShow; g: number; open: Props
 }
 
 /** the same sum for every letter, under the drawing of one of them: the one drawn is lit */
-function Every({ show, title, chosen, values, beside, extra }: { show: CardShow; title: string; chosen?: number; values: (j: number) => number[]; beside?: (j: number) => string; extra?: { name: string; values: number[] }[] }) {
+function Every({ show, title, chosen, values, beside, extra, place }: { show: CardShow; title: string; chosen?: number; values: (j: number) => number[]; beside?: (j: number) => string; extra?: { name: string; values: number[] }[]
+  /** the place picked above, whose column is lit */
+  place?: number }) {
   const [all, setAll] = useState(false)
   const width = values(0).length
   const long = width > COLS + 2
-  const cols = upTo(long && !all ? COLS : width)
+  // the picked place stays in sight when the others are put away
+  const cols = long && !all ? [...upTo(COLS), ...(place !== undefined && place >= COLS ? [place] : [])] : upTo(width)
   // a long alphabet: the first few letters and the one drawn above, the others on request
   const many = show.letters.length > ROWS + 2
   const listed = upTo(show.letters.length).filter((j) => !many || all || j < ROWS || j === chosen)
   const rest = upTo(show.letters.length).filter((j) => !listed.includes(j))
   return (
     <>
-      <Numbers title={title} rows={[
+      <Numbers title={title} heads={cols.map((d) => d + 1)} pick={place === undefined ? undefined : cols.indexOf(place)} rows={[
         ...listed.map((j) => ({ name: beside ? <>{mark(show.letters[j])}<small>{beside(j)}</small></> : mark(show.letters[j]), said: `${title}, ${spoken(show.letters[j])}`, strong: j === chosen, values: cols.map((d) => values(j)[d]), format: fmt })),
         // where the columns are added, the letters not listed still count
         ...(extra && rest.length ? [{ name: `other ${rest.length} letters`, said: 'the other letters, added', faded: true, values: cols.map((d) => rest.reduce((sum, j) => sum + values(j)[d], 0)), format: fmt }] : []),
@@ -420,7 +425,7 @@ export function cardTrainParts({ show, picks, open, writes }: Props): Part[] {
         <>
           <WeightChoice show={show} picks={picks} />
           <Average show={show} g={g} set={set} row={row} col={col} />
-          <Every show={show} title={`Average blame of every ${show.setName(set)}`} chosen={row} values={(j) => show.table(show.before, set)[j].map((_, d) => show.weightBlame(set, j, d))} />
+          <Every show={show} title={`Average blame of every ${show.setName(set)}`} chosen={row} place={col} values={(j) => show.table(show.before, set)[j].map((_, d) => show.weightBlame(set, j, d))} />
         </>
       ),
     },

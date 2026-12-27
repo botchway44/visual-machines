@@ -950,3 +950,6 @@
 .sumBoxes b[data-result='true'] { border-color: var(--pg-accent); background: var(--pg-soft); color: var(--pg-accent); font-weight: 700; }
 .plainLead { max-width: 40rem; margin: 0.5rem auto 0.75rem; text-align: center; }
 .plainLead b { font-weight: 700; }
+.sheet td[data-pick] { box-shadow: inset 0 0 0 2px var(--pg-accent); }
+.sheet thead th[data-pick] { color: var(--pg-accent); font-weight: 700; }
+.sumBoxes b[data-pick] { border: 2px solid var(--pg-accent); }

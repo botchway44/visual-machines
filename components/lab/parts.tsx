@@ -26,7 +26,9 @@ export type Row = {
 }
 
 /** Rows of numbers with a name on the left and a column for every place on a card. */
-export function Numbers({ title, note, rows, from = 1, max, heads }: { title?: string; note?: ReactNode; rows: Row[]; from?: number; max?: number; heads?: ReactNode[] }) {
+export function Numbers({ title, note, rows, from = 1, max, heads, pick }: { title?: string; note?: ReactNode; rows: Row[]; from?: number; max?: number; heads?: ReactNode[]
+  /** a column to light, counted from 0 */
+  pick?: number }) {
   if (!rows.length) return null
   const top = max ?? maxAbs(rows.map((r) => r.values))
   return (
@@ -38,7 +40,7 @@ export function Numbers({ title, note, rows, from = 1, max, heads }: { title?: s
           <thead>
             <tr>
               <th scope="col"><span className={css.srOnly}>row</span></th>
-              {rows[0].values.map((_, d) => <th key={d} scope="col">{heads?.[d] ?? from + d}</th>)}
+              {rows[0].values.map((_, d) => <th key={d} scope="col" data-pick={d === pick || undefined}>{heads?.[d] ?? from + d}</th>)}
             </tr>
           </thead>
           <tbody>
@@ -46,7 +48,7 @@ export function Numbers({ title, note, rows, from = 1, max, heads }: { title?: s
               <tr key={i} className={`${row.strong ? css.strong : ''} ${row.faded ? css.faded : ''}`} style={step(i)}>
                 <th scope="row">{typeof row.name === 'string' && row.name.length > 8 ? <span className={css.longName}>{row.name}</span> : row.name}</th>
                 {row.values.map((v, d) => (
-                  <td key={d} style={{ background: heat(v, top) }}>
+                  <td key={d} data-pick={d === pick || undefined} style={{ background: heat(v, top) }}>
                     <Num value={v} text={row.format?.(v)} label={`${row.said}, number ${from + d}: ${row.format?.(v) ?? num(v)}`} open={row.open && (() => row.open!(d))} />
                   </td>
                 ))}
