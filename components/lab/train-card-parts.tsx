@@ -11,8 +11,9 @@ import { wording } from '@/lib/wording'
 import defaults from '@/lib/wording/cards.json'
 import { Multiply, poolGroups, sweepMs } from './multiply'
 import { ScoreFan } from './score-fan'
+import { AverageLayouts } from './average-step'
 import { Product } from './product'
-import { AgainSteps, AverageStep, ChangeSteps, WayTwoSteps } from './steps'
+import { AgainSteps, ChangeSteps, WayTwoSteps } from './steps'
 import { Numbers, Shares } from './parts'
 import { Wires } from './stage'
 import { CalcView, Choose, Each, places, Small, TURN } from './train-bits'
@@ -268,7 +269,7 @@ export function cardTrainParts({ show, picks, open, writes }: Props): Part[] {
       body: (
         <>
           {!show.one && <div className={css.weightChoice}><Choose label="cards" items={show.sets.map((s) => show.setName(s))} value={show.sets.indexOf(set)} onChange={(i) => picks.setWeight({ set: show.sets[i], row, col: 0 })} /></div>}
-          <AverageStep key={set} show={show} g={g} set={set} blameStep={say('train.blame.title')} from={say(set === 'answer' && !show.one ? `train.way1.title` : `train.way2.title${show.one ? '.one' : ''}`)} />
+          <AverageLayouts key={set} show={show} g={g} set={set} blameStep={say('train.blame.title')} from={say(set === 'answer' && !show.one ? `train.way1.title` : `train.way2.title${show.one ? '.one' : ''}`)} />
         </>
       ),
     },
@@ -300,7 +301,16 @@ export function cardTrainParts({ show, picks, open, writes }: Props): Part[] {
       ),
     },
   ]
-  return many > 1 ? parts.map((p) => (ofOne.includes(p.key) ? { ...p, body: <>{which}{p.body}</> } : p)) : parts
+  const inLoop = ['cards', 'scores', 'shares', 'loss', 'letter-blame', 'way1', 'way2']
+  const strip = (key: string) => (
+    <p className={css.loop} aria-label="Where we are in the round">
+      <span data-on={inLoop.includes(key) || undefined}>for each question: guess → loss → blame</span> → <span data-on={key === 'average' || undefined}>average</span> → <span data-on={key === 'change' || undefined}>change</span>
+    </p>
+  )
+  return parts.map((p) => {
+    if (p.key === 'question' || p.key === 'again') return many > 1 && ofOne.includes(p.key) ? { ...p, body: <>{which}{p.body}</> } : p
+    return { ...p, body: <>{strip(p.key)}{many > 1 && ofOne.includes(p.key) && which}{p.body}</> }
+  })
 }
 
 /** the loss of one question with the new weights */

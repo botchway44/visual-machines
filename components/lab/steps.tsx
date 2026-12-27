@@ -18,7 +18,7 @@ type Box = { sum?: ReactNode; value: ReactNode; out?: boolean }
 /** the place pointed at, which lights in every grid that has it: a row, a column, or one box */
 type At = { j?: number; d?: number } | undefined
 
-export function Matrix({ name, from, rows, cols, cell, at, point, foot }: {
+export function Matrix({ name, from, rows, cols, cell, at, point, pick, foot }: {
   name: ReactNode
   from?: string
   /** the row's own number, for lighting it, and its name */
@@ -27,6 +27,8 @@ export function Matrix({ name, from, rows, cols, cell, at, point, foot }: {
   cell: (row: number, col: number) => Box
   at?: At
   point?: (at: At) => void
+  /** a click only, where pointing must not move anything */
+  pick?: (at: At) => void
   /** a row under the others: what the columns add up to */
   foot?: { label: ReactNode; cell: (col: number) => Box }
 }) {
@@ -42,7 +44,7 @@ export function Matrix({ name, from, rows, cols, cell, at, point, foot }: {
             <th scope="row">{r.label}</th>
             {cols.map((c, k) => {
               const b = cell(i, k)
-              return <td key={k} className={b.out ? css.gridResult : undefined} data-over={lit(r.j, c.d) || undefined} onMouseEnter={() => point?.({ j: r.j, d: c.d })} onClick={() => point?.({ j: r.j, d: c.d })} onMouseLeave={() => point?.(undefined)}>{box(b)}</td>
+              return <td key={k} className={b.out ? css.gridResult : undefined} data-over={lit(r.j, c.d) || undefined} onMouseEnter={() => point?.({ j: r.j, d: c.d })} onClick={() => (pick ?? point)?.({ j: r.j, d: c.d })} onMouseLeave={() => point?.(undefined)}>{box(b)}</td>
             })}
           </tr>
         ))}
