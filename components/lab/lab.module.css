@@ -959,4 +959,4 @@
 .root [data-term][data-dim] { opacity: 0.22 !important; }
 .root path[data-term][data-dim] { opacity: 0.04 !important; }
 .root path[data-term][data-on] { opacity: 1 !important; }
-.root .wireNode[data-on] .dial, .root .sumBoxes b[data-on], .root .sheet td[data-on], .root .long td[data-on] { outline: 2px solid var(--pg-accent); outline-offset: -2px; }
+.root .wireNode[data-on] .dial, .root .sumBoxes b[data-on], .root .sheet td[data-on], .root .long td[data-on], .root li[data-term][data-on] { outline: 2px solid var(--pg-accent); outline-offset: -2px; }

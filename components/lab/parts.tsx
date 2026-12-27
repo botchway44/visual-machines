@@ -24,6 +24,8 @@ export type Row = {
   format?: (v: number) => string
   /** the multiplication this row's lit cell belongs to */
   term?: string
+  /** this row's cells are one multiplication each, column by column, of this group */
+  along?: string
   /** opens the calculation of number d */
   open?: (d: number) => void
 }
@@ -56,7 +58,7 @@ export function Numbers({ title, note, rows, from = 1, max, heads, pick, termCol
               <tr key={i} className={`${row.strong ? css.strong : ''} ${row.faded ? css.faded : ''}`} style={step(i)}>
                 <th scope="row" data-term={row.term}>{typeof row.name === 'string' && row.name.length > 8 ? <span className={css.longName}>{row.name}</span> : row.name}</th>
                 {row.values.map((v, d) => (
-                  <td key={d} data-term={termCol ? `${termCol}:${d}` : d === lit ? row.term : undefined} data-pick={d === lit || undefined} style={{ background: heat(v, top) }}>
+                  <td key={d} data-term={row.along ? `${row.along}:${d}` : termCol ? `${termCol}:${d}` : d === lit ? row.term : undefined} data-pick={d === lit || undefined} style={{ background: heat(v, top) }}>
                     <Num value={v} text={row.format?.(v)} label={`${row.said}, number ${from + d}: ${row.format?.(v) ?? num(v)}`} open={row.open && (() => row.open!(d))} />
                   </td>
                 ))}

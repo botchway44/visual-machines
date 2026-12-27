@@ -3,7 +3,7 @@
 // The pieces the training walk-through is drawn with: a sum written out one term at a time, a row of choices,
 // and a few small tables.
 
-import { ReactNode, useContext, useEffect, useRef, useState } from 'react'
+import { ReactNode, useContext, useEffect, useId, useRef, useState } from 'react'
 import { br, Calc, fmt } from '@/lib/train-show'
 import { maxAbs } from '@/lib/util'
 import { Numbers } from './parts'
@@ -19,6 +19,8 @@ export function CalcView({ calc, quiet }: { calc: Calc; quiet?: boolean }) {
   const [speed] = useContext(SpeedContext)
   const { mode } = useContext(PlayContext)
   const [all, setAll] = useState(false)
+  // each line of the sum is one term: pointing at it, or clicking it, sets it apart from the others
+  const group = useId()
   const terms = calc.terms ?? []
   const listed = all || terms.length <= SHORT + 2 ? terms : terms.slice(0, SHORT)
   const rest = terms.slice(listed.length)
@@ -50,7 +52,7 @@ export function CalcView({ calc, quiet }: { calc: Calc; quiet?: boolean }) {
       {lines > 0 && (
         <ul>
           {listed.map((t, i) => (
-            <li key={i} data-in={i < shown}>
+            <li key={i} data-in={i < shown} data-term={`${group}:${i}`}>
               <span>{t.name}</span>
               <b>{t.b === undefined ? fmt(t.a) : <>{br(t.a)} × {br(t.b)} = {fmt(product(t))}</>}</b>
             </li>

@@ -155,7 +155,7 @@ function WayTwo({ show, g, open, say }: { show: CardShow; g: number; open: Props
 }
 
 /** the same sum for every letter, under the drawing of one of them: the one drawn is lit */
-function Every({ show, title, chosen, values, beside, extra, place, trace }: { trace?: string; show: CardShow; title: string; chosen?: number; values: (j: number) => number[]; beside?: (j: number) => string; extra?: { name: string; values: number[] }[]
+function Every({ show, title, chosen, values, beside, extra, place, trace, along }: { trace?: string; along?: string; show: CardShow; title: string; chosen?: number; values: (j: number) => number[]; beside?: (j: number) => string; extra?: { name: string; values: number[] }[]
   /** the place picked above, whose column is lit */
   place?: number }) {
   const [all, setAll] = useState(false)
@@ -170,7 +170,7 @@ function Every({ show, title, chosen, values, beside, extra, place, trace }: { t
   return (
     <>
       <Numbers title={title} heads={cols.map((d) => d + 1)} pick={place === undefined ? undefined : cols.indexOf(place)} rows={[
-        ...listed.map((j) => ({ name: beside ? <>{mark(show.letters[j])}<small>{beside(j)}</small></> : mark(show.letters[j]), said: `${title}, ${spoken(show.letters[j])}`, strong: j === chosen, term: trace && `${trace}:${j}`, values: cols.map((d) => values(j)[d]), format: fmt })),
+        ...listed.map((j) => ({ name: beside ? <>{mark(show.letters[j])}<small>{beside(j)}</small></> : mark(show.letters[j]), said: `${title}, ${spoken(show.letters[j])}`, strong: j === chosen, term: trace && `${trace}:${j}`, along: j === chosen ? along : undefined, values: cols.map((d) => values(j)[d]), format: fmt })),
         // where the columns are added, the letters not listed still count
         ...(extra && rest.length ? [{ name: `other ${rest.length} letters`, said: 'the other letters, added', faded: true, values: cols.map((d) => rest.reduce((sum, j) => sum + values(j)[d], 0)), format: fmt }] : []),
         ...(extra ?? []).map((row) => ({ name: row.name, said: row.name, strong: true, values: cols.map((d) => row.values[d]), format: fmt })),
@@ -405,8 +405,8 @@ export function cardTrainParts({ show, picks, open, writes }: Props): Part[] {
           {(j) => (
             <div>
               <p className={css.plainLead}>The <b>pool stays the same</b>. Multiply every pool number by the <b>blame of {mark(letters[j])}</b>, and that is what the <b>card of {mark(letters[j])}</b> gets.</p>
-              <Across leftTitle="pool" left={q.pool} besideTitle={<>blame of {mark(letters[j])}</>} beside={q.pool.map(() => q.blame[j])} sign="×" rightTitle={`for card ${mark(letters[j])}`} right={q.pool.map((v) => q.blame[j] * v)} />
-              <Every show={show} title={one ? 'Blame for every card, worked out the same way' : 'Blame for every answer card, worked out the same way'} chosen={j} values={(k) => q.pool.map((v) => q.blame[k] * v)} beside={(k) => `pool × ${fmt(q.blame[k])}`} />
+              <Across trace="way1" leftTitle="pool" left={q.pool} besideTitle={<>blame of {mark(letters[j])}</>} beside={q.pool.map(() => q.blame[j])} sign="×" rightTitle={`for card ${mark(letters[j])}`} right={q.pool.map((v) => q.blame[j] * v)} />
+              <Every along="way1" show={show} title={one ? 'Blame for every card, worked out the same way' : 'Blame for every answer card, worked out the same way'} chosen={j} values={(k) => q.pool.map((v) => q.blame[k] * v)} beside={(k) => `pool × ${fmt(q.blame[k])}`} />
               <p className={css.plainLead}>These are <b>blame</b>, not the new numbers yet. The cards change two steps later: <b>new number = old number − step size × average blame</b>.</p>
             </div>
           )}
@@ -441,7 +441,7 @@ export function cardTrainParts({ show, picks, open, writes }: Props): Part[] {
         <>
           <WeightChoice show={show} picks={picks} whole />
           <Change show={show} set={set} row={row} />
-          <Every show={show} title={`Every ${show.setName(set)} after this change`} chosen={row} values={(j) => show.table(show.after, set)[j]} />
+          <Every along="change" show={show} title={`Every ${show.setName(set)} after this change`} chosen={row} values={(j) => show.table(show.after, set)[j]} />
         </>
       ),
     },
