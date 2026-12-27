@@ -29,7 +29,7 @@ export function AverageStep({ show, g }: { show: CardShow; g: number }) {
         </>}
       </p>
       <Choose label="letter" items={['all', ...show.letters.map(mark)]} value={all ? 0 : letter + 1} onChange={(i) => { setAll(i === 0); if (i) setLetter(i - 1) }} />
-      {all ? <Results show={show} /> : show.sets.map((set) => <Sum key={set} show={show} g={g} set={set} letter={letter} />)}
+      {all ? <Results show={show} /> : <div className={css.sideBySide}>{show.sets.map((set) => <Sum key={set} show={show} g={g} set={set} letter={letter} />)}</div>}
     </section>
   )
 }
@@ -72,7 +72,7 @@ function Sum({ show, g, set, letter }: { show: CardShow; g: number; set: CardSet
   const added = (ks: number[], d: number) => ks.reduce((sum, k) => sum + of(k, d), 0)
   const sum = (d: number) => added(upTo(many), d)
   return (
-    <>
+    <div>
       <div className={css.scrollX} tabIndex={0} data-scroll="" role="group" aria-label={`Average blame on the ${show.setName(set)}`}>
         <table className={css.lessonTable}>
           <caption>{show.setName(set)} of <b>{mark(show.letters[letter])}</b></caption>
@@ -88,6 +88,6 @@ function Sum({ show, g, set, letter }: { show: CardShow; g: number; set: CardSet
         </table>
       </div>
       {more}
-    </>
+    </div>
   )
 }
