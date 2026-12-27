@@ -36,7 +36,7 @@ function Layout({ show, g, set, layout }: Props & { layout: number }) {
   const asked = useShown(many, 5, 1)
   const down = useShown(show.letters.length, 6)
   const across = useShown(width, 4, 1)
-  const listed = upTo(asked.n).map((k) => (g + k) % many).sort((x, y) => x - y)
+  const listed = upTo(asked.n).map((k) => (g + k) % many)
   const others = upTo(many).filter((k) => !listed.includes(k))
   const rows = upTo(down.n).map((j) => ({ j, label: mark(show.letters[j]) }))
   const cols = upTo(across.n).map((d) => ({ d, label: d + 1 }))
@@ -55,7 +55,7 @@ function Layout({ show, g, set, layout }: Props & { layout: number }) {
       <caption>{name} of <b>{mark(show.letters[j])}</b></caption>
       <thead><tr><th scope="col" />{cols.map((c) => <th key={c.d} scope="col">number {c.d + 1}</th>)}</tr></thead>
       <tbody>
-        {listed.map((k, i) => <tr key={k}><th scope="row">{layout === 2 && (i ? '+ ' : '  ')}question {k + 1}</th>{cols.map((c) => <td key={c.d}>{fmt(of(k, j, c.d))}</td>)}</tr>)}
+        {listed.map((k, i) => <tr key={k}><th scope="row">{layout === 2 && (i ? '+ ' : '  ')}question {k + 1}{layout === 0 && <small>{i ? 'same steps' : 'the one you followed'}</small>}</th>{cols.map((c) => <td key={c.d}>{fmt(of(k, j, c.d))}</td>)}</tr>)}
         {others.length > 0 && <tr><th scope="row">{layout === 2 && '+ '}the other {others.length}</th>{cols.map((c) => <td key={c.d}>{fmt(added(others, j, c.d))}</td>)}</tr>}
         <tr className={css.sumRow}><th scope="row">sum of all {many}</th>{cols.map((c) => <td key={c.d}>{fmt(added(all, j, c.d))}</td>)}</tr>
         <tr className={css.averageRow}><th scope="row">average (sum ÷ {many})</th>{cols.map((c) => <td key={c.d}><b>{fmt(added(all, j, c.d) / many)}</b></td>)}</tr>
@@ -75,8 +75,14 @@ function Layout({ show, g, set, layout }: Props & { layout: number }) {
 
   if (layout === 0) return (
     <section className={css.block}>
+      {many === 1 ? <p className={css.said}>There is one question, so its blame is the average.</p> : (
+        <ol className={css.said}>
+          <li>You followed <b>question {g + 1}</b> through every step. That gave its blame for every number on every {name}.</li>
+          <li><b>{many === 2 ? `Question ${listed[1] + 1}` : `The other ${many - 1} questions`}</b> {many === 2 ? 'goes' : 'go'} through the same steps, each on its own, with the same cards.</li>
+          <li>Now <b>sum</b> the {many} results, and <b>divide by {many}</b>.</li>
+        </ol>
+      )}
       {filters}
-      {source}
       <div className={css.lessonCards}>{rows.map((r) => table(r.j))}</div>
     </section>
   )
