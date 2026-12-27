@@ -362,7 +362,7 @@ export function tokenTrainParts({ show, picks, open, writes }: Props): Part[] {
           <Numbers title="Blame of the final list" rows={one(blame.final, 'blame of the final list', (p, d) => show.finalBlame(e, p, d))} />
           <Each key={`${e} ${i}`} label={`answer card of`} items={tokenNames} start={y}>
             {(j) => (
-              <Times key={j} name="final list" values={last} by={blame.letters[i]![j]} byName={<>blame of {tokenNames[j]}</>} result={<>for card {tokenNames[j]}</>} said="blame on the answer card" open={(d) => open(show.answerPart(e, i, j, d))} />
+              <Times name="final list" values={last} by={blame.letters[i]![j]} byName={<>blame of {tokenNames[j]}</>} result={<>for card {tokenNames[j]}</>} said="blame on the answer card" open={(d) => open(show.answerPart(e, i, j, d))} />
             )}
           </Each>
           {model.lastNorm && (

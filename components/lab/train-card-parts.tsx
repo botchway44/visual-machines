@@ -394,10 +394,11 @@ export function cardTrainParts({ show, picks, open, writes }: Props): Part[] {
       body: (
         <Each label="letter" items={ofLetters} start={q.y}>
           {(j) => (
-            <div key={j}>
+            <div>
               <p className={css.plainLead}>The <b>pool stays the same</b>. Multiply every pool number by the <b>blame of {mark(letters[j])}</b>, and that is what the <b>card of {mark(letters[j])}</b> gets.</p>
               <Across leftTitle="pool" left={q.pool} besideTitle={<>blame of {mark(letters[j])}</>} beside={q.pool.map(() => q.blame[j])} sign="×" rightTitle={`for card ${mark(letters[j])}`} right={q.pool.map((v) => q.blame[j] * v)} />
-              <Every show={show} title={one ? 'Every card, worked out the same way' : 'Every answer card, worked out the same way'} chosen={j} values={(k) => q.pool.map((v) => q.blame[k] * v)} beside={(k) => `pool × ${fmt(q.blame[k])}`} />
+              <Every show={show} title={one ? 'Blame for every card, worked out the same way' : 'Blame for every answer card, worked out the same way'} chosen={j} values={(k) => q.pool.map((v) => q.blame[k] * v)} beside={(k) => `pool × ${fmt(q.blame[k])}`} />
+              <p className={css.plainLead}>These are <b>blame</b>, not the new numbers yet. The cards change two steps later: <b>new number = old number − step size × average blame</b>.</p>
             </div>
           )}
         </Each>
