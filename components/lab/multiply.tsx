@@ -62,7 +62,7 @@ function Pairs({ p, j, shown }: { p: Props; j: number; shown: number }) {
   const cardMax = maxAbs(p.cards)
   const places = p.pool.map((_, d) => d)
   const starts = new Set(p.groups.map((g) => g.from))
-  const cell = (d: number) => ({ 'data-edge': d > 0 && starts.has(d), 'data-now': d === shown - 1 && shown < p.pool.length })
+  const cell = (d: number) => ({ 'data-term': `mul:${d}`, 'data-edge': d > 0 && starts.has(d), 'data-now': d === shown - 1 && shown < p.pool.length })
   const box = useRef<HTMLDivElement>(null)
   useEffect(() => {
     const el = box.current!
@@ -308,7 +308,7 @@ export function Multiply(p: Props) {
             </div>
           )}
           <p className={css.mulGuess}>
-            The prediction is <b>{show(p.tokens[p.guess])}</b>, with {percent(p.shares[p.guess])}.
+            The guess is <b>{show(p.tokens[p.guess])}</b>, with {percent(p.shares[p.guess])}.
           </p>
         </>
       )}

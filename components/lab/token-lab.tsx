@@ -14,6 +14,7 @@ import { MachinePicker, Setup } from './setup'
 import { TrainWalk } from './train-walk'
 import { Editor } from './stage'
 import { missingLetters, Shell, Start, Walk } from './walk'
+import { readPlace } from '@/lib/place'
 import { forwardTokens, idOf, readClue, traceTokens } from '@/lib/tokens'
 import type { Model, TokenModel } from '@/lib/types'
 import { useDebugger } from './use-debugger'
@@ -71,6 +72,7 @@ export function TokenLab({ initial, onCards, shell, lesson, onLesson }: Props) {
         setBase(found)
         setText(t === null ? found.start : tidy(found, t.slice(0, 300)))
       }
+      if (readPlace()?.id === (found ?? model).id) setRoom(true)
     }
     setReady(true)
   }, [])

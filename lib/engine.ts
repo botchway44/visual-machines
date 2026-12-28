@@ -128,7 +128,7 @@ function run(model: Model, ids: number[]) {
 }
 
 /** -ln(share of y), still correct when the share is too small to store. */
-function lossOf(r: ReturnType<typeof run>, y: number): number {
+export function lossOf(r: Pick<ReturnType<typeof run>, 'shares' | 'scores' | 'total' | 'top'>, y: number): number {
   return r.shares[y] > 1e-300 ? -Math.log(r.shares[y]) : Math.log(r.total) + r.top - r.scores[y]
 }
 
@@ -180,26 +180,12 @@ export function evaluate(model: Model): Measure {
 const zeros = (rows: number, cols: number) =>
   Array.from({ length: rows }, () => Array.from({ length: cols }, () => 0))
 
-/** What one practice question (one clue, with everything that followed it) asks of the weights. */
-export type QuestionBlame = {
-  clue: string
-  ids: number[]
-  /** how often each letter followed this clue */
-  want: number[]
-  times: number
-  pool: number[]
-  scores: number[]
-  shares: number[]
-  guess: number
-  loss: number
-  /** share × times − want, for every letter */
-  blame: number[]
-  poolBlame: number[]
-}
+/** The guess for one clue of the practice. Questions with the same clue get the same guess. */
+export type ClueGuess = { clue: string } & ReturnType<typeof run>
 
 /** The blame of a whole round, not yet divided by the number of questions. Nothing is changed.
- *  With `keep`, what every question did is kept too, so that it can be shown. */
-export function cardBlame(model: Model, keep?: QuestionBlame[]) {
+ *  With `keep`, the guess for every clue is kept too, so that it can be shown. */
+export function cardBlame(model: Model, keep?: ClueGuess[]) {
   const letters = model.alphabet.length
   const size = model.clue[0].length
   const answers = answerCards(model)
@@ -213,15 +199,12 @@ export function cardBlame(model: Model, keep?: QuestionBlame[]) {
   groupQuestions(model).forEach((g) => {
     const r = run(model, idsOf(model, g.clue))
     let n = 0
-    let own = 0
     const want = Array.from({ length: letters }, () => 0)
     g.answers.forEach((y, k) => {
       const times = g.counts[k]
-      const lost = times * lossOf(r, y)
       n += times
       want[y] = times
-      own += lost
-      loss += lost
+      loss += times * lossOf(r, y)
       if (y === r.guess) right += times
     })
     total += n
@@ -235,7 +218,7 @@ export function cardBlame(model: Model, keep?: QuestionBlame[]) {
       for (let d = 0; d < size; d++)
         clueBlame[id][d] += model.pooling === 'join' ? poolBlame[p * size + d] : poolBlame[d] / r.ids.length
     })
-    keep?.push({ clue: g.clue, ids: r.ids, want, times: n, pool: r.pool, scores: r.scores, shares: r.shares, guess: r.guess, loss: own, blame, poolBlame })
+    keep?.push({ clue: g.clue, ...r })
   })
 
   if (!total) throw new Error('There is nothing to practise on: the model needs text or questions.')
@@ -397,6 +380,10 @@ function pattern(a: string, b: string, width: number): string {
 
 // ---------- the explained trace ----------
 
+const BLAME_RULE = '\\begin{aligned} \\text{blame} = {} & \\text{share it got} \\\\ {} - {} & \\text{share it should have got} \\end{aligned}'
+
+const CHANGE_RULE = '\\text{new} = \\text{old} - \\text{step size} \\times \\text{blame}'
+
 function words(model: Model) {
   const abc = model.alphabet
   const one = !model.answer
@@ -432,13 +419,13 @@ function updateSteps(model: Model, clueBlame: number[][], answerBlame: number[][
     return {
       id, phase: 'update', title, letter: j,
       explain: say('calc.change.explain'),
-      formula: '\\text{new} = \\text{old} - \\text{step size} \\times \\text{blame}',
+      formula: CHANGE_RULE,
       result: numbered(next),
       refs: [{ table, row: j, cols: range(old.length) }],
       children: next.map((value, d): Step => ({
         id: `${id}/${d}`, phase: 'update', title: say('calc.change-number.title', { title, number: d + 1 }),
         explain: say(`calc.change-number.explain.${b[d] > 0 ? 'down' : b[d] < 0 ? 'up' : 'stay'}`),
-        formula: '\\text{new} = \\text{old} - \\text{step size} \\times \\text{blame}',
+        formula: CHANGE_RULE,
         numbers: `${br(old[d])} - ${num(step)} \\times ${br(b[d])} = ${num(value)}`,
         result: [{ label: `number ${d + 1}`, value }], letter: j,
         refs: [{ table, row: j, cols: [d] }, { table: 'blame', row: j, cols: [d] }],
@@ -705,12 +692,12 @@ function build(model: Model, typed: string, answer?: string) {
     {
       id: 'blame/letters', phase: 'blame', title: say('calc.blame-letters.title'),
       explain: say('calc.blame-letters.explain'),
-      formula: '\\text{blame} = \\text{share} - \\text{should have}',
+      formula: BLAME_RULE,
       result: perLetter(blame),
       children: [summary('blame/letter/all', 'blame', 'blame-letters-all', perLetter(blame))].concat(order.map((j): Step => ({
         id: `blame/letter/${key(j)}`, phase: 'blame', title: say('calc.blame-letter.title', { letter: name(j) }),
         explain: say(`calc.blame-letter.explain.${j === y ? 'right' : 'wrong'}`, { letter: name(j) }),
-        formula: '\\text{blame} = \\text{share} - \\text{should have}',
+        formula: BLAME_RULE,
         numbers: `${num(r.shares[j])} - ${j === y ? 1 : 0} = ${num(blame[j])}`,
         result: [{ label: name(j), value: blame[j] }], letter: j,
         refs: [{ table: 'share', row: j }, { table: 'blame', row: j }],
@@ -816,7 +803,7 @@ function trace(model: Model, clue: string, answer?: string): Step[] {
   return t.steps.concat({
     id: 'update', phase: 'update', title: say('calc.update.title'),
     explain: say('calc.update.explain'),
-    formula: '\\text{new} = \\text{old} - \\text{step size} \\times \\text{blame}',
+    formula: CHANGE_RULE,
     numbers: `\\text{step size} = ${num(model.step)}`,
     children: updates,
   })

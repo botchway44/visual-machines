@@ -3,9 +3,10 @@
 // The moving pictures of the walk-through. Everything here can be touched, and everything
 // follows the numbers at once. The styles switch the movement off for people who ask for less.
 
-import { CSSProperties, PointerEvent, ReactNode, useEffect, useRef, useState, createContext } from 'react'
+import { CSSProperties, PointerEvent, ReactNode, useEffect, useRef, useState, createContext, useId } from 'react'
 import { heat, maxAbs, num, percent, pickAt, show, spoken } from '@/lib/util'
 import { AllCards } from './all-cards'
+import { useMore } from './more'
 import css from './lab.module.css'
 
 /** Delays one item of an entrance, so things arrive one after another. */
@@ -178,7 +179,7 @@ const own = (i: number) => `hsl(${(212 + i * 137.5) % 360} 68% 60%)`
 
 /** Two columns of boxes and the lines between them. A thick, strongly coloured line is a big number; blue or grey is its sign.
  *  Point at a box to see only its lines. */
-export function Wires({ left, right, wires, leftTitle, rightTitle, beside: second, besideTitle, focus, byRow, longest }: {
+export function Wires({ left, right, wires, leftTitle, rightTitle, beside: second, besideTitle, focus, byRow, longest, trace }: {
   left: Node[]
   right: Node[]
   wires: Wire[]
@@ -194,7 +195,14 @@ export function Wires({ left, right, wires, leftTitle, rightTitle, beside: secon
   byRow?: boolean
   /** letters in the longest name the right side can come to show, so that the columns stay where they are */
   longest?: number
+  /** joins these rows with the sum boxes and table that hold the same multiplications */
+  trace?: string
 }) {
+  const id = useId()
+  const group = trace ?? id
+  // a row is one multiplication when two numbers stand side by side, or when its line runs straight across
+  const straight = wires.every((w) => w.from === w.to)
+  const term = (i: number | string) => (second || straight ? `${group}:${i}` : undefined)
   const box = useRef<HTMLDivElement>(null)
   const [width, setWidth] = useState(0)
   const [hot, setHot] = useState<{ side: 'from' | 'to'; i: number } | null>(null)
@@ -205,9 +213,8 @@ export function Wires({ left, right, wires, leftTitle, rightTitle, beside: secon
     return () => see.disconnect()
   }, [])
 
-  const [all, setAll] = useState(false)
-  const limit = all ? Infinity : 16
   const long = Math.max(left.length, right.length)
+  const [limit, more] = useMore(long, 16, 16, 'rows', 0)
   const lefts = left.slice(0, limit)
   const rights = right.slice(0, limit)
   const rows = Math.max(lefts.length, rights.length)
@@ -230,6 +237,7 @@ export function Wires({ left, right, wires, leftTitle, rightTitle, beside: secon
         {list.map((n, i) => (
           <div
             key={i}
+            data-term={side === 'from' || straight ? term(i) : undefined}
             className={`${css.wireNode} ${hot?.side === side && hot.i === i ? css.hot : ''} ${side === 'to' && focus === i ? css.focused : ''}`}
             style={{ top: y(list.length, i) - (gap - 4) / 2, height: gap - 4, ...step(i) }}
             onPointerEnter={() => setHot({ side, i })}
@@ -255,19 +263,12 @@ export function Wires({ left, right, wires, leftTitle, rightTitle, beside: secon
 
   return (
     <div className={`${css.wires} ${beside ? css.paired : ''}`}>
-      {beside ? (
-        // each heading sits over its own column of boxes
-        <div className={css.wireTitles}>
-          <span className={css.wireHead} style={{ width: node }}><span>{leftTitle}</span></span>
-          <span className={css.wireHead} style={{ width: extra }}><span>{besideTitle}</span></span>
-          <span className={`${css.wireHead} ${css.wireHeadEnd}`} style={{ width: end }}><span>{rightTitle}</span></span>
-        </div>
-      ) : (
-        <div className={css.wireTitles}>
-          <span>{leftTitle}</span>
-          <span>{rightTitle}</span>
-        </div>
-      )}
+      {/* each heading sits over its own column of boxes */}
+      <div className={css.wireTitles}>
+        <span className={css.wireHead} style={{ width: node }}><span>{leftTitle}</span></span>
+        {beside && <span className={css.wireHead} style={{ width: extra }}><span>{besideTitle}</span></span>}
+        <span className={`${css.wireHead} ${css.wireHeadEnd}`} style={{ width: end }}><span>{rightTitle}</span></span>
+      </div>
       <div className={css.wireBox} ref={box}>
         {column(lefts, 'from')}
         {beside && column(beside.slice(0, limit), 'from', extra)}
@@ -280,6 +281,7 @@ export function Wires({ left, right, wires, leftTitle, rightTitle, beside: secon
             return (
               <path
                 key={i}
+                data-term={term(straight || focus === undefined || w.to === focus ? w.from : 'x')}
                 d={`M 0 ${a} C ${span / 2} ${a}, ${span / 2} ${b}, ${span} ${b}`}
                 className={`${css.line} ${w.weight < 0 ? css.lineNeg : css.linePos}`}
                 
@@ -290,11 +292,7 @@ export function Wires({ left, right, wires, leftTitle, rightTitle, beside: secon
         </svg>
         {column(rights, 'to')}
       </div>
-      {long > 16 && (
-        <div className={css.actions}>
-          <button type="button" className={css.btn} aria-expanded={all} onClick={() => setAll(!all)}>{all ? 'Show the first 16 rows' : `Show all ${long} rows`}</button>
-        </div>
-      )}
+      {more}
       <p className={css.note} aria-live="polite">
         {said ?? `${byRow ? 'Each row on the left has its own colour. A thick, strong line is a big number.' : 'Thick, strong line: a big number. Grey line: below zero.'} Point at a box, or tap it, to see only its lines.`}
       </p>

@@ -4,7 +4,7 @@
 // practises on and for how long. The sums and a small drawing follow every choice.
 
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Choices, firstWords, isSlow, practiceText, ROUNDS, newMachine, sizesOf, SIZES, stepOf, TEXT, textProblem, WINDOWS } from '@/lib/new-machine'
+import { Choices, firstWords, isSlow, practiceText, ROUNDS, MOST_ROUNDS, newMachine, sizesOf, SIZES, stepOf, TEXT, textProblem, WINDOWS } from '@/lib/new-machine'
 import { show } from '@/lib/util'
 import { ArchitectureDiagram } from './diagram'
 import { useLibrary } from './library-context'
@@ -27,6 +27,25 @@ function Pick({ label, items, value, onChange }: { label: string; items: number[
   return (
     <div className={css.makePick} role="group" aria-label={label}>
       {items.map((n) => <button key={n} type="button" aria-pressed={n === value} onClick={() => onChange(n)}>{many(n)}</button>)}
+    </div>
+  )
+}
+
+/** any number of rounds, a step at a time or typed; the usual numbers are the buttons above it */
+function Rounds({ value, onChange }: { value: number; onChange: (n: number) => void }) {
+  const [typed, setTyped] = useState<string | null>(null)
+  const set = (n: number) => { setTyped(null); onChange(Math.max(1, Math.min(MOST_ROUNDS, Math.round(n)))) }
+  const take = () => {
+    const n = Number((typed ?? '').replace(/[,\s]/g, ''))
+    if (typed?.trim() && Number.isFinite(n)) set(n)
+    else setTyped(null)
+  }
+  return (
+    <div className={css.makeStep}>
+      <button type="button" aria-label="One round fewer" disabled={value <= 1} onClick={() => set(value - 1)}>−</button>
+      <input type="text" inputMode="numeric" aria-label="Number of rounds" value={typed ?? many(value)} onFocus={(e) => e.target.select()} onChange={(e) => setTyped(e.target.value)} onBlur={take} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); take() } }} />
+      <button type="button" aria-label="One round more" disabled={value >= MOST_ROUNDS} onClick={() => set(value + 1)}>+</button>
+      <span>{value === 1 ? 'round' : 'rounds'}</span>
     </div>
   )
 }
@@ -55,8 +74,8 @@ export function NewTraining({ draft, onDraft, onStart, onBack }: { draft: Draft;
   const own = useMemo(() => practiceText(draft.own), [draft.own])
   const given = draft.practice === null ? undefined : practice[draft.practice]
   const text = given?.text ?? own.text
-  const problem = given ? null : textProblem(text)
   const { window, size, rounds } = draft
+  const problem = given ? null : textProblem(text, window)
   const choices: Choices = { window, size, rounds, text, order: given?.order, own: !given }
   const sizes = sizesOf(choices)
   const step = stepOf(choices)
@@ -93,15 +112,15 @@ export function NewTraining({ draft, onDraft, onStart, onBack }: { draft: Draft;
               <section>
                 <h2>1. How many letters it reads</h2>
                 <Pick label="How many letters it reads" items={WINDOWS} value={window} onChange={(n) => set({ window: n })} />
-                <p className={css.note}>It reads {reads} to guess the next one. This is its context window.</p>
+                <p className={css.note}>It reads {reads} to guess the next one. These letters are the clue, and {window} is its context window.</p>
               </section>
               <section>
                 <h2>2. How many numbers on a clue card</h2>
                 <Pick label="How many numbers on a clue card" items={SIZES} value={size} onChange={(n) => set({ size: n })} />
-                <p className={css.note}>Every letter it knows gets one clue card with {size} numbers on it. More numbers let it learn more, and make every round slower.</p>
+                <p className={css.note}>Every letter it knows gets one clue card (embedding) with {size} numbers on it. More numbers let it learn more, and make every round slower.</p>
               </section>
               <section>
-                <h2>3. What it practises on</h2>
+                <h2>3. What it practises on (training data)</h2>
                 <div className={css.makePick} role="group" aria-label="What it practises on">
                   {practice.map((p, i) => <button key={p.name} type="button" aria-pressed={draft.practice === i} onClick={() => set({ practice: i })}>{p.name}</button>)}
                   <button type="button" aria-pressed={!given} onClick={() => set({ practice: null })}>My own text</button>
@@ -125,14 +144,15 @@ export function NewTraining({ draft, onDraft, onStart, onBack }: { draft: Draft;
                   </>
                 )}
                 <p className={problem && draft.own ? css.warn : css.note} role="status">
-                  {problem ?? `It has ${many(text.length)} characters, so a round has ${many(text.length)} − ${window} = ${count(sizes.questions, 'practice question')}. ${sizes.letters} of the characters are different (a space counts too), so the machine gets ${sizes.letters} clue cards and ${sizes.letters} answer cards.`}
+                  {problem ?? `It has ${many(text.length)} characters, so a round has ${many(text.length)} − ${window} = ${count(sizes.questions, 'practice question')} (training examples). ${sizes.letters} of the characters are different (a space counts too): its vocabulary. So the machine gets ${sizes.letters} clue cards and ${sizes.letters} answer cards.`}
                 </p>
               </section>
               <section>
                 <h2>4. How many rounds</h2>
-                <Pick label="How many rounds" items={ROUNDS} value={rounds} onChange={(n) => set({ rounds: n })} />
+                <Pick label="Usual numbers of rounds" items={ROUNDS} value={rounds} onChange={(n) => set({ rounds: n })} />
+                <Rounds value={rounds} onChange={(n) => set({ rounds: n })} />
                 <p className={css.note}>
-                  In one round it reads all its practice, then changes every number a little. You can go to any round, or jump to the end.
+                  In one round (epoch) it answers all its practice questions, and then changes every number once, a little. You can go to any round, or jump to the end.
                   {!problem && isSlow(choices) && ' This is a large machine with many rounds, so jumping to the end takes a while. The screen says how long is left.'}
                 </p>
               </section>
@@ -151,21 +171,21 @@ export function NewTraining({ draft, onDraft, onStart, onBack }: { draft: Draft;
                 </div>
               )}
               <p className={css.makeSum}>
-                <span>Numbers on an answer card</span>
+                <span>Numbers on an answer card (output embedding)</span>
                 <b>{window} × {size} = {sizes.answer}</b>
               </p>
               {!problem && (
                 <>
                   <p className={css.makeSum}><span>All clue cards</span><b>{sizes.letters} × {size} = {many(sizes.clueTotal)}</b></p>
                   <p className={css.makeSum}><span>All answer cards</span><b>{sizes.letters} × {sizes.answer} = {many(sizes.answerTotal)}</b></p>
-                  <p className={`${css.makeSum} ${css.makeTotal}`}><span>Numbers it will learn</span><b>{many(sizes.clueTotal)} + {many(sizes.answerTotal)} = {many(sizes.total)}</b></p>
+                  <p className={`${css.makeSum} ${css.makeTotal}`}><span>Numbers it will learn (parameters)</span><b>{many(sizes.clueTotal)} + {many(sizes.answerTotal)} = {many(sizes.total)}</b></p>
                 </>
               )}
               <p className={css.note}>
                 {same
                   ? `These are the sizes of ${like.name}.`
                   : `${like.name} reads ${like.context} letters, with ${likeSize} numbers on a clue card. Yours works the same way, with other sizes.`}
-                {step !== like.step && ` In every round it changes its numbers by smaller steps (step size ${step}, not ${like.step}). With big steps the numbers can grow too large.`}
+                {step !== like.step && ` In every round it changes its numbers by smaller steps (step size, or learning rate: ${step}, not ${like.step}). With big steps the numbers can grow too large.`}
               </p>
               <button type="submit" className={`${css.primary} ${css.makeGo}`} disabled={!!problem}>Start training</button>
               <p className={css.note}>{problem ? 'It needs a text to practise on first.' : `All ${many(sizes.total)} numbers start random, so at first its guesses are random. When it has learned, press the arrow at the top to go back, and type “${show(firstWords(text).trim())}” to try it.`}</p>

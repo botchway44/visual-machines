@@ -22,7 +22,7 @@ The arrow at the top goes back with nothing changed.
 
 - The size of the **answer card** is not a choice. The clue cards are put side by side, so it is window × numbers on a clue card: 4 × 8 = 32.
 - The sum of **all numbers** is written out: 24 × 8 = 192, 24 × 32 = 768, 192 + 768 = 960.
-- **Their own text** is 30 to 1,500 characters with at most 32 different ones. Capitals become small letters and emoji are left out. The screen says what was left out. The text stays in the browser.
+- **Their own text** is one character more than it reads, up to 1,500, with at most 32 different ones. Capitals become small letters and emoji are left out. The screen says what was left out. The text stays in the browser.
 - With these limits the largest machine (8 letters, 16 numbers, a full text) works out 1,000 rounds in about a minute or less, and one round at once.
 - **The step size** is that of Sankofa-8 (1.5) for all the given texts, at every size. The learner's own text takes 1 with up to 4 letters, and 0.5 above that. With very repetitive text 1.5 made the numbers grow without end, even at Sankofa-8's own sizes. The screen says when the step is smaller.
 - The screen says that these are **tiny teaching models**, not real ones.

@@ -13,7 +13,8 @@ const PHASES: Record<Step['phase'], { name: string; usual: string }> = {
   cards: { name: 'Cards', usual: 'embeddings' },
   look: { name: 'Look', usual: 'attention' },
   think: { name: 'Think', usual: 'feed-forward step' },
-  pool: { name: 'Pool', usual: 'context vector' },
+  // averaged or joined embeddings: the step's own words say which
+  pool: { name: 'Pool', usual: '' },
   scores: { name: 'Scores', usual: 'logits' },
   shares: { name: 'Shares', usual: 'softmax' },
   guess: { name: 'Guess', usual: 'argmax' },
@@ -182,7 +183,7 @@ export function Debugger(p: Props) {
           <p className={css.srOnly} aria-live="polite">{step.title}</p>
           <div id="pg-step" className={css.stepCard} tabIndex={0} role="group" aria-label="Current step">
             <h3>
-              {step.title} <small>{PHASES[step.phase].usual}</small>
+              {step.title} {PHASES[step.phase].usual && <small>{PHASES[step.phase].usual}</small>}
             </h3>
             <p>{step.explain}</p>
             {step.formula && (

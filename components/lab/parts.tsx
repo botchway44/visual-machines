@@ -5,9 +5,14 @@
 import { ReactNode, useState } from 'react'
 import { Count, Ruler, step } from './stage'
 import { heat, maxAbs, num, percent, pickAt, show, spoken } from '@/lib/util'
+import { useLit } from './linked'
+import { useMore } from './more'
 import css from './lab.module.css'
 
 export { step }
+
+/** After a rebuild, a page that was left open asks for a worker file that is gone. Only a reload brings it back. */
+export const Reload = () => <button type="button" className={css.btn} onClick={() => window.location.reload()}>Reload the page</button>
 
 export type Row = {
   name: ReactNode
@@ -16,13 +21,26 @@ export type Row = {
   values: number[]
   strong?: boolean
   faded?: boolean
+  /** how its numbers are written, where not the usual way */
+  format?: (v: number) => string
+  /** the multiplication this row's lit cell belongs to */
+  term?: string
+  /** this row's cells are one multiplication each, column by column, of this group */
+  along?: string
   /** opens the calculation of number d */
   open?: (d: number) => void
 }
 
 /** Rows of numbers with a name on the left and a column for every place on a card. */
-export function Numbers({ title, note, rows, from = 1, max }: { title?: string; note?: ReactNode; rows: Row[]; from?: number; max?: number }) {
+export function Numbers({ title, note, rows, from = 1, max, heads, pick, termCol }: {
+  /** each column is one multiplication of this group */
+  termCol?: string
+ title?: string; note?: ReactNode; rows: Row[]; from?: number; max?: number; heads?: ReactNode[]
+  /** a column to light, counted from 0 */
+  pick?: number }) {
+  const picked = useLit('col', rows[0]?.values.length ?? 0)
   if (!rows.length) return null
+  const lit = pick ?? picked
   const top = max ?? maxAbs(rows.map((r) => r.values))
   return (
     <section className={css.block}>
@@ -33,16 +51,16 @@ export function Numbers({ title, note, rows, from = 1, max }: { title?: string; 
           <thead>
             <tr>
               <th scope="col"><span className={css.srOnly}>row</span></th>
-              {rows[0].values.map((_, d) => <th key={d} scope="col">{from + d}</th>)}
+              {rows[0].values.map((_, d) => <th key={d} scope="col" data-term={termCol && `${termCol}:${d}`} data-pick={d === lit || undefined}>{heads?.[d] ?? from + d}</th>)}
             </tr>
           </thead>
           <tbody>
             {rows.map((row, i) => (
               <tr key={i} className={`${row.strong ? css.strong : ''} ${row.faded ? css.faded : ''}`} style={step(i)}>
-                <th scope="row">{typeof row.name === 'string' && row.name.length > 8 ? <span className={css.longName}>{row.name}</span> : row.name}</th>
+                <th scope="row" data-term={row.term}>{typeof row.name === 'string' && row.name.length > 8 ? <span className={css.longName}>{row.name}</span> : row.name}</th>
                 {row.values.map((v, d) => (
-                  <td key={d} style={{ background: heat(v, top) }}>
-                    <Num value={v} label={`${row.said}, number ${from + d}: ${num(v)}`} open={row.open && (() => row.open!(d))} />
+                  <td key={d} data-term={row.along ? `${row.along}:${d}` : termCol ? `${termCol}:${d}` : d === lit ? row.term : undefined} data-pick={d === lit || undefined} style={{ background: heat(v, top) }}>
+                    <Num value={v} text={row.format?.(v)} label={`${row.said}, number ${from + d}: ${row.format?.(v) ?? num(v)}`} open={row.open && (() => row.open!(d))} />
                   </td>
                 ))}
               </tr>
@@ -92,9 +110,9 @@ export function OnRequest({ label, children }: { label: string; children: ReactN
 
 export function Scores(p: Scored & { cards: number[][]; openScore: (j: number) => void; openCell: (j: number, d: number) => void; cardName: string }) {
   const [sorted, setSorted] = useState(true)
-  const [all, setAll] = useState(false)
+  const [n, more] = useMore(p.tokens.length, SHORT, SHORT, 'letters', 0)
   const order = sorted ? byShare(p.shares) : p.tokens.map((_, i) => i)
-  const shown = all ? order : order.slice(0, SHORT)
+  const shown = order.slice(0, n)
   const top = maxAbs(p.cards)
   return (
     <section className={css.block}>
@@ -102,9 +120,6 @@ export function Scores(p: Scored & { cards: number[][]; openScore: (j: number) =
       <button type="button" className={css.link} onClick={() => setSorted(!sorted)}>
         {sorted ? 'Biggest share first. Show in ID order' : 'In ID order. Show biggest share first'}
       </button>
-      {all && (
-        <button type="button" className={css.link} onClick={() => setAll(false)}>Show only {SHORT}</button>
-      )}
       <div className={css.scrollX} tabIndex={0} data-scroll="" role="group" aria-label="Scores and answer cards">
         <table className={`${css.sheet} ${css.withScore}`}>
           <thead>
@@ -131,20 +146,17 @@ export function Scores(p: Scored & { cards: number[][]; openScore: (j: number) =
           </tbody>
         </table>
       </div>
-      {order.length > SHORT && (
-        <button type="button" className={css.link} aria-expanded={all} onClick={() => setAll(!all)}>
-          {all ? `Show only ${SHORT}` : `Show all ${order.length}`}
-        </button>
-      )}
+      {more}
     </section>
   )
 }
 
 /** Scores to shares: e to the score, then divide by the total. */
 export function Shares(p: Scored & { openPower: (j: number) => void; openShare: (j: number) => void; openTotal: () => void }) {
-  const [all, setAll] = useState(false)
+  const [n, more] = useMore(p.tokens.length, SHORT, SHORT, 'letters', 0)
   const order = byShare(p.shares)
-  const shown = all ? order : order.slice(0, SHORT)
+  const picked = useLit('row', p.tokens.length)
+  const shown = order.filter((j, i) => i < n || j === picked)
   // Big scores would give numbers too large to read, so the biggest score is taken away first.
   const top = Math.max(...p.scores)
   const shifted = top > 20
@@ -153,9 +165,6 @@ export function Shares(p: Scored & { openPower: (j: number) => void; openShare: 
   return (
     <section className={css.block}>
       {shifted && <p className={css.note}>The scores are large, so the biggest score is taken away from each one first. The shares stay the same.</p>}
-      {all && (
-        <button type="button" className={css.link} onClick={() => setAll(false)}>Show only the top {SHORT}</button>
-      )}
       <div className={css.scrollX} tabIndex={0} data-scroll="" role="group" aria-label="Scores and shares">
         <table className={`${css.sheet} ${css.shares}`}>
           <thead>
@@ -171,9 +180,9 @@ export function Shares(p: Scored & { openPower: (j: number) => void; openShare: 
             {shown.map((j, i) => (
               <tr key={j} className={`${j === p.guess ? css.strong : ''} ${j === p.answer ? css.answerRow : ''}`} style={step(i)}>
                 <th scope="row">{show(p.tokens[j])}</th>
-                <td><span className={css.num}>{num(p.scores[j])}</span></td>
-                <td><Num value={e[j]} label={`e to the score of ${spoken(p.tokens[j])}: ${num(e[j])}`} open={() => p.openPower(j)} /></td>
-                <td><Num value={p.shares[j]} text={percent(p.shares[j])} label={`Share of ${spoken(p.tokens[j])}: ${percent(p.shares[j])}`} open={() => p.openShare(j)} /></td>
+                <td data-pick={j === picked || undefined}><span className={css.num}>{num(p.scores[j])}</span></td>
+                <td data-pick={j === picked || undefined}><Num value={e[j]} label={`e to the score of ${spoken(p.tokens[j])}: ${num(e[j])}`} open={() => p.openPower(j)} /></td>
+                <td data-pick={j === picked || undefined}><Num value={p.shares[j]} text={percent(p.shares[j])} label={`Share of ${spoken(p.tokens[j])}: ${percent(p.shares[j])}`} open={() => p.openShare(j)} /></td>
                 <td className={css.barCell} aria-hidden="true">
                   <span className={css.bar}><span className={css.grow} style={{ width: `${(p.shares[j] * 100).toFixed(2)}%` }} /></span>
                 </td>
@@ -191,11 +200,7 @@ export function Shares(p: Scored & { openPower: (j: number) => void; openShare: 
           </tfoot>
         </table>
       </div>
-      {order.length > SHORT && (
-        <button type="button" className={css.link} aria-expanded={all} onClick={() => setAll(!all)}>
-          {all ? `Show only the top ${SHORT}` : `Show all ${order.length}`}
-        </button>
-      )}
+      {more}
     </section>
   )
 }
@@ -247,7 +252,7 @@ export function Pick(p: Scored & {
         </div>
         {loss !== null && (
           <p className={css.lossLine} aria-live="polite">
-            The right {p.unit} got a share of <b>{percent(p.shares[p.answer])}</b>. The loss is −ln of that share: <b>{num(loss, 3)}</b>.{' '}
+            The right {p.unit} got a share of <b>{percent(p.shares[p.answer])}</b>. The loss (cross-entropy) is −ln(share of the right {p.unit}): <b>{num(loss, 3)}</b>.{' '}
             <button type="button" className={css.link} onClick={p.onLoss}>Show the calculation</button>
           </p>
         )}
