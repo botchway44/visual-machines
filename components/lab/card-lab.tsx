@@ -294,6 +294,7 @@ export function CardLab({ initial, fresh, onOther, shell, onLesson }: Props) {
         {trainable && <button type="button" onClick={() => setRoom(true)}>Watch it train</button>}
         <NewTrainingButton />
       </ArchitectureButton>
+      <p className={css.note}><a className={css.link} href="/story">Meals: see a cook guess the next dish, and learn</a></p>
       {lesson?.href && series && (
         <p className={css.note}>
           New to this? It is easier with the lesson: {link(lesson.href, lesson.lesson)}, part of the {link(series.href, `${series.name} series`)}.
