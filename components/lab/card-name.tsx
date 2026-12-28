@@ -11,7 +11,7 @@ import css from './lab.module.css'
 
 const Words = createContext<{ faces: Record<string, string>; unit: Unit }>({ faces: {}, unit: LETTER })
 
-export function Vocabulary({ of, children }: { of: Model; children: ReactNode }) {
+export function Vocabulary({ of, children }: { of: Pick<Model, 'things' | 'unit'>; children: ReactNode }) {
   const words = useMemo(() => ({ faces: facesOf(of), unit: unitOf(of) }), [of.things, of.unit])
   return <Words.Provider value={words}>{children}</Words.Provider>
 }

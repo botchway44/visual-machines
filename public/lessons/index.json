@@ -7,7 +7,7 @@
     { "name": "A short story", "machine": "final-8" },
     { "name": "Christmas messages", "machine": "christmas-cards" },
     { "name": "Meals", "machine": "meals" },
-    { "name": "Counting", "text": "one two three four five six seven eight nine ten. one two three four five six seven eight nine ten. ten nine eight seven six five four three two one. ten nine eight seven six five four three two one." }
+    { "name": "Numbers", "text": "one two three four five six seven eight nine ten. one two three four five six seven eight nine ten. ten nine eight seven six five four three two one. ten nine eight seven six five four three two one." }
   ],
   "lessons": [
     "01-a-tiny-neural-net.json",

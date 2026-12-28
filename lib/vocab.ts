@@ -14,7 +14,7 @@ export function letterName(ch: string): string {
   return `'${ch}'`
 }
 
-export const unitOf = (model: Model): Unit => model.unit ?? LETTER
+export const unitOf = (model: Pick<Model, 'unit'>): Unit => model.unit ?? LETTER
 
 /** one for every card, in card order: the letters themselves, or the things' names */
 export const tokensOf = (model: Model): string[] => model.things?.map((t) => t.name) ?? Array.from(model.alphabet)
@@ -37,7 +37,7 @@ export function asTyped(model: Model, text: string): string {
 }
 
 /** the picture of every thing that has one, by name */
-export const facesOf = (model: Model): Record<string, string> =>
+export const facesOf = (model: Pick<Model, 'things'>): Record<string, string> =>
   Object.fromEntries((model.things ?? []).flatMap((t) => (t.face ? [[t.name, t.face]] : [])))
 
 /** what a sentence of the walk-through may say for the unit */

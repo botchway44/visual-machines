@@ -6,7 +6,7 @@ import { Library, loadLibrary } from '@/lib/library'
 import { CardLab } from './card-lab'
 import { uploads } from './files'
 import { NEW_TRAINING, NewTraining, usualDraft } from './new-training'
-import { madeId, newMachine } from '@/lib/new-machine'
+import { madeId, makeMachine } from '@/lib/new-machine'
 import { readPlace } from '@/lib/place'
 import type { RealFiles } from '@/lib/real-store'
 import type { ReadyModel } from '@/lib/ready'
@@ -146,13 +146,14 @@ function Screens({ library }: { library: Library }) {
     let n = made.current + 1
     while (uploads.some((m) => m.id === madeId(n))) n++
     made.current = n
-    const machine = newMachine(choices, n)
+    const machine = makeMachine(choices, n)
     uploads.push(machine)
-    show('cards')
+    show('kind' in machine ? 'tokens' : 'cards')
     setView('start')
     setSetup(false)
     setDrawer(false)
-    setCard(machine)
+    if ('kind' in machine) setToken(machine)
+    else setCard(machine)
     setFresh(n)
     setMaking(false)
   }
@@ -165,14 +166,17 @@ function Screens({ library }: { library: Library }) {
       fresh={fresh > 0}
       onLesson={(id) => other('tokens', id)}
       onOther={(m) => {
+        setFresh(0)
         setToken(m)
         setFamily('tokens')
       }}
     />
   ) : (
     <TokenLab
+      key={fresh}
       shell={shell}
       initial={token}
+      fresh={fresh > 0}
       lesson={lesson}
       onLesson={(id) => other('cards', id)}
       onCards={(m) => {

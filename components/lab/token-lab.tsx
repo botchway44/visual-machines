@@ -21,7 +21,7 @@ import { useDebugger } from './use-debugger'
 import { rescore, show } from '@/lib/util'
 import css from './lab.module.css'
 
-type Props = { initial: TokenModel | null; onCards: (model: Model) => void; shell: Shell; lesson: string | null; onLesson: (id: string) => void }
+type Props = { initial: TokenModel | null; /** `initial` was just made by the reader: open its training at once */ fresh?: boolean; onCards: (model: Model) => void; shell: Shell; lesson: string | null; onLesson: (id: string) => void }
 
 /** Lower case the typed text when the machine knows no capital letters. */
 const tidy = (model: TokenModel, text: string) => (model.tokens.every((t) => t === t.toLowerCase()) ? text.toLowerCase() : text)
@@ -31,7 +31,7 @@ export function join(model: TokenModel, text: string, id: number): string {
   return model.unit === 'word' && text && !/\s$/.test(text) ? `${text} ${token}` : text + token
 }
 
-export function TokenLab({ initial, onCards, shell, lesson, onLesson }: Props) {
+export function TokenLab({ initial, fresh, onCards, shell, lesson, onLesson }: Props) {
   const { tokens: released } = useLibrary()
   const start = initial ?? released.find((m) => m.id === lesson) ?? released[0]
   const [model, setModel] = useState<TokenModel>(start)
@@ -42,7 +42,7 @@ export function TokenLab({ initial, onCards, shell, lesson, onLesson }: Props) {
   // the place of the asking letter or word, when a calculation is not about the last one
   const [upto, setUpto] = useState<number | null>(null)
   const [ready, setReady] = useState(false)
-  const [room, setRoom] = useState(false) // the training room is open
+  const [room, setRoom] = useState(!!fresh) // the training room is open
 
   const clue = useMemo(() => readClue(model, text), [model, text])
   const forward = useMemo(() => forwardTokens(model, clue.ids), [model, clue.ids])

@@ -1,15 +1,18 @@
 'use client'
 
-// The screen where a reader makes a machine: how many letters it reads, how long its cards are, what it
-// practises on and for how long. The sums and a small drawing follow every choice.
+// The screen where a reader makes a machine, top to bottom: how it is built, what it practises on, its sizes,
+// and for how long. A picture of the architecture and the sums follow every choice.
 
-import { useEffect, useMemo, useRef, useState } from 'react'
-import { Choices, firstWords, isSlow, practiceText, ROUNDS, MOST_ROUNDS, newMachine, sizesOf, SIZES, stepOf, TEXT, textProblem, WINDOWS } from '@/lib/new-machine'
+import { Fragment, ReactNode, useEffect, useMemo, useRef, useState } from 'react'
+import { Choices, firstWords, isSlow, Kind, KINDS, headsOf, makeMachine, practiceText, ROUNDS, MOST_ROUNDS, sizesOf, SIZES, stepOf, TEXT, textProblem, whatFollowed, WINDOWS } from '@/lib/new-machine'
+import type { Model } from '@/lib/types'
 import { show } from '@/lib/util'
+import { unitOf } from '@/lib/vocab'
+import { CardName, Vocabulary } from './card-name'
 import { ArchitectureDiagram } from './diagram'
 import { useLibrary } from './library-context'
+import { useMore } from './more'
 import css from './lab.module.css'
-import { Modal } from './walk'
 
 export const NEW_TRAINING = 'pg-new-training'
 export const openNewTraining = () => window.dispatchEvent(new Event(NEW_TRAINING))
@@ -17,8 +20,10 @@ export const openNewTraining = () => window.dispatchEvent(new Event(NEW_TRAINING
 export const NewTrainingButton = () => <button type="button" onClick={openNewTraining}>Start a new training</button>
 
 /** `practice` is the place in the list of texts, or null for the reader's own */
-export type Draft = { window: number; size: number; practice: number | null; own: string; rounds: number }
-export const usualDraft: Draft = { window: 4, size: 8, practice: 0, own: '', rounds: 400 }
+export type Draft = { kind: Kind; window: number; size: number; practice: number | null; own: string; rounds: number }
+export const usualDraft: Draft = { kind: 'joined', window: 4, size: 8, practice: 0, own: '', rounds: 400 }
+
+const NAMES: Record<Kind, string> = { counting: 'Counting', average: 'Average', joined: 'Joined', transformer: 'Transformer' }
 
 const many = (n: number) => n.toLocaleString('en-US')
 const count = (n: number, one: string) => `${many(n)} ${one}${n === 1 ? '' : 's'}`
@@ -50,18 +55,67 @@ function Rounds({ value, onChange }: { value: number; onChange: (n: number) => v
   )
 }
 
-/** the clue cards of one guess, and the one answer card that is as long as all of them together */
-function Drawing({ letters, size }: { letters: string[]; size: number }) {
+/** the top of a long drawing, and a button for the rest: the page never scrolls inside itself */
+function Preview({ label, children }: { label: string; children: ReactNode }) {
+  const [whole, setWhole] = useState(false)
+  return (
+    <>
+      <div className={css.makePreview} data-whole={whole || undefined} role="group" aria-label={label}>{children}</div>
+      <button type="button" className={css.link} aria-expanded={whole} onClick={() => setWhole(!whole)}>{whole ? 'Show only the top' : 'Show the whole drawing'}</button>
+    </>
+  )
+}
+
+/** a stretch of the practice as it is read: letters as they are, things by their names and pictures */
+function Read({ text, alphabet, things }: { text: string; alphabet?: string; things?: Model['things'] }) {
+  if (!things) return <>“{Array.from(text, show).join('')}”</>
+  return <>{Array.from(text, (ch, i) => <Fragment key={i}>{i > 0 && ', '}<CardName t={things[alphabet!.indexOf(ch)]?.name ?? ch} /></Fragment>)}</>
+}
+
+/** the cards of one guess: joined end to end with one long answer card, or averaged into one list */
+function Drawing({ letters, size, joined, alphabet, things, unit }: { letters: string[]; size: number; joined: boolean; alphabet?: string; things?: Model['things']; unit: { one: string; many: string } }) {
   const card = (key: number) => <span key={key} className={css.makeCells}>{Array.from({ length: size }, (_, i) => <i key={i} />)}</span>
+  const one = joined ? 'clue card' : 'card'
   return (
     <div className={css.makeDrawing} aria-hidden="true">
-      <p>{letters.length === 1 ? 'the clue card of the letter it reads' : `the clue cards of the ${letters.length} letters it reads`}</p>
+      <p>{letters.length === 1 ? `the ${one} of the ${unit.one} it reads` : `the ${one}s of the ${letters.length} ${unit.many} it reads`}</p>
       <div className={css.makeClues}>
-        {letters.map((ch, p) => <div key={p}><b>{show(ch)}</b>{card(p)}</div>)}
+        {letters.map((ch, p) => <div key={p}><b>{things ? <CardName t={things[alphabet!.indexOf(ch)]?.name ?? ch} /> : show(ch)}</b>{card(p)}</div>)}
       </div>
-      <p>one answer card, as long as {letters.length === 1 ? 'the clue card' : 'all of them side by side'}</p>
-      <div className={css.makeAnswer}>{letters.map((_, p) => card(p))}</div>
+      {joined ? (
+        <>
+          <p>one answer card, as long as {letters.length === 1 ? 'the clue card' : 'all of them side by side'}</p>
+          <div className={css.makeAnswer}>{letters.map((_, p) => card(p))}</div>
+        </>
+      ) : (
+        <>
+          <p>added up and divided by {letters.length}: one list of {size} numbers</p>
+          <div className={css.makeAnswer}>{card(0)}</div>
+        </>
+      )}
     </div>
+  )
+}
+
+/** all a counting machine knows */
+function Counts({ text, window, alphabet, things }: { text: string; window: number; alphabet?: string; things?: Model['things'] }) {
+  const rows = useMemo(() => whatFollowed(text, window), [text, window])
+  const [n, more] = useMore(rows.length, 8, 20, 'clues')
+  return (
+    <>
+      <table className={css.makeCounts}>
+        <thead><tr><th scope="col">it read</th><th scope="col">what came next, and how often</th></tr></thead>
+        <tbody>
+          {rows.slice(0, n).map((row) => (
+            <tr key={row.clue}>
+              <th scope="row"><Read text={row.clue} alphabet={alphabet} things={things} /></th>
+              <td>{row.next.map(([ch, times], i) => <Fragment key={ch}>{i > 0 && ' · '}<b><Read text={ch} alphabet={alphabet} things={things} /></b> {times}</Fragment>)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {more}
+    </>
   )
 }
 
@@ -74,20 +128,26 @@ export function NewTraining({ draft, onDraft, onStart, onBack }: { draft: Draft;
   const own = useMemo(() => practiceText(draft.own), [draft.own])
   const given = draft.practice === null ? undefined : practice[draft.practice]
   const text = given?.text ?? own.text
-  const { window, size, rounds } = draft
+  const { kind, window, size, rounds } = draft
+  const { things } = given ?? {}
+  const unit = unitOf(given ?? {})
   const problem = given ? null : textProblem(text, window)
-  const choices: Choices = { window, size, rounds, text, order: given?.order, own: !given }
+  const choices: Choices = { kind, window, size, rounds, text, order: given?.order, own: !given, things, unit: given?.unit, start: given?.start }
   const sizes = sizesOf(choices)
   const step = stepOf(choices)
-  const [preview, setPreview] = useState(false)
-  // the drawing has letters even before there is a text of their own
-  const drawn = (text.length >= window ? text : practice[0]?.text ?? '').replace(/\n/g, ' ')
+  const counting = kind === 'counting'
+  // the drawings have something to show even before there is a text of the reader's own
+  const enough = text.length > window && !problem
+  const drawn = (enough ? text : practice[0]?.text ?? '').replace(/\n/g, ' ')
   const letters = Array.from({ length: window }, (_, p) => drawn[p] ?? ' ')
+  // the picture is of this very machine, or of one reading the first given text until there is a text
+  const preview = useMemo(
+    () => (counting ? null : makeMachine(enough ? choices : { ...choices, text: practice[0]?.text ?? '', order: practice[0]?.order, things: undefined }, 0)),
+    [kind, window, size, rounds, text, given, enough],
+  )
 
   const lesson = lessons.find((l) => l.machines.some((m) => m.id === like.id))
-  const likeSize = like.clue[0].length
-  const same = window === like.context && size === likeSize
-  const reads = window === 1 ? 'the last letter' : `the last ${window} letters`
+  const reads = window === 1 ? `the last ${unit.one}` : `the last ${window} ${unit.many}`
 
   return (
     <div className={`${css.root} ${css.screen}`} data-pg-screen="">
@@ -99,33 +159,34 @@ export function NewTraining({ draft, onDraft, onStart, onBack }: { draft: Draft;
         <span className={css.makeEnd} />
       </header>
       <div className={css.walkStage}>
-        <form className={css.part} onSubmit={(e) => { e.preventDefault(); if (!problem) onStart(choices) }}>
-          <h1 ref={title} tabIndex={-1}>Start a new training</h1>
-          <p className={css.say}>
-            Your machine uses the {like.name} architecture{series && ` from the ${series.name} series`}{lesson?.href ? <> (article: <a className={css.link} href={lesson.href} target="_blank" rel="noreferrer">{lesson.lesson}<span className={css.srOnly}> (opens in a new tab)</span></a>)</> : ''}: a clue card and an answer card for every letter, with the clue cards joined in order. You choose its sizes, its text and its rounds. Then you watch it train from random numbers.
-          </p>
-          <p className={css.makeTiny}>
-            {like.name} and the other lesson machines are tiny models, made to teach how large language models work. They are not real models and cannot do anything powerful. Yours will be the same.
-          </p>
-          <div className={css.make}>
-            <div>
+        <Vocabulary of={{ things, unit }}>
+          <form className={css.part} onSubmit={(e) => { e.preventDefault(); if (!problem && !counting) onStart(choices) }}>
+            <h1 ref={title} tabIndex={-1}>Start a new training</h1>
+            <p className={css.say}>Choose how your machine is built, what it practises on, its sizes and its rounds. Then watch it learn from random numbers.</p>
+            <p className={css.makeTiny}>The lesson machines are tiny models, made to teach how large language models work. They are not real models and cannot do anything powerful. Yours will be the same.</p>
+            <div className={css.make}>
               <section>
-                <h2>1. How many letters it reads</h2>
-                <Pick label="How many letters it reads" items={WINDOWS} value={window} onChange={(n) => set({ window: n })} />
-                <p className={css.note}>It reads {reads} to guess the next one. These letters are the clue, and {window} is its context window.</p>
+                <h2>1. Architecture</h2>
+                <div className={css.makePick} role="group" aria-label="Architecture">
+                  {KINDS.map((k) => <button key={k} type="button" aria-pressed={kind === k} onClick={() => set({ kind: k })}>{NAMES[k]}</button>)}
+                </div>
+                <p className={css.note}>
+                  {kind === 'counting' && `It keeps no numbers. It counts what followed ${reads} in its text, and guesses what came most often. So there is nothing to train.`}
+                  {kind === 'average' && `One card for every ${unit.one}. It averages the cards of ${reads}, so their order is lost.`}
+                  {kind === 'joined' && <>A clue card and an answer card for every {unit.one}. It joins the clue cards end to end, so their order is kept.{series && lesson?.href && <> It is built as {like.name} is, from the {series.name} series (article: <a className={css.link} href={lesson.href} target="_blank" rel="noreferrer">{lesson.lesson}<span className={css.srOnly}> (opens in a new tab)</span></a>).</>}</>}
+                  {kind === 'transformer' && `Every ${unit.one} it reads looks at the ones before it (attention), in ${headsOf(size)} small looks side by side, then thinks. This is how large language models are built.${given?.things ? ` Each ${unit.one} is one word to it, so its screens say “word”.` : ''}`}
+                </p>
+                {preview && <Preview label={`Preview of the ${NAMES[kind]} architecture`}><ArchitectureDiagram model={preview} /></Preview>}
               </section>
               <section>
-                <h2>2. How many numbers on a clue card</h2>
-                <Pick label="How many numbers on a clue card" items={SIZES} value={size} onChange={(n) => set({ size: n })} />
-                <p className={css.note}>Every letter it knows gets one clue card (embedding) with {size} numbers on it. More numbers let it learn more, and make every round slower.</p>
-              </section>
-              <section>
-                <h2>3. What it practises on (training data)</h2>
+                <h2>2. What it practises on (training data)</h2>
                 <div className={css.makePick} role="group" aria-label="What it practises on">
                   {practice.map((p, i) => <button key={p.name} type="button" aria-pressed={draft.practice === i} onClick={() => set({ practice: i })}>{p.name}</button>)}
                   <button type="button" aria-pressed={!given} onClick={() => set({ practice: null })}>My own text</button>
                 </div>
-                {given ? <textarea className={css.makeText} data-scroll="" aria-label={given.name} value={given.text} rows={6} readOnly spellCheck={false} /> : (
+                {given && things && <div className={css.makeText} data-scroll="" tabIndex={0} role="group" aria-label={given.name}><Read text={text} alphabet={given.order} things={things} /></div>}
+                {given && !things && <textarea className={css.makeText} data-scroll="" aria-label={given.name} value={given.text} rows={6} readOnly spellCheck={false} />}
+                {!given && (
                   <>
                     <textarea
                       className={css.makeText}
@@ -144,59 +205,61 @@ export function NewTraining({ draft, onDraft, onStart, onBack }: { draft: Draft;
                   </>
                 )}
                 <p className={problem && draft.own ? css.warn : css.note} role="status">
-                  {problem ?? `It has ${many(text.length)} characters, so a round has ${many(text.length)} − ${window} = ${count(sizes.questions, 'practice question')} (training examples). ${sizes.letters} of the characters are different (a space counts too): its vocabulary. So the machine gets ${sizes.letters} clue cards and ${sizes.letters} answer cards.`}
+                  {problem ?? <>It has {many(text.length)} {things ? unit.many : 'characters'}, so it has {count(sizes.questions, 'practice question')} (training examples). {many(sizes.letters)} of them are different{things ? '' : ' (a space counts too)'}: its vocabulary.</>}
                 </p>
+                {enough && <p className={css.note}>The first question: <Read text={text.slice(0, window)} alphabet={given?.order} things={things} /> → <b><Read text={text[window]} alphabet={given?.order} things={things} /></b></p>}
               </section>
               <section>
-                <h2>4. How many rounds</h2>
-                <Pick label="Usual numbers of rounds" items={ROUNDS} value={rounds} onChange={(n) => set({ rounds: n })} />
-                <Rounds value={rounds} onChange={(n) => set({ rounds: n })} />
-                <p className={css.note}>
-                  In one round (epoch) it answers all its practice questions, and then changes every number once, a little. You can go to any round, or jump to the end.
-                  {!problem && isSlow(choices) && ' This is a large machine with many rounds, so jumping to the end takes a while. The screen says how long is left.'}
-                </p>
+                <h2>3. Sizes</h2>
+                <p className={css.makeAsk}>How many {unit.many} it reads</p>
+                <Pick label={`How many ${unit.many} it reads`} items={WINDOWS} value={window} onChange={(n) => set({ window: n })} />
+                <p className={css.note}>It reads {reads} to guess the next one. This is the clue, and {window} is its context window.</p>
+                {!counting && (
+                  <>
+                    <p className={css.makeAsk}>How many numbers on a card</p>
+                    <Pick label="How many numbers on a card" items={SIZES} value={size} onChange={(n) => set({ size: n })} />
+                    <p className={css.note}>Every {unit.one} it knows gets a card (embedding) with {size} numbers on it. More numbers let it learn more, and make every round slower.</p>
+                    {(kind === 'joined' || kind === 'average') && <Drawing letters={letters} size={size} joined={kind === 'joined'} alphabet={given?.order} things={enough ? things : undefined} unit={unit} />}
+                    {!problem && (
+                      <>
+                        <p className={css.makeSum}><span>{kind === 'joined' ? 'All clue cards' : 'All cards'}</span><b>{sizes.letters} × {size} = {many(sizes.clueTotal)}</b></p>
+                        {sizes.answerTotal > 0 && <p className={css.makeSum}><span>All answer cards</span><b>{sizes.letters} × {sizes.answer} = {many(sizes.answerTotal)}</b></p>}
+                        {sizes.placeTotal > 0 && <p className={css.makeSum}><span>Place cards</span><b>{window} × {size} = {many(sizes.placeTotal)}</b></p>}
+                        {sizes.blockTotal > 0 && <p className={css.makeSum}><span>The blocks that look and think</span><b>{many(sizes.blockTotal)}</b></p>}
+                        <p className={`${css.makeSum} ${css.makeTotal}`}><span>Numbers it will learn (parameters)</span><b>{many(sizes.total)}</b></p>
+                      </>
+                    )}
+                  </>
+                )}
               </section>
+              {counting ? (
+                <section>
+                  <h2>4. What it counted</h2>
+                  {enough ? <Counts text={text} window={window} alphabet={given?.order} things={things} /> : <p className={css.note}>It needs a text to count first.</p>}
+                </section>
+              ) : (
+                <section>
+                  <h2>4. How many rounds</h2>
+                  <Pick label="Usual numbers of rounds" items={ROUNDS} value={rounds} onChange={(n) => set({ rounds: n })} />
+                  <Rounds value={rounds} onChange={(n) => set({ rounds: n })} />
+                  <p className={css.note}>
+                    {kind === 'transformer'
+                      ? 'In one round it answers a few dozen pieces of its text, and then changes every number once, a little.'
+                      : 'In one round (epoch) it answers all its practice questions, and then changes every number once, a little.'}
+                    {' '}Step size (learning rate): {step}. You can go to any round, or jump to the end.
+                    {!problem && isSlow(choices) && ' This is a large machine with many rounds, so jumping to the end takes a while. The screen says how long is left.'}
+                  </p>
+                  <button type="submit" className={`${css.primary} ${css.makeGo}`} disabled={!!problem}>Start training</button>
+                  <p className={css.note}>
+                    {problem
+                      ? 'It needs a text to practise on first.'
+                      : `All ${many(sizes.total)} numbers start random, so at first its guesses are random. When it has learned, press the arrow at the top to go back, and ${things ? `try a few ${unit.many}` : `type “${show(firstWords(text).trim())}” to try it`}.`}
+                  </p>
+                </section>
+              )}
             </div>
-            <aside>
-              <h2>Your machine</h2>
-              <Drawing letters={letters} size={size} />
-              {!problem && (
-                <div className={css.openAs}>
-                  <button type="button" aria-haspopup="dialog" onClick={() => setPreview(true)}>
-                    <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.4" aria-hidden="true" style={{ display: 'inline-block', verticalAlign: '-2px', marginRight: '0.4rem' }}>
-                      <rect x="5" y="1.5" width="6" height="3.5" rx="1" /><rect x="1" y="11" width="6" height="3.5" rx="1" /><rect x="9" y="11" width="6" height="3.5" rx="1" /><path d="M8 5v3M4 11V8h8v3" />
-                    </svg>
-                    Preview architecture
-                  </button>
-                </div>
-              )}
-              <p className={css.makeSum}>
-                <span>Numbers on an answer card (output embedding)</span>
-                <b>{window} × {size} = {sizes.answer}</b>
-              </p>
-              {!problem && (
-                <>
-                  <p className={css.makeSum}><span>All clue cards</span><b>{sizes.letters} × {size} = {many(sizes.clueTotal)}</b></p>
-                  <p className={css.makeSum}><span>All answer cards</span><b>{sizes.letters} × {sizes.answer} = {many(sizes.answerTotal)}</b></p>
-                  <p className={`${css.makeSum} ${css.makeTotal}`}><span>Numbers it will learn (parameters)</span><b>{many(sizes.clueTotal)} + {many(sizes.answerTotal)} = {many(sizes.total)}</b></p>
-                </>
-              )}
-              <p className={css.note}>
-                {same
-                  ? `These are the sizes of ${like.name}.`
-                  : `${like.name} reads ${like.context} letters, with ${likeSize} numbers on a clue card. Yours works the same way, with other sizes.`}
-                {step !== like.step && ` In every round it changes its numbers by smaller steps (step size, or learning rate: ${step}, not ${like.step}). With big steps the numbers can grow too large.`}
-              </p>
-              <button type="submit" className={`${css.primary} ${css.makeGo}`} disabled={!!problem}>Start training</button>
-              <p className={css.note}>{problem ? 'It needs a text to practise on first.' : `All ${many(sizes.total)} numbers start random, so at first its guesses are random. When it has learned, press the arrow at the top to go back, and type “${show(firstWords(text).trim())}” to try it.`}</p>
-            </aside>
-          </div>
-        </form>
-        {preview && !problem && (
-          <Modal title="Your machine: how it is built" side onClose={() => setPreview(false)}>
-            <ArchitectureDiagram model={newMachine(choices, 0)} />
-          </Modal>
-        )}
+          </form>
+        </Vocabulary>
       </div>
     </div>
   )

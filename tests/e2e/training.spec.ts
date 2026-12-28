@@ -4,13 +4,14 @@ test('a new training: sizes, a given text, to the end, and it stays trained', as
   const lab = new Lab(page)
   await lab.open()
   await lab.newTraining.click()
-  await lab.choose(1, 3)
-  await lab.choose(2, 4)
-  await lab.choose(4, 100)
-  // the texts, then the reader's own; the third one counts from one to ten and back
-  await lab.part(3).getByRole('button').nth(2).click()
-  await expect(lab.part(3).locator('textarea')).toHaveValue(/^one two three/)
-  await expect(lab.form.locator('aside')).toContainText('3 × 4 = 12')
+  await lab.choose('letters', 3)
+  await lab.choose('numbers', 4)
+  await lab.choose('rounds', 100)
+  // the fourth text counts from one to ten and back
+  await lab.texts.nth(3).click()
+  await expect(lab.part(2).locator('textarea')).toHaveValue(/^one two three/)
+  // the drawing of the architecture follows the sizes
+  await expect(lab.part(1)).toContainText('3 × 4 = 12')
   await lab.start.click()
 
   // it opens on its training, which starts by itself
@@ -61,9 +62,9 @@ test('a new training on the reader’s own text', async ({ page }) => {
   // the list of machines leads there too
   await lab.machine.click()
   await lab.list.locator('[data-option]').first().click()
-  await lab.choose(4, 200)
-  await lab.part(3).getByRole('button').last().click()
-  const own = lab.part(3).locator('textarea')
+  await lab.choose('rounds', 200)
+  await lab.texts.last().click()
+  const own = lab.part(2).locator('textarea')
   await own.fill('Kofi')
   await expect(lab.start).toBeDisabled()
   await own.fill('Kofi has a red kite. Ama has a blue kite. Kofi has a red kite. Ama has a blue kite.')
@@ -78,6 +79,27 @@ test('a new training on the reader’s own text', async ({ page }) => {
   await lab.text.fill('a blue k')
   await expect(lab.guesses.first().locator('b')).toHaveText('i')
   expect((await lab.best()).share).toBeGreaterThan(80)
+})
+
+test('a new training of each architecture', async ({ page }) => {
+  const lab = new Lab(page)
+  await lab.open()
+  await lab.newTraining.click()
+  // counting has no numbers to train, only a table of what it counted
+  await lab.kinds.nth(0).click()
+  await expect(lab.start).toHaveCount(0)
+  await expect(lab.part(4).locator('tbody tr').first()).toBeVisible()
+
+  // the third given text is of things with names, drawn with pictures
+  await lab.texts.nth(2).click()
+  await expect(lab.part(2).locator('img').first()).toBeVisible()
+  await lab.kinds.nth(3).click()
+  await lab.choose('rounds', 10)
+  await lab.start.click()
+  await expect(lab.step).toHaveAttribute('id', /^pg-step-/)
+  await lab.jumpToTheEnd(10)
+  await lab.back.click()
+  await expect(lab.guesses).toHaveCount(5)
 })
 
 test('Sankofa-8 training, step by step into the next round', async ({ page }) => {

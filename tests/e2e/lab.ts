@@ -55,8 +55,12 @@ export class Lab {
 
   // the screen of a new training
   get form() { return this.screen.locator('form') }
-  /** the choices of one numbered part: letters, numbers on a card, text, rounds */
+  /** the numbered parts, top to bottom: architecture, practice text, sizes, rounds (or what was counted) */
   part = (n: 1 | 2 | 3 | 4) => this.form.locator('section').nth(n - 1)
+  /** the buttons that pick how it is built: counting, average, joined, transformer */
+  get kinds() { return this.part(1).getByRole('group').first().getByRole('button') }
+  /** the buttons that pick the practice text: the given ones, then the reader's own */
+  get texts() { return this.part(2).getByRole('group').first().getByRole('button') }
   get start() { return this.form.locator('button[type="submit"]') }
 
   // a walk-through, of a guess or of a training
@@ -81,8 +85,9 @@ export class Lab {
     return Number((await this.count.innerText()).split('/')[1])
   }
 
-  async choose(part: 1 | 2 | 4, n: number) {
-    const button = this.part(part).getByRole('button', { name: String(n), exact: true })
+  async choose(what: 'letters' | 'numbers' | 'rounds', n: number) {
+    const [part, group] = ({ letters: [3, 0], numbers: [3, 1], rounds: [4, 0] } as const)[what]
+    const button = this.part(part).getByRole('group').nth(group).getByRole('button', { name: String(n), exact: true })
     await button.click()
     await expect(button).toHaveAttribute('aria-pressed', 'true')
   }
