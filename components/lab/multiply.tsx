@@ -72,7 +72,7 @@ function Pairs({ p, j, shown }: { p: Props; j: number; shown: number }) {
     if (now && el.scrollWidth > el.clientWidth) el.scrollLeft += now.getBoundingClientRect().left - el.getBoundingClientRect().left - el.clientWidth / 2
   }, [shown])
   return (
-    <div ref={box} style={{ ['--n' as string]: p.pool.length }} className={css.long} tabIndex={0} data-scroll="" role="group" aria-label={`The ${listOf(p)} times the answer card of ${spoken(p.tokens[j])}`}>
+    <div ref={box} style={{ ['--n' as string]: p.pool.length }} className={`${css.long} ${p.pool.length <= 8 ? css.shortSum : ''}`} tabIndex={0} data-scroll="" role="group" aria-label={`The ${listOf(p)} times the answer card of ${spoken(p.tokens[j])}`}>
       <table>
         <thead>
           <tr>

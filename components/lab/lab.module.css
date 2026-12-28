@@ -891,7 +891,7 @@
 .calcLine { font-size: 0.875rem; overflow-wrap: anywhere; }
 .calcTotal { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0 0.75rem; margin-top: 0.35rem; padding-top: 0.35rem; border-top: 1px solid var(--color-line); font-size: 0.8125rem; color: var(--color-muted); }
 .calcTotal output { margin-left: auto; font-size: 1.125rem; color: var(--pg-accent); }
-.choose { display: flex; align-items: center; justify-content: center; gap: 0.4rem; margin: 0.6rem 0 0.2rem; min-width: 0; font-size: 0.8125rem; color: var(--color-muted); }
+.choose { display: flex; align-items: center; justify-content: center; gap: 0.4rem; margin: 0.6rem 0 1.25rem; min-width: 0; font-size: 0.8125rem; color: var(--color-muted); }
 .choose > span { flex: none; }
 .choose > div { display: flex; gap: 0.25rem; min-width: 0; overflow-x: auto; padding: 0.15rem; }
 .choose select { min-width: 0; max-width: 100%; }
@@ -1084,3 +1084,25 @@ html[data-boxes] [data-heat],
 html[data-boxes] [data-heat] :not(small) { color: transparent; }
 html[data-boxes] [data-box] { display: inline-block; min-width: 2.6rem; background: var(--heat); color: transparent; border: 1px solid var(--color-line); border-radius: 5px; }
 html[data-boxes] [data-box] * { color: transparent; }
+
+/* one short sum: a panel of its own, the names down one side and a column for each place */
+.root .long.shortSum { width: min(100%, calc(12rem + var(--n) * 5rem)); margin: 0 auto; transform: none; padding: 0.6rem 1rem 0.75rem; border: 1px solid var(--color-line); border-radius: 12px; }
+.root .long.shortSum table { width: 100%; min-width: 0; border-spacing: 4px; font-size: 0.75rem; }
+.root .long.shortSum tr > th:first-child { left: 0; width: 9rem; padding-right: 0.75rem; box-shadow: none; text-align: left; font-size: 0.75rem; }
+.root .long.shortSum .dial { height: 2rem; letter-spacing: 0; font-size: 0.8125rem; }
+.root .long.shortSum .results > * { padding-top: 0.4rem; border-top: 1px solid var(--color-line); }
+.root .long.shortSum .results td span { font-size: 0.8125rem; letter-spacing: 0; }
+@media (max-width: 640px) {
+  /* no padding at the sides: a row moved sideways would show in it, beside the names that stay */
+  .root .long.shortSum { padding-inline: 0; }
+  .root .long.shortSum table { min-width: calc(6rem + var(--n) * 3rem); }
+  .root .long.shortSum tr > th:first-child { width: 6rem; padding: 0 0.25rem 0 0.5rem; white-space: normal; }
+}
+/* the same air between the parts of the step: the sum, its total, the lines, the buttons, the scores */
+.multiply .mulTotal { margin: 1.25rem 0; flex-wrap: wrap; }
+.multiply .wires { margin: 0 auto; }
+.multiply .wires + .note, .multiply .wires > .note:last-child { margin-bottom: 0; }
+.multiply .actions { margin-top: 1.5rem; }
+.multiply .mulLead { margin: 1.5rem 0 0.75rem; }
+.multiply .board { row-gap: 0.5rem; }
+
