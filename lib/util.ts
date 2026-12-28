@@ -82,8 +82,8 @@ export function setWeight(model: Model, cell: Cell, value: number): Model {
 export const answerCards = (model: Model) => model.answer ?? model.clue
 
 /** Fill for a number: accent above zero, grey ink below, stronger when further from zero. */
-export function heat(v: number, max: number, most = 55): string {
-  const strength = Math.round(Math.min(1, Math.abs(v) / (max || 1)) * most)
+export function heat(v: number, max: number): string {
+  const strength = Math.round(Math.min(1, Math.abs(v) / (max || 1)) * 55)
   return `color-mix(in srgb, var(${v >= 0 ? '--pg-pos' : '--pg-neg'}) ${strength}%, transparent)`
 }
 

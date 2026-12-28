@@ -2,17 +2,17 @@
   "diagram.title": "How this machine is built",
   "diagram.read": "Read it from top to bottom. The colour of a box says what kind of part it is.",
 
-  "diagram.in.title": "The last {context} letters",
+  "diagram.in.title": "The last {context} {units}",
   "diagram.in.title.tokens": "Up to {window} {word}s",
   "diagram.in.note": "The clue.",
 
-  "diagram.card.title": "Each letter takes its {card} (embedding)",
-  "diagram.card.note": "{count} letters × {size} {numberWord}",
+  "diagram.card.title": "Each {unit} takes its {card} (embedding)",
+  "diagram.card.note": "{count} {units} × {size} {numberWord}",
 
   "diagram.join.title": "Join the cards side by side: the pool (concatenation)",
-  "diagram.join.note": "{context} × {size} = {width} numbers. The order of the letters is kept.",
+  "diagram.join.note": "{context} × {size} = {width} numbers. The order of the {units} is kept.",
   "diagram.average.title": "Average the cards: the pool",
-  "diagram.average.note": "{width} {numberWord}. The order of the letters is lost.",
+  "diagram.average.note": "{width} {numberWord}. The order of the {units} is lost.",
 
   "diagram.word-card.title": "Each {word} takes its card (embedding)",
   "diagram.word-card.note": "{count} {word}s × {size} numbers",
@@ -56,9 +56,9 @@
   "diagram.think-back.title": "Think: grid 2",
   "diagram.think-back.note": "{hidden} numbers become {size} again.",
 
-  "diagram.score.title": "Score every letter (logits)",
-  "diagram.score.note.two": "Multiply the pool with each letter's answer card, number by number, and add. {count} cards of {width} numbers.",
-  "diagram.score.note.one": "Multiply the pool with each letter's card, number by number, and add. These are the same cards as above: one card does both jobs.",
+  "diagram.score.title": "Score every {unit} (logits)",
+  "diagram.score.note.two": "Multiply the pool with each {unit}'s answer card, number by number, and add. {count} cards of {width} numbers.",
+  "diagram.score.note.one": "Multiply the pool with each {unit}'s card, number by number, and add. These are the same cards as above: one card does both jobs.",
   "diagram.score.title.tokens": "Score every {word} (logits)",
   "diagram.score.note.tokens": "Multiply the last {word}'s list with each answer card, number by number, and add. {count} cards of {size} numbers.",
 

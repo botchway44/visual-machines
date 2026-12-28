@@ -3,6 +3,8 @@
 // One round of training a card machine, step by step: the question, the guess, how wrong, the blame back, the
 // change, and the guess again.
 
+import { unitOf, unitValues } from '@/lib/vocab'
+import { CardName } from './card-name'
 import { ReactNode } from 'react'
 import { engine } from '@/lib/engine'
 import { CardSetName, CardShow, fmt } from '@/lib/train-show'
@@ -35,11 +37,12 @@ export function WeightChoice({ show, picks, whole }: { show: CardShow; picks: Ca
   /** the whole card is shown, so there is no number to choose */
   whole?: boolean }) {
   const { set, row, col } = picks.weight
+  const { one: unit } = unitOf(show.before)
   const table = show.table(show.before, set)
   return (
     <div className={css.weightChoice}>
       {!show.one && <Choose label="cards" items={show.sets.map((s) => show.setName(s))} value={show.sets.indexOf(set)} onChange={(i) => picks.setWeight({ set: show.sets[i], row, col: 0 })} />}
-      <Choose label="letter" items={show.letters.map(mark)} value={row} onChange={(r) => picks.setWeight({ set, row: r, col })} />
+      <Choose label={unit} items={show.letters.map((t) => <CardName key={t} t={t} />)} value={row} onChange={(r) => picks.setWeight({ set, row: r, col })} />
       {!whole && <Choose label="number" items={places(table[0].length)} value={col} onChange={(d) => picks.setWeight({ set, row, col: d })} />}
     </div>
   )
@@ -54,8 +57,8 @@ export function BeforeAfter({ show, g }: { show: CardShow; g: number }) {
   return (
     <Small
       label="Shares before and after this round"
-      head={['letter', 'before', 'after']}
-      rows={shown.map((j) => ({ name: mark(show.letters[j]), strong: j === q.y, cells: [percent(q.shares[j]), percent(now.shares[j])] }))}
+      head={[unitOf(show.before).one, 'before', 'after']}
+      rows={shown.map((j) => ({ name: <CardName t={show.letters[j]} />, strong: j === q.y, cells: [percent(q.shares[j]), percent(now.shares[j])] }))}
     />
   )
 }
@@ -113,13 +116,15 @@ export function cardTrainParts({ show, picks, open, writes }: Props): Part[] {
   const { letters, size, join, one } = show
   const n = q.ids.length
   const names = q.ids.map((id) => mark(letters[id]))
+  const signed = q.ids.map((id) => <CardName key={id} t={letters[id]} />)
   const many = show.questions.length
   const from = many > LISTED ? Math.max(0, Math.min(g - LISTED / 2, many - LISTED)) : 0
   const { set, row } = picks.weight
-  const ofLetters = letters.map(mark)
+  const { one: unit } = unitOf(show.before)
+  const ofLetters = letters.map((t) => <CardName key={t} t={t} />)
   const say = wording(defaults, show.before.wording, {
     card: one ? 'card' : 'clue card', answerCard: one ? 'card' : 'answer card', answerCardNamed: one ? 'card' : 'answer card (output embedding)', read: n, count: letters.length,
-    total: show.total, number: (g + 1).toLocaleString('en-US'), right: mark(letters[q.y]), step: show.before.step,
+    ...unitValues(show.before), total: show.total, number: (g + 1).toLocaleString('en-US'), right: mark(letters[q.y]), step: show.before.step,
   })
   const how = join ? 'join' : 'average'
 
@@ -149,8 +154,8 @@ export function cardTrainParts({ show, picks, open, writes }: Props): Part[] {
         <>
           {which}
           <div className={css.tiles}>
-            {names.map((name, p) => (
-              <div key={p} className={css.tile} style={{ ['--i' as string]: p }}><b>{name}</b><span>letter {p + 1}</span></div>
+            {signed.map((name, p) => (
+              <div key={p} className={css.tile} style={{ ['--i' as string]: p }}><b>{name}</b><span>{unit} {p + 1}</span></div>
             ))}
             <div className={`${css.tile} ${css.tileRight}`} style={{ ['--i' as string]: n }}><b>?</b><span>answer</span></div>
           </div>
@@ -168,7 +173,7 @@ export function cardTrainParts({ show, picks, open, writes }: Props): Part[] {
           <Each label="pool number" items={places(q.pool.length)} tour={3}>{(d) => <CalcView calc={show.pool(g, d)} />}</Each>
           <Numbers
             rows={[
-              ...q.ids.map((id, p) => ({ name: <>{mark(letters[id])}<small>letter {p + 1}</small></>, said: `card of ${spoken(letters[id])}`, values: show.before.clue[id] })),
+              ...q.ids.map((id, p) => ({ name: <><CardName t={letters[id]} /><small>{unit} {p + 1}</small></>, said: `card of ${spoken(letters[id])}`, values: show.before.clue[id] })),
               ...(join ? [] : [{ name: 'pool', said: 'pool', values: q.pool, strong: true, open: (d: number) => open(show.pool(g, d)) }]),
             ]}
           />
@@ -195,7 +200,7 @@ export function cardTrainParts({ show, picks, open, writes }: Props): Part[] {
           guess={q.guess}
           first={q.y}
           pace={600}
-          unit="letter"
+          unit={unit}
           poolName="Pool number"
           diagram={(j, seen) => <ScoreFan tokens={letters} values={q.pool} cards={show.answers} scores={q.scores} shares={q.shares} say={say} leftTitle="pool" rightTitle="scores" chosen={j} answerCard seen={seen} />}
         />
@@ -208,7 +213,7 @@ export function cardTrainParts({ show, picks, open, writes }: Props): Part[] {
       say: say('train.shares.say'),
       body: (
         <>
-          <Each label="letter" items={ofLetters} start={q.y} tour={3}>{(j) => <CalcView calc={show.share(g, j)} />}</Each>
+          <Each label={unit} items={ofLetters} start={q.y} tour={3}>{(j) => <CalcView calc={show.share(g, j)} />}</Each>
           <Shares tokens={letters} scores={q.scores} shares={q.shares} guess={q.guess} answer={q.y} openPower={(j) => open(show.share(g, j))} openShare={(j) => open(show.share(g, j))} openTotal={() => open(show.shareTotal(g))} />
         </>
       ),
@@ -231,12 +236,12 @@ export function cardTrainParts({ show, picks, open, writes }: Props): Part[] {
       say: say('train.blame.say'),
       body: (
         <>
-          <Each label="letter" items={ofLetters} start={q.y} tour={3}>{(j) => <CalcView calc={show.letterBlame(g, j)} />}</Each>
+          <Each label={unit} items={ofLetters} start={q.y} tour={3}>{(j) => <CalcView calc={show.letterBlame(g, j)} />}</Each>
           <p className={css.note}>{say('train.blame.sign')}</p>
           <Small
-            label="Blame of every letter"
-            head={['letter', 'share it got', '− share it should have got', '= blame']}
-            rows={letters.map((ch, j) => ({ name: mark(ch), strong: j === q.y, cells: [fmt(q.shares[j]), j === q.y ? 1 : 0, fmt(q.blame[j])] }))}
+            label={`Blame of every ${unit}`}
+            head={[unit, 'share it got', '− share it should have got', '= blame']}
+            rows={letters.map((ch, j) => ({ name: <CardName t={ch} />, strong: j === q.y, cells: [fmt(q.shares[j]), j === q.y ? 1 : 0, fmt(q.blame[j])] }))}
           />
         </>
       ),
@@ -248,7 +253,7 @@ export function cardTrainParts({ show, picks, open, writes }: Props): Part[] {
       say: '',
       body: (
         <Product
-          down={{ name: 'blame', from: say('train.blame.title'), labels: ofLetters.map(String), values: q.blame }}
+          down={{ name: 'blame', from: say('train.blame.title'), labels: ofLetters, values: q.blame }}
           across={{ name: 'pool', from: say(`train.cards.title.${how}`), labels: q.pool.map((_, d) => `${d + 1}`), values: q.pool }}
           result={one ? 'this question’s blame for every card, as an answer' : 'this question’s blame for every answer card'}
         />
@@ -277,7 +282,7 @@ export function cardTrainParts({ show, picks, open, writes }: Props): Part[] {
           {!show.one && <div className={css.weightChoice}><Choose label="cards" items={show.sets.map((s) => show.setName(s))} value={show.sets.indexOf(set)} onChange={(i) => picks.setWeight({ set: show.sets[i], row, col: 0 })} /></div>}
           <ChangeSteps key={set} show={show} set={set} averageStep={say('train.average.title')} />
           <h2 className={css.oneByOne}>One card on its own</h2>
-          <div className={css.weightChoice}><Choose label="letter" items={show.letters.map(mark)} value={row} onChange={(r) => picks.setWeight({ set, row: r, col: 0 })} /></div>
+          <div className={css.weightChoice}><Choose label={unit} items={show.letters.map((t) => <CardName key={t} t={t} />)} value={row} onChange={(r) => picks.setWeight({ set, row: r, col: 0 })} /></div>
           <Change show={show} set={set} row={row} />
         </>
       ),

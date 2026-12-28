@@ -2,6 +2,7 @@
 // parts it has), in the order the recipes run them, so the picture cannot drift from the sums.
 
 import type { Model, TokenModel } from './types'
+import { unitOf, unitValues } from './vocab'
 import { wording } from './wording'
 import defaults from './wording/diagram.json'
 
@@ -37,7 +38,7 @@ function cardDiagram(model: Model): Diagram {
   const size = model.clue[0].length
   const width = model.pooling === 'join' ? size * model.context : size
   const say = wording(defaults, model.wording, {
-    context: model.context, count: letters, size, width, word: 'letter',
+    context: model.context, count: letters, size, width, word: unitOf(model).one, ...unitValues(model),
     card: model.answer ? 'clue card' : 'card', numberWord: size === 1 ? 'number' : 'numbers',
   })
   const total = letters * size + (model.answer ? letters * width : 0)
@@ -61,7 +62,7 @@ function tokenDiagram(model: TokenModel): Diagram {
   const size = model.cards[0].length
   const small = size / model.heads
   const say = wording(defaults, model.wording, {
-    word: model.unit, window: model.window, count: model.tokens.length, size, small, heads: model.heads, blocks: model.blocks.length,
+    word: model.unit, unit: model.unit, units: `${model.unit}s`, window: model.window, count: model.tokens.length, size, small, heads: model.heads, blocks: model.blocks.length,
   })
 
   const inside = (block: TokenModel['blocks'][number]): Piece[] => {

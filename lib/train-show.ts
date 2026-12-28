@@ -3,6 +3,8 @@
 // passes (`result`) and what the numbers written out come to (`check`); the tests hold the two together.
 
 import { answerCards, cardBlame, lossOf, questionsOf, type ClueGuess } from './engine'
+import { pyRandom } from './py-random'
+import { quoted, tokensOf, unitOf } from './vocab'
 import { forwardTokens, type TokenForward } from './tokens'
 import { blameOf, type PieceBlame, type ShownRound } from './train-tokens'
 import type { Model, Norm, TokenModel } from './types'
@@ -80,7 +82,12 @@ function biggest(tables: number[][][], touched: (table: number, row: number, col
 /** the same machine with random cards, drawn from a seed so that everyone sees the same start */
 export function freshCards(model: Model, seed: number): Model {
   let s = seed % 2147483646 || 1
-  const random = () => (s = (s * 48271) % 2147483647) / 2147483647 - 0.5
+  let random = () => (s = (s * 48271) % 2147483647) / 2147483647 - 0.5
+  // where the Python of this machine is shown, start from the cards that the Python library draws
+  if (model.python?.fresh) {
+    const r = pyRandom(seed)
+    random = () => r.uniform(-1, 1)
+  }
   const again = (table: number[][]) => table.map((row) => row.map(random))
   return { ...model, clue: again(model.clue), answer: model.answer && again(model.answer) }
 }
@@ -90,7 +97,8 @@ export type CardSetName = 'clue' | 'answer'
 export function cardShow(before: Model, after: Model) {
   const guesses: ClueGuess[] = []
   const round = cardBlame(before, guesses)
-  const letters = Array.from(before.alphabet)
+  const letters = tokensOf(before)
+  const { one: unit } = unitOf(before)
   const size = before.clue[0].length
   const answers = answerCards(before)
   const join = before.pooling === 'join'
@@ -98,7 +106,7 @@ export function cardShow(before: Model, after: Model) {
   const sets: CardSetName[] = one ? ['clue'] : ['clue', 'answer']
   const setName = (set: CardSetName) => (one ? 'card' : `${set} card`)
   const blameSums = (set: CardSetName) => (set === 'answer' && !one ? round.answerBlame : round.clueBlame)
-  const name = (j: number) => named(letters[j])
+  const name = (j: number) => quoted(before, j)
   const sign = (id: number) => (letters[id] === ' ' ? '␣' : letters[id] === '\n' ? '⏎' : letters[id])
 
   // Every question of the practice has its own turn, in the order of the text. Two with the same clue share a
@@ -108,13 +116,13 @@ export function cardShow(before: Model, after: Model) {
     // every letter's share × its answer card, added: the pool blame, before the 1 of the right letter
     sent: r.pool.map((_, d) => r.shares.reduce((s, share, j) => s + share * answers[j][d], 0)),
   }]))
-  const questions = questionsOf(before).map(({ clue, answer }) => ({ clue, y: letters.indexOf(answer) }))
+  const questions = questionsOf(before).map(({ clue, answer }) => ({ clue, y: before.alphabet.indexOf(answer) }))
   const q = (g: number) => {
     const { clue, y } = questions[g]
     const r = guessOf.get(clue)!
     return { ...r, y, loss: lossOf(r, y), blame: r.shares.map((s, j) => s - (j === y ? 1 : 0)), poolBlame: r.sent.map((v, d) => v - answers[y][d]) }
   }
-  const nameOf = (g: number) => guessOf.get(questions[g].clue)!.ids.map(sign).join('')
+  const nameOf = (g: number) => guessOf.get(questions[g].clue)!.ids.map(sign).join(before.things ? ', ' : '')
   /** the clue and the right letter, as the articles write a question */
   const titleOf = (g: number) => `“${nameOf(g)}” → ${sign(questions[g].y)}`
 
@@ -122,9 +130,9 @@ export function cardShow(before: Model, after: Model) {
     const { ids, pool } = q(g)
     if (join) {
       const p = Math.floor(d / size)
-      return line(`Pool number ${d + 1}: copied from the card`, `number ${(d % size) + 1} of the clue card of ${name(ids[p])}, letter ${p + 1}: ${fmt(before.clue[ids[p]][d % size])}`, pool[d], before.clue[ids[p]][d % size])
+      return line(`Pool number ${d + 1}: copied from the card`, `number ${(d % size) + 1} of the clue card of ${name(ids[p])}, ${unit} ${p + 1}: ${fmt(before.clue[ids[p]][d % size])}`, pool[d], before.clue[ids[p]][d % size])
     }
-    return sum(`Pool number ${d + 1}: the ${ids.length} cards added, ÷ ${ids.length}`, ids.map((id, p) => ({ name: `${name(id)}, letter ${p + 1}`, a: before.clue[id][d] })), pool[d], ids.length)
+    return sum(`Pool number ${d + 1}: the ${ids.length} cards added, ÷ ${ids.length}`, ids.map((id, p) => ({ name: `${name(id)}, ${unit} ${p + 1}`, a: before.clue[id][d] })), pool[d], ids.length)
   }
   const score = (g: number, j: number): Calc =>
     sum(`Score of ${name(j)} = its ${setName('answer')} × pool, place by place, added`, q(g).pool.map((v, d) => ({ name: `number ${d + 1}`, a: answers[j][d], b: v })), q(g).scores[j])
@@ -132,7 +140,7 @@ export function cardShow(before: Model, after: Model) {
   const shareTotal = (g: number): Calc => totalSum(q(g).scores, letters.map((_, j) => name(j)))
   const questionLoss = (g: number): Calc => {
     const { y, shares, loss } = q(g)
-    return line(`loss = −ln(share of the right letter, ${name(y)})`, `−ln(${fmt(shares[y])})`, loss, -Math.log(shares[y]))
+    return line(`loss = −ln(share of the right ${unit}, ${name(y)})`, `−ln(${fmt(shares[y])})`, loss, -Math.log(shares[y]))
   }
   const letterBlame = (g: number, j: number): Calc => {
     const { shares, y, blame } = q(g)
@@ -140,7 +148,7 @@ export function cardShow(before: Model, after: Model) {
     return line(`Blame of ${name(j)} = share it got − share it should have got`, `${fmt(shares[j])} − ${want}`, blame[j], shares[j] - want)
   }
   const poolBlame = (g: number, d: number): Calc =>
-    sum(`Pool blame ${d + 1} = every letter's blame × number ${d + 1} on its ${setName('answer')}, added`, letters.map((_, j) => ({ name: name(j), a: q(g).blame[j], b: answers[j][d] })), q(g).poolBlame[d])
+    sum(`Pool blame ${d + 1} = every ${unit}'s blame × number ${d + 1} on its ${setName('answer')}, added`, letters.map((_, j) => ({ name: name(j), a: q(g).blame[j], b: answers[j][d] })), q(g).poolBlame[d])
   /** what one question puts on one number: from being an answer card (Way 1) and from being in the clue (Way 2) */
   const parts = (g: number, set: CardSetName, row: number, d: number) => {
     const { clue, y } = questions[g]
@@ -159,11 +167,11 @@ export function cardShow(before: Model, after: Model) {
     return way1 + way2
   }
   const way1 = (g: number, j: number, d: number): Calc =>
-    line(`Way 1, ${setName('answer')} of ${name(j)}, number ${d + 1} = blame of the letter × pool number`, `${br(q(g).blame[j])} × ${br(q(g).pool[d])}`, parts(g, one ? 'clue' : 'answer', j, d).way1, q(g).blame[j] * q(g).pool[d])
+    line(`Way 1, ${setName('answer')} of ${name(j)}, number ${d + 1} = blame of the ${unit} × pool number`, `${br(q(g).blame[j])} × ${br(q(g).pool[d])}`, parts(g, one ? 'clue' : 'answer', j, d).way1, q(g).blame[j] * q(g).pool[d])
   const way2 = (g: number, j: number, d: number): Calc => {
     const { ids, poolBlame } = q(g)
     const places = range(ids.length).filter((p) => ids[p] === j)
-    const terms = places.map((p) => ({ name: join ? `letter ${p + 1} of the clue: pool blame ${p * size + d + 1}` : `letter ${p + 1} of the clue: pool blame ${d + 1} ÷ ${ids.length}`, a: join ? poolBlame[p * size + d] : poolBlame[d] / ids.length }))
+    const terms = places.map((p) => ({ name: join ? `${unit} ${p + 1} of the clue: pool blame ${p * size + d + 1}` : `${unit} ${p + 1} of the clue: pool blame ${d + 1} ÷ ${ids.length}`, a: join ? poolBlame[p * size + d] : poolBlame[d] / ids.length }))
     return sum(`Way 2, ${setName('clue')} of ${name(j)}, number ${d + 1}`, terms, parts(g, 'clue', j, d).way2)
   }
   /** what the question we follow puts on one number, multiplied out */
@@ -173,7 +181,7 @@ export function cardShow(before: Model, after: Model) {
     if (one || set === 'answer') terms.push({ name: `Way 1: blame of ${name(row)} × pool number ${d + 1}`, a: blame[row], b: pool[d] })
     if (one || set === 'clue')
       ids.forEach((id, p) => {
-        if (id === row) terms.push({ name: `Way 2: letter ${p + 1} of the clue, pool blame ${join ? p * size + d + 1 : `${d + 1} ÷ ${ids.length}`}`, a: join ? poolBlame[p * size + d] : poolBlame[d] / ids.length })
+        if (id === row) terms.push({ name: `Way 2: ${unit} ${p + 1} of the clue, pool blame ${join ? p * size + d + 1 : `${d + 1} ÷ ${ids.length}`}`, a: join ? poolBlame[p * size + d] : poolBlame[d] / ids.length })
       })
     return sum(terms.length ? `Blame from the question we followed${one ? ': Way 1 + Way 2' : ''}` : `${name(row)} is not in the clue we followed, so this clue card gets no blame from it`, terms, part(g, set, row, d))
   }

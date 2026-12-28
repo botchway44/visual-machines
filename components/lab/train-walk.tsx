@@ -1,11 +1,13 @@
 'use client'
 
+import { tokensOf, written } from '@/lib/vocab'
 import { madeHere } from '@/lib/new-machine'
 import { clearPlace, readPlace, savePlace } from '@/lib/place'
 // Watch a machine learn. A round is walked through like a guess: one step on the screen, the same pill at the
 // bottom. Play goes on into the next rounds. The rounds themselves are worked out in a worker.
 
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { trainCode } from '@/lib/code'
 import { engine } from '@/lib/engine'
 import { practiceOf, readClue, stagesOf } from '@/lib/tokens'
 import { scoresOf, writes as tokensAfter } from '@/lib/train-tokens'
@@ -28,8 +30,8 @@ const isToken = (m: Model | TokenModel): m is TokenModel => 'kind' in m
 /** what the card machine writes, always taking its biggest share */
 function cardWrites(model: Model, start: string) {
   let text = start
-  for (let i = 0; i < 60; i++) text += model.alphabet[engine.forward(model, text).guess]
-  return text
+  for (let i = 0; i < (model.things ? 12 : 60); i++) text += model.alphabet[engine.forward(model, text).guess]
+  return written(model, text, (ch) => ch)
 }
 
 function tokenWrites(model: TokenModel, ids: number[]) {
@@ -189,7 +191,9 @@ export function TrainWalk({ model, text, onKeep, onClose }: {
   const show = cards ?? tokens
   if (cards && weight && 'set' in weight) {
     const picks: CardPicks = { g, setG, weight, setWeight }
+    const before = data!.round - 1
     parts = cardTrainParts({ show: cards, picks, open: setCalc, writes: (m) => cardWrites(m, text) })
+      .map((p) => ({ ...p, code: random ? trainCode(model as Model, p.key, Math.min(g, cards.questions.length - 1), before) : undefined }))
     if (quick) {
       const at = Math.min(g, cards.questions.length - 1)
       parts = [{
@@ -445,7 +449,7 @@ function Overall({ model, data, text, writes, onKeep }: { model: Model | TokenMo
   const scores = useMemo(() => (isToken(after) ? scoresOf(after) : []), [after])
   const lists = isToken(after)
     ? tablesShown(after).map((t) => ({ name: t.name, rows: t.rows(after), names: t.rows(after).map((_, r) => t.rowName(r)) }))
-    : (after.answer ? ['clue', 'answer'] as const : ['clue'] as const).map((k) => ({ name: after.answer ? `${k} cards` : 'cards', rows: after[k]!, names: Array.from(after.alphabet).map(mark) }))
+    : (after.answer ? ['clue', 'answer'] as const : ['clue'] as const).map((k) => ({ name: after.answer ? `${k} cards` : 'cards', rows: after[k]!, names: tokensOf(after).map(mark) }))
   const sheet = lists[Math.min(table, lists.length - 1)]
   return (
     <div className={css.trainRoom}>
@@ -454,7 +458,7 @@ function Overall({ model, data, text, writes, onKeep }: { model: Model | TokenMo
         <Line values={data.history.map((h) => h.loss)} label="Loss (cross-entropy), lower is better" format={(v) => num(v, 3)} />
         <Line values={data.history.map((h) => h.right)} label="Right guesses" format={(v) => `${Math.round(v * 100)}%`} />
       </div>
-      <p className={css.note}>From “{text}” it {isToken(after) && !after.everyAsks ? 'guesses' : 'writes'} now:</p>
+      <p className={css.note}>From “{isToken(model) ? text : written(model, text, (c) => c)}” it {isToken(after) && !after.everyAsks ? 'guesses' : 'writes'} now:</p>
       <p className={css.trainSaid}>{writes}</p>
       {scores.length > 0 && (
         <p className={css.note}>On what it never practised: {scores.map((s, n) => <span key={s.name}>{n > 0 && '; '}{s.name} <b className={css.mono}>{percent(s.right / s.total)}</b></span>)}</p>

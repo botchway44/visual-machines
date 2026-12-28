@@ -3,8 +3,9 @@
 // The moving pictures of the walk-through. Everything here can be touched, and everything
 // follows the numbers at once. The styles switch the movement off for people who ask for less.
 
+import { CardName, useFaceOf } from './card-name'
 import { CSSProperties, PointerEvent, ReactNode, useEffect, useRef, useState, createContext, useId } from 'react'
-import { heat, maxAbs, num, percent, pickAt, show, spoken } from '@/lib/util'
+import { heat, maxAbs, num, percent, pickAt, spoken } from '@/lib/util'
 import { AllCards } from './all-cards'
 import { useMore } from './more'
 import css from './lab.module.css'
@@ -164,6 +165,8 @@ export function Editor({ title, note, names, rows, onChange, onReset }: {
 
 export type Node = {
   name: string
+  /** what is drawn for the name, when that is more than its letters */
+  label?: ReactNode
   /** shown in the box; drag to change it when onChange is there */
   value: number
   text?: string
@@ -193,7 +196,7 @@ export function Wires({ left, right, wires, leftTitle, rightTitle, beside: secon
   focus?: number
   /** colour each line by the left box it starts at, so that it can be followed */
   byRow?: boolean
-  /** letters in the longest name the right side can come to show, so that the columns stay where they are */
+  /** letters in the longest name the right side can come to so that the columns stay where they are */
   longest?: number
   /** joins these rows with the sum boxes and table that hold the same multiplications */
   trace?: string
@@ -247,9 +250,9 @@ export function Wires({ left, right, wires, leftTitle, rightTitle, beside: secon
             onBlur={() => setHot(null)}
             tabIndex={n.onChange ? -1 : 0}
           >
-            <b>{n.name}</b>
+            <b>{n.label ?? n.name}</b>
             {n.text !== undefined ? (
-              <span className={css.dial} style={byRow && side === 'from' ? { borderColor: own(i), background: `color-mix(in srgb, ${own(i)} 30%, transparent)` } : { background: heat(n.value, max) }}>{n.text}</span>
+              <span className={css.dial} data-heat="" style={byRow && side === 'from' ? { borderColor: own(i), background: `color-mix(in srgb, ${own(i)} 30%, transparent)` } : { background: heat(n.value, max) }}>{n.text}</span>
             ) : (
               <span className={css.moves} style={n.moves ? { viewTransitionName: n.moves } : undefined}>
                 <Dial value={n.value} max={max} label={`${n.name}: ${num(n.value)}`} onChange={n.onChange} />
@@ -331,10 +334,18 @@ export function Ruler({ tokens, shares, picked, onPick, drop }: {
 }) {
   const middle = shares.slice(0, picked).reduce((a, b) => a + b, 0) + shares[picked] / 2
   const at = drop !== null && pickAt(shares, drop) === picked ? drop : middle
+  const faceOf = useFaceOf()
+  /** what fits in a piece of the line: a picture needs less room than a letter does */
+  const piece = (t: string, s: number) => {
+    const src = faceOf(t)
+    // eslint-disable-next-line @next/next/no-img-element
+    if (src) return s > 0.032 && <img className={css.face} src={src} alt="" />
+    return s > 0.05 && <CardName t={t} />
+  }
   return (
     <div className={css.rulerWrap}>
       <div className={css.marker} style={{ left: `${(at * 100).toFixed(2)}%`, visibility: drop === null ? 'hidden' : 'visible' }} aria-hidden="true">
-        <b key={picked}>{show(tokens[picked])}</b>
+        <b key={picked}><CardName t={tokens[picked]} /></b>
         <span>▼</span>
       </div>
       <div className={css.ruler}>
@@ -350,7 +361,7 @@ export function Ruler({ tokens, shares, picked, onPick, drop }: {
             aria-pressed={j === picked}
             onClick={() => onPick(j)}
           >
-            {s > 0.05 ? show(tokens[j]) : ''}
+            {piece(tokens[j], s)}
           </button>
         ))}
       </div>

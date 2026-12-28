@@ -5,7 +5,7 @@
 
 import { ReactNode, useContext, useEffect, useId, useRef, useState } from 'react'
 import { br, Calc, fmt } from '@/lib/train-show'
-import { maxAbs } from '@/lib/util'
+import { heat, maxAbs } from '@/lib/util'
 import { Numbers } from './parts'
 import { PlayContext, SpeedContext } from './stage'
 import { useLight, useLit } from './linked'
@@ -44,6 +44,9 @@ export function CalcView({ calc, quiet }: { calc: Calc; quiet?: boolean }) {
     return () => clearInterval(t)
   }, [id, speed, quiet, mode, lines])
   const product = (t: { a: number; b?: number }) => t.a * (t.b ?? 1)
+  /** the colour of a term when numbers are shown as boxes */
+  const biggest = maxAbs([terms.map(product)])
+  const boxed = (v: number) => ({ 'data-box': '', style: { ['--heat' as string]: heat(v, biggest) } })
   const running = terms.slice(0, shown >= lines ? terms.length : shown).reduce((s, t) => s + product(t), 0)
   const done = shown > lines
   return (
@@ -55,13 +58,13 @@ export function CalcView({ calc, quiet }: { calc: Calc; quiet?: boolean }) {
           {listed.map((t, i) => (
             <li key={i} data-in={i < shown} data-term={`${group}:${i}`}>
               <span>{t.name}</span>
-              <b>{t.b === undefined ? fmt(t.a) : <>{br(t.a)} × {br(t.b)} = {fmt(product(t))}</>}</b>
+              <b {...boxed(product(t))}>{t.b === undefined ? fmt(t.a) : <>{br(t.a)} × {br(t.b)} = {fmt(product(t))}</>}</b>
             </li>
           ))}
           {rest.length > 0 && (
             <li data-in={shown >= lines}>
               <span>the other {rest.length} terms, added up</span>
-              <b>{fmt(rest.reduce((s, t) => s + product(t), 0))}</b>
+              <b {...boxed(rest.reduce((s, t) => s + product(t), 0) / rest.length)}>{fmt(rest.reduce((s, t) => s + product(t), 0))}</b>
             </li>
           )}
         </ul>

@@ -1,9 +1,10 @@
 'use client'
 
+import { CardName, useUnit } from './card-name'
 import { ReactNode, useState } from 'react'
 import { engine } from '@/lib/engine'
 import { CardSetName, CardShow, fmt } from '@/lib/train-show'
-import { num, percent, show as mark, spoken } from '@/lib/util'
+import { num, percent } from '@/lib/util'
 import { GridFilter, useShown } from './more'
 import css from './lab.module.css'
 
@@ -78,13 +79,14 @@ export function Sign({ op, how, down }: { op: string; how?: string; down?: boole
 export function WayTwoSteps({ show, g, blameStep, cardsName }: { show: CardShow; g: number; blameStep: string; cardsName: string }) {
   const q = show.question(g)
   const { letters, size, join } = show
+  const { one: unit, many: units } = useUnit()
   const [at, point] = useState<At>()
   const down = useShown(letters.length, 6)
   const across = useShown(q.poolBlame.length, 4, 1)
   const js = upTo(down.n), ds = upTo(across.n)
   const hidden = upTo(letters.length).slice(down.n)
   const added = (of: number[], d: number) => of.reduce((sum, j) => sum + q.blame[j] * show.answers[j][d], 0)
-  const rows = js.map((j) => ({ j, label: mark(letters[j]) }))
+  const rows = js.map((j) => ({ j, label: <CardName t={letters[j]} /> }))
   const cols = ds.map((d) => ({ d, label: d + 1 }))
   const one = show.one ? 'card' : 'answer card'
   const places = upTo(q.ids.length)
@@ -93,14 +95,14 @@ export function WayTwoSteps({ show, g, blameStep, cardsName }: { show: CardShow;
   const numbers = upTo(size).slice(0, join ? Math.min(size, across.n) : undefined)
   return (
     <section className={css.block}>
-      <GridFilter rows={down} rowName="letters" cols={across} colName="numbers" />
+      <GridFilter rows={down} rowName={units} cols={across} colName="numbers" />
       <Line wide label="Blame and the answer cards, which go in">
         <Matrix name="blame" from={blameStep} rows={rows} cols={[{ label: '' }]} at={at} point={point} cell={(j) => ({ value: fmt(q.blame[j]) })} />
         <Sign op="×" how="row by row" />
         <Matrix name={`${one}s`} from={cardsName} rows={rows} cols={cols} at={at} point={point} cell={(j, d) => ({ value: fmt(show.answers[j][d]) })} />
       </Line>
-      <Sign down op="↓" how="each letter’s blame × every number on its card" />
-      <Line label="Each letter's blame times its card, added down each column">
+      <Sign down op="↓" how={`each ${unit}’s blame × every number on its card`} />
+      <Line label={`Each ${unit}’s blame times its card, added down each column`}>
         <Matrix name={`blame × ${one}s, added down`} rows={rows} cols={cols} at={at} point={point}
           cell={(j, d) => ({ sum: <>{br(q.blame[j])} × {br(show.answers[j][d])}</>, value: fmt(q.blame[j] * show.answers[j][d]) })}
           foot={{
@@ -112,19 +114,19 @@ export function WayTwoSteps({ show, g, blameStep, cardsName }: { show: CardShow;
       <Sign down op="↓" how={join ? 'cut the pool blame back into the cards' : 'share the pool blame between the cards'} />
       {join ? (
         <Line label="The pool blame, cut back into the cards of the clue">
-          <Matrix name="pool blame, cut back into the cards of the clue" rows={places.map((p) => ({ label: <>{mark(letters[q.ids[p]])}<small> letter {p + 1}</small></> }))} cols={numbers.map((d) => ({ label: d + 1 }))}
+          <Matrix name="pool blame, cut back into the cards of the clue" rows={places.map((p) => ({ label: <><CardName t={letters[q.ids[p]]} /><small> {unit} {p + 1}</small></> }))} cols={numbers.map((d) => ({ label: d + 1 }))}
             cell={(p, d) => ({ sum: `pool blame ${p * size + d + 1}`, value: fmt(q.poolBlame[p * size + d]), out: true })} />
         </Line>
       ) : (
         <Line label="The pool blame, shared between the cards of the clue">
-          <Matrix name="pool blame, shared between the cards of the clue" rows={clue.map((id) => ({ label: mark(letters[id]) }))} cols={cols}
+          <Matrix name="pool blame, shared between the cards of the clue" rows={clue.map((id) => ({ label: <CardName t={letters[id]} /> }))} cols={cols}
             cell={(i, d) => {
               const times = q.ids.filter((id) => id === clue[i]).length
               return { sum: <>{br(q.poolBlame[d])} ÷ {n}{times > 1 && <> × {times}</>}</>, value: fmt((q.poolBlame[d] / n) * times), out: true }
             }} />
         </Line>
       )}
-      <Sign down op={show.one ? '+' : '↓'} how={show.one ? 'add what each card got as an answer (Way 1)' : 'put it on each letter’s card; a letter not in the clue gets 0'} />
+      <Sign down op={show.one ? '+' : '↓'} how={show.one ? 'add what each card got as an answer (Way 1)' : `put it on each ${unit}’s card; a ${unit} not in the clue gets 0`} />
       <Line label="This question’s blame for every card, finished">
         <Matrix name={show.one ? 'this question’s blame for every card' : 'this question’s blame for every clue card'} rows={rows} cols={cols} at={at} point={point}
           cell={(j, d) => {
@@ -144,15 +146,16 @@ export function ChangeSteps({ show, set, averageStep }: { show: CardShow; set: C
   const after = show.table(show.after, set)
   const step = show.before.step
   const [at, point] = useState<At>()
+  const { many: units } = useUnit()
   const down = useShown(show.letters.length, 6)
   const across = useShown(old[0].length, 2, 1)
-  const rows = upTo(down.n).map((j) => ({ j, label: mark(show.letters[j]) }))
+  const rows = upTo(down.n).map((j) => ({ j, label: <CardName t={show.letters[j]} /> }))
   const cols = upTo(across.n).map((d) => ({ d, label: d + 1 }))
   const blame = (j: number, d: number) => show.weightBlame(set, j, d)
   const name = `${show.setName(set)}s`
   return (
     <section className={css.block}>
-      <GridFilter rows={down} rowName="letters" cols={across} colName="numbers" />
+      <GridFilter rows={down} rowName={units} cols={across} colName="numbers" />
       <Line label="The old numbers, the average blame and the step size, which go in">
         <Matrix name={`old ${name}`} from="the cards as this round began" rows={rows} cols={cols} at={at} point={point} cell={(j, d) => ({ value: fmt(old[j][d]) })} />
         <Matrix name="average blame" from={averageStep} rows={rows} cols={cols} at={at} point={point} cell={(j, d) => ({ value: fmt(blame(j, d)) })} />
@@ -179,13 +182,14 @@ export function AgainSteps({ show, g, changeStep }: { show: CardShow; g: number;
   const across = useShown(now.pool.length, 4, 1)
   // the right letter is always among those shown
   const js = [...upTo(down.n), ...(q.y >= down.n ? [q.y] : [])]
-  const rows = js.map((j) => ({ j, label: mark(show.letters[j]) }))
+  const rows = js.map((j) => ({ j, label: <CardName t={show.letters[j]} /> }))
   const cols = upTo(across.n).map((d) => ({ d, label: d + 1 }))
   const one = show.one ? 'card' : 'answer card'
   const lossNow = -Math.log(now.shares[q.y])
+  const { many: units } = useUnit()
   return (
     <section className={css.block}>
-      <GridFilter rows={down} rowName="letters" cols={across} colName="numbers" />
+      <GridFilter rows={down} rowName={units} cols={across} colName="numbers" />
       <Line label="The new pool and the new cards, which go in">
         <Matrix name="new pool" from="the new cards of the clue" rows={[{ label: 'pool' }]} cols={cols} at={at} point={point} cell={(_, d) => ({ value: fmt(now.pool[d]) })} />
         <Matrix name={`new ${one}s`} from={changeStep} rows={rows} cols={cols} at={at} point={point} cell={(i, d) => ({ value: fmt(answers[js[i]][d]) })} />
@@ -200,7 +204,7 @@ export function AgainSteps({ show, g, changeStep }: { show: CardShow; g: number;
           cell={(i, k) => ({ value: percent(k ? now.shares[js[i]] : q.shares[js[i]]), out: k === 1 })} />
       </Line>
       <Line label="The loss before and after">
-        <Matrix name={<>loss = −ln(share of {mark(show.letters[q.y])})</>} rows={[{ label: spoken(show.letters[q.y]) }]} cols={[{ label: 'before' }, { label: 'after' }]}
+        <Matrix name={<>loss = −ln(share of <CardName t={show.letters[q.y]} />)</>} rows={[{ label: <CardName t={show.letters[q.y]} /> }]} cols={[{ label: 'before' }, { label: 'after' }]}
           cell={(_, k) => ({ sum: <>−ln({num(k ? now.shares[q.y] : q.shares[q.y], 5)})</>, value: num(k ? lossNow : q.loss, 4), out: k === 1 })} />
       </Line>
     </section>

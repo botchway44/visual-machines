@@ -1,5 +1,6 @@
 'use client'
 
+import { CardName } from './card-name'
 import { KeyboardEvent, useEffect, useRef, useState } from 'react'
 import { chipOf, Node, path } from '@/lib/debug-tree'
 import { Tex } from './tex'
@@ -28,6 +29,8 @@ export type Change = { before: number; after: number; kept: boolean }
 type Props = {
   /** every letter or word the machine knows, in card order */
   vocab: string[]
+  /** what each is called on screen, when that is not the letter itself */
+  names?: string[]
   dbg: DebuggerState
   open: boolean
   /** for models with a few practice questions: step through one whole training round instead */
@@ -46,6 +49,8 @@ type Props = {
 
 export function Debugger(p: Props) {
   const { dbg, vocab } = p
+  const names = p.names ?? vocab
+  const nameOf = (ch: string) => names[vocab.indexOf(ch)] ?? ch
   const outline = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -109,8 +114,8 @@ export function Debugger(p: Props) {
           none
         </button>
         {vocab.map((ch) => (
-          <button key={ch} type="button" className={css.pick} aria-pressed={p.answer === ch} aria-label={spoken(ch)} onClick={() => p.onAnswer(ch)}>
-            {show(ch)}
+          <button key={ch} type="button" className={css.pick} aria-pressed={p.answer === ch} aria-label={spoken(nameOf(ch))} onClick={() => p.onAnswer(ch)}>
+            <CardName t={nameOf(ch)} />
           </button>
         ))}
       </div>
@@ -118,7 +123,7 @@ export function Debugger(p: Props) {
         <div className={css.change} aria-live="polite">
           <p>
             {p.change.kept ? 'Changed. The share of' : 'One change, learned from this one question only, would move the share of'}{' '}
-            <b className={css.mono}>{show(p.answer)}</b> from <b className={css.mono}>{percent(p.change.before)}</b> to{' '}
+            <b className={css.mono}><CardName t={nameOf(p.answer)} /></b> from <b className={css.mono}>{percent(p.change.before)}</b> to{' '}
             <b className={css.mono}>{percent(p.change.after)}</b>.
             {p.change.after > 0.9 && ' It can jump this far because it listens to one question and ignores all the others.'}
           </p>
@@ -198,7 +203,7 @@ export function Debugger(p: Props) {
                 <Tex tex={step.numbers} />
               </>
             )}
-            {step.result && <Result key={step.id} values={step.result} first={[p.answer, vocab[p.guess]]} inOrder={step.phase === 'ids'} />}
+            {step.result && <Result key={step.id} values={step.result} first={[p.answer === null ? null : nameOf(p.answer), names[p.guess]]} inOrder={step.phase === 'ids'} />}
             {!!step.children?.length && (
               <button type="button" className={css.link} onClick={dbg.into}>
                 Go inside: {step.children.length} smaller step{step.children.length > 1 ? 's' : ''}

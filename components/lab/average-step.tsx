@@ -1,5 +1,6 @@
 'use client'
 
+import { CardName, useUnit } from './card-name'
 import { useState } from 'react'
 import { CardSetName, CardShow, fmt } from '@/lib/train-show'
 import { show as mark } from '@/lib/util'
@@ -15,6 +16,7 @@ const upTo = (n: number) => Array.from({ length: n }, (_, i) => i)
 
 export function AverageStep({ show, g }: { show: CardShow; g: number }) {
   const many = show.total
+  const { one: unit } = useUnit()
   // to begin with, a letter of the clue just followed, so that the first line is not all zero
   const [letter, setLetter] = useState(() => show.question(g).ids[0])
   // or every letter at once: only the averages, as grids the shape of the cards
@@ -30,11 +32,11 @@ export function AverageStep({ show, g }: { show: CardShow; g: number }) {
           Now <b>add</b> the {last} results, and <b>divide by {many}</b>.
         </>}
       </p>
-      <Choose label="letter" items={['all', ...show.letters.map(mark)]} value={all ? 0 : letter + 1} onChange={(i) => { setAll(i === 0); if (i) setLetter(i - 1) }} />
+      <Choose label={unit} items={['all', ...show.letters.map((t) => <CardName key={t} t={t} />)]} value={all ? 0 : letter + 1} onChange={(i) => { setAll(i === 0); if (i) setLetter(i - 1) }} />
       {!all && <>
         <div className={css.sideBySide}>{show.sets.map((set) => <Sum key={set} show={show} g={g} set={set} letter={letter} shown={shown} />)}</div>
         {moreQuestions}
-        {many > 1 && <Sign down op="↓" how={`the average rows: ${mark(show.letters[letter])}’s row in the result. Every letter is done the same way.`} />}
+        {many > 1 && <Sign down op="↓" how={`the average rows: ${mark(show.letters[letter])}’s row in the result. Every ${unit} is done the same way.`} />}
       </>}
       {(all || many > 1) && <Results show={show} lit={all ? undefined : letter} />}
     </section>
@@ -44,7 +46,8 @@ export function AverageStep({ show, g }: { show: CardShow; g: number }) {
 /** the results for every letter: one grid for each kind of card, side by side where there is room */
 function Results({ show, lit }: { show: CardShow; lit?: number }) {
   // the same letters are shown in every grid, so that their rows stay level
-  const [height, moreLetters] = useMore(show.letters.length, 8, 8, 'letters')
+  const { many: units } = useUnit()
+  const [height, moreLetters] = useMore(show.letters.length, 8, 8, units)
   return (
     <>
       <div className={css.sideBySide}>{show.sets.map((set) => <Every key={set} show={show} set={set} height={height} lit={lit} />)}</div>
@@ -62,7 +65,7 @@ function Every({ show, set, height, lit }: { show: CardShow; set: CardSetName; h
   return (
     <div>
       <Line label={title}>
-        <Matrix name={title.toLowerCase()} rows={rows.map((j) => ({ j, label: mark(show.letters[j]) }))} at={{ j: lit }} cols={upTo(width).map((d) => ({ d, label: d + 1 }))}
+        <Matrix name={title.toLowerCase()} rows={rows.map((j) => ({ j, label: <CardName t={show.letters[j]} /> }))} at={{ j: lit }} cols={upTo(width).map((d) => ({ d, label: d + 1 }))}
           cell={(j, d) => ({ value: fmt(show.weightBlame(set, j, d)) })} />
       </Line>
       {moreNumbers}
@@ -84,7 +87,7 @@ function Sum({ show, g, set, letter, shown }: { show: CardShow; g: number; set: 
     <div>
       <div className={css.scrollX} tabIndex={0} data-scroll="" role="group" aria-label={`Average blame on the ${show.setName(set)}`}>
         <table className={css.lessonTable}>
-          <caption>{show.setName(set)} of <b>{mark(show.letters[letter])}</b><small>from {show.one ? 'Way 1 + Way 2' : set === 'answer' ? 'Way 1' : 'Way 2'}</small></caption>
+          <caption>{show.setName(set)} of <b><CardName t={show.letters[letter]} /></b><small>from {show.one ? 'Way 1 + Way 2' : set === 'answer' ? 'Way 1' : 'Way 2'}</small></caption>
           <thead><tr><th scope="col" />{cols.map((d) => <th key={d} scope="col">number {d + 1}</th>)}</tr></thead>
           <tbody>
             {listed.map((k) => <tr key={k}><th scope="row">question {k + 1}</th>{cols.map((d) => <td key={d}>{fmt(of(k, d))}</td>)}</tr>)}

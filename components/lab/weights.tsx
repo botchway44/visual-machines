@@ -1,12 +1,14 @@
 'use client'
 
+import { tokensOf, unitOf } from '@/lib/vocab'
+import { CardName } from './card-name'
 import { ReactNode, useEffect, useMemo, useState } from 'react'
 import { engine } from '@/lib/engine'
 import { Files } from './files'
 import { flatten } from '@/lib/debug-tree'
 import { Tex } from './tex'
 import type { Forward, Model, TokenModel } from '@/lib/types'
-import { answerCards, Cell, heat, maxAbs, num, ordinal, percent, show, spoken } from '@/lib/util'
+import { answerCards, Cell, heat, maxAbs, num, ordinal, percent, spoken } from '@/lib/util'
 import css from './lab.module.css'
 
 type Props = {
@@ -32,14 +34,16 @@ export function Weights(p: Props & {
   const { model, forward } = p
   const [view, setView] = useState<View>('card')
   const [letter, setLetter] = useState<number | null>(null)
+  const names = tokensOf(model)
+  const unit = unitOf(model)
   const row = letter !== null && letter < model.alphabet.length ? letter : forward.ids[forward.ids.length - 1]
 
   const pickLetter = (label: string) => (
     <label className={css.field}>
       {label}
       <select value={row} onChange={(e) => setLetter(Number(e.target.value))}>
-        {Array.from(model.alphabet).map((ch, i) => (
-          <option key={i} value={i}>{spoken(ch)}</option>
+        {names.map((name, i) => (
+          <option key={i} value={i}>{spoken(name)}</option>
         ))}
       </select>
     </label>
@@ -64,8 +68,8 @@ export function Weights(p: Props & {
       </label>
       <p className={css.note}>{model.about}</p>
       <p className={css.note}>
-        {model.alphabet.length} letters · reads {model.context} · {model.pooling === 'join' ? 'joins' : 'averages'} the cards ·{' '}
-        {model.clue[0].length} numbers on a card · {model.answer ? 'two cards per letter' : 'one card per letter'}
+        {model.alphabet.length} {unit.many} · reads {model.context} · {model.pooling === 'join' ? 'joins' : 'averages'} the cards ·{' '}
+        {model.clue[0].length} numbers on a card · {model.answer ? `two cards per ${unit.one}` : `one card per ${unit.one}`}
       </p>
       <button type="button" className={css.btn} onClick={p.onReset} disabled={!p.changed}>
         Reset the weights
@@ -138,7 +142,7 @@ function OneCard({ model, row, selected, onSelect }: Props & { row: number }) {
             <div className={css.groups} tabIndex={0} role="group" aria-label="Answer card numbers" data-scroll>
             {Array.from({ length: model.context }, (_, k) => (
               <div key={k}>
-                <p className={css.note}>for the {ordinal(k + 1)} letter</p>
+                <p className={css.note}>for the {ordinal(k + 1)} {unitOf(model).one}</p>
                 <Bars set="answer" row={row} from={k * size} values={answers[row].slice(k * size, (k + 1) * size)} max={answerMax} selected={selected} onSelect={onSelect} />
               </div>
             ))}
@@ -176,7 +180,7 @@ function OneScore({ model, row, clue, forward }: Props & { row: number }) {
   return (
     <>
       {strip('the pool', forward.pool)}
-      {strip(`${model.answer ? 'answer card' : 'card'} of ${spoken(model.alphabet[row])}`, card)}
+      {strip(`${model.answer ? 'answer card' : 'card'} of ${spoken(tokensOf(model)[row])}`, card)}
       <p className={css.note}>
         Multiply the two lists place by place, then add up. Score <b className={css.mono}>{num(forward.scores[row])}</b>, share{' '}
         <b className={css.mono}>{percent(forward.shares[row])}</b>.
@@ -233,7 +237,7 @@ function AllWeights({ model, forward, selected, onSelect }: Props) {
           <div className={css.mapScroll}>
             {order.map((row) => (
               <div key={row} className={css.heatRow}>
-                <span className={css.mono}>{show(model.alphabet[row])}</span>
+                <span className={css.mono}><CardName t={tokensOf(model)[row]} /></span>
                 {table[row].map((v, col) => (
                   <button
                     key={col}
@@ -241,8 +245,8 @@ function AllWeights({ model, forward, selected, onSelect }: Props) {
                     tabIndex={col === 0 ? 0 : -1}
                     className={`${col % 8 === 7 ? css.gap : ''} ${selected?.set === set && selected.row === row && selected.col === col ? css.selected : ''}`}
                     style={{ background: heat(v, max) }}
-                    aria-label={`${spoken(model.alphabet[row])}, number ${col + 1}: ${num(v)}`}
-                    title={`${spoken(model.alphabet[row])} ${col + 1}: ${num(v)}`}
+                    aria-label={`${spoken(tokensOf(model)[row])}, number ${col + 1}: ${num(v)}`}
+                    title={`${spoken(tokensOf(model)[row])} ${col + 1}: ${num(v)}`}
                     onClick={() => onSelect({ set, row, col })}
                     onKeyDown={(e) => {
                       const d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0
@@ -272,7 +276,7 @@ export function WeightEditor({ model, cell, onChange, onClose }: { model: Model;
   useEffect(() => setDraft(null), [cell.set, cell.row, cell.col])
   if (value === undefined) return null
   const reach = Math.max(3, Math.ceil(maxAbs(table!)))
-  const letter = spoken(model.alphabet[cell.row])
+  const letter = spoken(tokensOf(model)[cell.row])
   const card = !model.answer ? 'card' : cell.set === 'clue' ? 'clue card' : 'answer card'
   return (
     <div className={css.editor} role="group" aria-label="Change one weight" onKeyDown={(e) => e.key === 'Escape' && onClose()}>

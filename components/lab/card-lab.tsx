@@ -1,5 +1,8 @@
 'use client'
 
+import { tokensOf, unitOf } from '@/lib/vocab'
+import { CardName, Vocabulary } from './card-name'
+import { walkCode } from '@/lib/code'
 import { ReactNode, useEffect, useMemo, useState } from 'react'
 import { CardMap } from './card-map'
 import { cardParts } from './card-parts'
@@ -40,10 +43,10 @@ type Props = {
 }
 
 export function CardLab({ initial, fresh, onOther, shell, onLesson }: Props) {
-  const { cards, lessons, series, start: first } = useLibrary()
+  const { cards, lessons, series, starters, start: first } = useLibrary()
   const [model, setModel] = useState<Model>(initial ?? first)
   const [base, setBase] = useState<Model>(initial ?? first) // what "reset" goes back to
-  const [text, setText] = useState(fresh && initial?.text ? firstWords(initial.text) : 'the ')
+  const [text, setText] = useState((initial ?? first).start ?? (fresh && initial?.text ? firstWords(initial.text) : 'the '))
   const [hover, setHover] = useState<number | null>(null)
   const [selected, setSelected] = useState<Cell | null>(null)
   const [debugging, setDebugging] = useState(false)
@@ -56,6 +59,7 @@ export function CardLab({ initial, fresh, onOther, shell, onLesson }: Props) {
   const [room, setRoom] = useState(!!fresh) // the training room is open
   const [ready, setReady] = useState(false)
 
+  const unit = unitOf(model)
   const clue = useMemo(() => makeClue(model, text), [model, text])
   const forward = useMemo(() => engine.forward(model, clue.letters), [model, clue.letters])
   const right = answer !== null && model.alphabet.includes(answer) ? answer : null
@@ -97,7 +101,8 @@ export function CardLab({ initial, fresh, onOther, shell, onLesson }: Props) {
     setAnswer(null)
     setWhole(false)
     setHover(null)
-    setText((t) => tidy(next, t))
+    // what was typed for one machine means nothing to one with other cards, if either has its own beginning
+    setText((t) => next.start ?? (model.start ? 'the ' : tidy(next, t)))
   }
 
   // Read the machine and the clue from the address, once.
@@ -107,6 +112,7 @@ export function CardLab({ initial, fresh, onOther, shell, onLesson }: Props) {
     if (found) {
       setModel(found)
       setBase(found)
+      if (found.start) setText(found.start)
     }
     const t = q.get('text')
     if (t !== null) setText(tidy(found ?? first, t.slice(0, 200)))
@@ -206,6 +212,8 @@ export function CardLab({ initial, fresh, onOther, shell, onLesson }: Props) {
   const debuggerPanel = (
     <Debugger
       vocab={Array.from(model.alphabet)}
+      names={tokensOf(model)}
+      pickNote={model.things ? `Pick the right ${unit.one} to see how wrong the machine is, and how it would learn.` : undefined}
       dbg={dbg}
       open={debugging}
       round={rounds8 ? { on: wholeOn, toggle: () => { setDebugging(true); setWhole(!wholeOn); dbg.restart() } } : null}
@@ -280,7 +288,7 @@ export function CardLab({ initial, fresh, onOther, shell, onLesson }: Props) {
     ),
     flow: cardFlow(model, seen, picked),
   }
-  const letters = Array.from(model.alphabet).map(show)
+  const names = tokensOf(model)
   const change1 = (set: 'clue' | 'answer') => (row: number, col: number, v: number) => setModel((m) => setWeight(m, { set, row, col }, v))
   const putBack = model !== base ? reset : undefined
 
@@ -294,7 +302,9 @@ export function CardLab({ initial, fresh, onOther, shell, onLesson }: Props) {
         {trainable && <button type="button" onClick={() => setRoom(true)}>Watch it train</button>}
         <NewTrainingButton />
       </ArchitectureButton>
-      <p className={css.note}><a className={css.link} href="/story">Meals: see a cook guess the next dish, and learn</a></p>
+      {starters.filter((m) => m.id !== base.id).map((m) => (
+        <p key={m.id} className={css.note}>Or try one made to play with: <button type="button" className={css.link} onClick={() => choose(m.id)}>{m.name}</button></p>
+      ))}
       {lesson?.href && series && (
         <p className={css.note}>
           New to this? It is easier with the lesson: {link(lesson.href, lesson.lesson)}, part of the {link(series.href, `${series.name} series`)}.
@@ -303,8 +313,11 @@ export function CardLab({ initial, fresh, onOther, shell, onLesson }: Props) {
     </>
   )
 
+  // every screen names the cards as this machine does
+  const inWords = (screen: ReactNode) => <Vocabulary of={model}>{screen}</Vocabulary>
+
   if (room) {
-    return (
+    return inWords(
       <TrainWalk
         model={model}
         text={clue.letters}
@@ -324,25 +337,28 @@ export function CardLab({ initial, fresh, onOther, shell, onLesson }: Props) {
   }
 
   if (shell.view === 'start') {
-    return (
+    return inWords(
       <Start
         {...sides}
         learn={learn}
-        story={`/story?text=${encodeURIComponent(text)}`}
         onJump={(key) => {
           shell.setPart(['all-clue', ...(model.answer ? ['all-answer'] : []), 'letters', 'cards', 'pool', 'scores', 'shares', 'pick'].indexOf(key))
           goView('walk')
         }}
-        label="Type a few letters."
+        label={model.things ? `Tap a few ${unit.many}.` : 'Type a few letters.'}
+        choices={model.things && tokensOf(model).map((name, i) => ({ ch: model.alphabet[i], name }))}
         value={text}
         onChange={(t) => { setText(tidy(model, t)) }}
         onEnter={() => accept(forward.guess)}
-        mirror={Array.from(text).map((ch, i) => (clue.used.has(i) ? <span key={i} className={css.boxed}>{ch}</span> : ch))}
-        ghost={show(model.alphabet[forward.guess])}
+        mirror={model.things
+          // a row of things shows the last few tapped
+          ? Array.from(text, (ch, i) => <span key={i} className={clue.used.has(i) ? css.boxed : undefined}><CardName t={tokensOf(model)[model.alphabet.indexOf(ch)] ?? ch} /></span>).slice(-12)
+          : Array.from(text).map((ch, i) => (clue.used.has(i) ? <span key={i} className={css.boxed}>{ch}</span> : ch))}
+        ghost={<CardName t={tokensOf(model)[forward.guess]} />}
         scores={forward.scores}
-        guesses={forward.shares.map((share, i) => ({ name: show(model.alphabet[i]), share }))}
+        guesses={forward.shares.map((share, i) => ({ name: tokensOf(model)[i], share }))}
         onPick={(i) => accept(i)}
-        missing={missingLetters(Array.from(model.alphabet), (missing) =>
+        missing={model.things ? null : missingLetters(Array.from(model.alphabet), (missing) =>
           (base as { unused?: string }).unused && model.alphabet === base.alphabet
             ? (base as { unused?: string }).unused!
             : model.text && missing.every((c) => !model.text?.includes(c))
@@ -357,7 +373,7 @@ export function CardLab({ initial, fresh, onOther, shell, onLesson }: Props) {
     )
   }
 
-  const parts = cardParts({
+  const built = cardParts({
     model,
     clue,
     forward: seen,
@@ -379,11 +395,13 @@ export function CardLab({ initial, fresh, onOther, shell, onLesson }: Props) {
     bent: !!pool,
     onStraight: () => setBent(null),
   })
+  // the Python is only shown while the screen still has the numbers it gives
+  const parts = model === base && !pool ? built.map((p) => ({ ...p, code: walkCode(model, p.key, clue.letters) })) : built
   const key = parts[Math.min(shell.part, parts.length - 1)].key
   // the weights this part uses come first
   const answers = key === 'scores' || key === 'shares' || key === 'pick'
   const sets: ('clue' | 'answer')[] = !model.answer ? ['clue'] : answers ? ['answer', 'clue'] : ['clue', 'answer']
-  return (
+  return inWords(
     <Walk
       {...sides}
       shell={{ ...shell, setView: goView }}
@@ -397,8 +415,8 @@ export function CardLab({ initial, fresh, onOther, shell, onLesson }: Props) {
               {sets.map((set) => (
                 <Editor
                   key={`${base.id} ${set}`}
-                  title={!model.answer ? 'Cards, every letter' : set === 'clue' ? 'Clue cards, every letter' : 'Answer cards, every letter'}
-                  names={letters}
+                  title={`${!model.answer ? 'Cards' : set === 'clue' ? 'Clue cards' : 'Answer cards'}, every ${unit.one}`}
+                  names={names}
                   rows={set === 'answer' && model.answer ? model.answer : model.clue}
                   first={set === 'clue' ? forward.ids[forward.ids.length - 1] : forward.guess}
                   onChange={change1(set)}

@@ -54,6 +54,9 @@
 .root .textarea { position: absolute; inset: 0; width: 100%; height: 100%; resize: none; overflow: hidden; background: transparent; color: var(--color-ink); border: 0; outline: 0; }
 .boxed { background: var(--pg-soft); box-shadow: 0 2px 0 var(--pg-accent); }
 .ghost { color: var(--color-muted); opacity: 0.8; }
+/* what has been tapped, for a machine whose cards stand for things */
+.tapped { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.5rem 1rem; padding: 1rem 1.25rem; font-size: 1.125rem; }
+.tapChoices { justify-content: center; margin-bottom: 0.75rem; }
 
 .bar { display: block; height: 0.55rem; border-radius: 99px; background: color-mix(in srgb, var(--color-ink) 7%, transparent); overflow: hidden; }
 .bar > span { display: block; height: 100%; background: var(--pg-accent); transition: width 0.25s; }
@@ -612,6 +615,9 @@
 .root .centred table.sheet { padding-right: 4.6rem; }
 .centred .sheet tbody th { width: 4.6rem; }
 .centred .sheet th small { display: inline; margin-left: 0.5rem; }
+/* a named thing does not fit the narrow name column, which the padding on the right only balances */
+.root .centred table.sheet:has(.named) { padding-right: 0; }
+.centred .sheet:has(.named) tbody th { width: auto; }
 .upNext { margin: 0 auto 1rem; max-width: 34rem; padding: 0.7rem 1rem; border: 1px solid var(--pg-accent); border-radius: 12px; background: var(--pg-soft); text-wrap: balance; }
 @media (max-width: 640px) { .root .centred table.sheet { padding-right: 0; } .centred .sheet tbody th { width: auto; } .centred .sheet th small { display: none; } }
 
@@ -1042,3 +1048,28 @@
 .root .avgGrid tbody tr.addRow th { font-size: 1.25rem; color: var(--pg-accent); }
 .root .avgGrid tbody tr.addRow td { border: 0; border-top: 2px solid var(--pg-accent); border-radius: 0; text-align: center; font-size: 0.75rem; color: var(--color-muted); background: none; padding: 0.4rem; }
 .root .written { max-width: 40rem; margin: 1rem auto 0; text-align: center; font-family: var(--pg-mono); font-size: 0.8125rem; line-height: 1.8; }
+
+/* a thing's picture beside its name */
+.face { display: inline-block; width: 1.2em; height: 1.2em; vertical-align: -0.25em; margin-right: 0.25em; }
+.named { white-space: nowrap; }
+.ruler button .face { margin: 0; }
+/* a named thing needs a wider place than one letter */
+/* on the right of the lines the number comes first, so that each line runs into its box, however long the name */
+.wireCol:last-of-type .wireNode:has(.named) { flex-direction: row-reverse; }
+.wireCol:last-of-type .wireNode:has(.named) > b { text-align: left; }
+.wires:has(.wireCol:last-of-type .named) .wireHeadEnd { justify-content: flex-start; }
+.root .long:has(.named) tr > th:first-child { width: 9rem; }
+.board button:has(.named) { width: auto; min-width: 3.6rem; padding-inline: 0.4rem; }
+
+/* the Python that does the step on screen, closed until asked for */
+.code { max-width: 44rem; margin: 1.5rem auto 0; font-size: 0.8125rem; }
+.code summary { text-align: center; color: var(--color-muted); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.code pre { margin-top: 0.5rem; padding: 0.75rem 1rem; border: 1px solid var(--color-line); border-radius: 10px; overflow: auto; max-height: 22rem; font-family: var(--pg-mono); line-height: 1.6; text-align: left; }
+
+/* numbers as coloured boxes: the digits are hidden wherever the colour already says how big one is */
+.root .walkFoot .pillDigits { padding: 0 0.6rem; font-size: 0.75rem; min-width: 3.4rem; }
+html[data-boxes] .dial > span,
+html[data-boxes] [data-heat],
+html[data-boxes] [data-heat] :not(small) { color: transparent; }
+html[data-boxes] [data-box] { display: inline-block; min-width: 2.6rem; background: var(--heat); color: transparent; border: 1px solid var(--color-line); border-radius: 5px; }
+html[data-boxes] [data-box] * { color: transparent; }

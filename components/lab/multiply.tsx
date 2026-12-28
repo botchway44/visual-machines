@@ -3,9 +3,10 @@
 // How a letter gets its score: every number of the pool meets the number in the same place on the
 // letter's answer card, each pair is multiplied, and the results are added one after another.
 
+import { CardName } from './card-name'
 import { ReactNode, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { Dial, PlayContext, SpeedContext, StillContext } from './stage'
-import { maxAbs, num, percent, show, spoken } from '@/lib/util'
+import { heat, maxAbs, num, percent, spoken } from '@/lib/util'
 import css from './lab.module.css'
 
 /** One row of the pool: the numbers of one clue letter, or the whole pool when it was averaged. */
@@ -78,7 +79,7 @@ function Pairs({ p, j, shown }: { p: Props; j: number; shown: number }) {
             <th scope="col"><span className={css.srOnly}>row</span></th>
             {p.groups.map((g) => (
               <th key={g.from} scope="colgroup" colSpan={g.size} data-edge={g.from > 0}>
-                {g.letter ? <>from <b>{g.letter}</b></> : listOf(p)}
+                {g.letter ? <>from <b><CardName t={g.letter} /></b></> : listOf(p)}
               </th>
             ))}
           </tr>
@@ -97,7 +98,7 @@ function Pairs({ p, j, shown }: { p: Props; j: number; shown: number }) {
             ))}
           </tr>
           <tr>
-            <th scope="row" className={css.mulTried}>× <b>{show(p.tokens[j])}</b> card</th>
+            <th scope="row" className={css.mulTried}>× <b><CardName t={p.tokens[j]} /></b> card</th>
             {places.map((d) => (
               <td key={d} {...cell(d)}>
                 <Dial value={card[d]} max={cardMax} label={`Answer card of ${spoken(p.tokens[j])}, number ${d + 1}`} onChange={p.onCard && ((v) => p.onCard!(j, d, v))} />
@@ -106,7 +107,7 @@ function Pairs({ p, j, shown }: { p: Props; j: number; shown: number }) {
           </tr>
           <tr className={css.results}>
             <th scope="row">= result</th>
-            {places.map((d) => <td key={d} {...cell(d)}>{d < shown ? <span>{num(p.pool[d] * card[d])}</span> : ' '}</td>)}
+            {places.map((d) => <td key={d} {...cell(d)}>{d < shown ? <span data-box="" style={{ ['--heat' as string]: heat(p.pool[d] * card[d], maxAbs([p.pool.map((v, i) => v * card[i])])) }}>{num(p.pool[d] * card[d])}</span> : ' '}</td>)}
           </tr>
         </tbody>
       </table>
@@ -230,15 +231,15 @@ export function Multiply(p: Props) {
 
       <p className={css.mulLead} aria-live="polite">
         {done
-          ? <>All {count} tried. <b>{show(p.tokens[p.guess])}</b> has the biggest score, so it is the guess.</>
+          ? <>All {count} tried. <b><CardName t={p.tokens[p.guess]} /></b> has the biggest score, so it is the guess.</>
           : best < 0
             ? <>Press any {p.unit} to multiply its answer card with the {list}.</>
-            : <>Press any {p.unit} to see its sums. On top so far: <b>{show(p.tokens[best])}</b> with {num(p.scores[best])}.</>}
+            : <>Press any {p.unit} to see its sums. On top so far: <b><CardName t={p.tokens[best]} /></b> with {num(p.scores[best])}.</>}
       </p>
       <div className={css.board} role="group" aria-label={`Scores. Press a ${p.unit} to look at it.`}>
         {p.tokens.map((t, i) => (
           <button key={i} type="button" data-best={i === best} data-on={!every && i === j} data-seen={seen.has(i)} aria-label={`${spoken(t)}: ${seen.has(i) ? num(p.scores[i]) : 'not tried yet'}`} onClick={() => look(i)}>
-            <b>{show(t)}</b>
+            <b><CardName t={t} /></b>
             <span>{seen.has(i) ? num(p.scores[i]) : '·'}</span>
           </button>
         ))}
@@ -264,7 +265,7 @@ export function Multiply(p: Props) {
           <Pairs p={p} j={j} shown={shown} />
           <div ref={view}>
             <p className={css.mulTotal}>
-              Add the {n} results. Score of <b>{show(p.tokens[j])}</b>
+              Add the {n} results. Score of <b><CardName t={p.tokens[j]} /></b>
               <output>{num(shown === n ? p.scores[j] : total)}</output>
               {shown < n && <small>{shown} of {n} added</small>}
             </p>
@@ -276,7 +277,7 @@ export function Multiply(p: Props) {
       {every && p.tokens.map((t, i) => (
         <section key={i} className={css.mulLetter}>
           <p className={css.mulTotal}>
-            Score of <b>{show(t)}</b>
+            Score of <b><CardName t={t} /></b>
             <output>{num(p.scores[i])}</output>
           </p>
           <Pairs p={p} j={i} shown={n} />
@@ -290,7 +291,7 @@ export function Multiply(p: Props) {
           <ol className={css.standing} style={{ height: (allShares ? count : Math.min(8, count)) * 28, overflow: 'hidden' }}>
             {p.tokens.map((t, i) => (
               <li key={i} className={i === p.guess ? css.chosen : ''} style={{ transform: `translateY(${order.indexOf(i) * 28}px)` }}>
-                <b>{show(t)}</b>
+                <b><CardName t={t} /></b>
                 <span className={css.scoreBar}>
                   <span style={{ width: `${(2 + (98 * (p.scores[i] - low)) / (high - low)).toFixed(2)}%` }} />
                 </span>
@@ -308,7 +309,7 @@ export function Multiply(p: Props) {
             </div>
           )}
           <p className={css.mulGuess}>
-            The guess is <b>{show(p.tokens[p.guess])}</b>, with {percent(p.shares[p.guess])}.
+            The guess is <b><CardName t={p.tokens[p.guess]} /></b>, with {percent(p.shares[p.guess])}.
           </p>
         </>
       )}

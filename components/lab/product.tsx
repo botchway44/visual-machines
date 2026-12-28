@@ -1,6 +1,7 @@
 'use client'
 
-import { useState } from 'react'
+import { useUnit } from './card-name'
+import { ReactNode, useState } from 'react'
 import { fmt } from '@/lib/train-show'
 import { useShown, GridFilter } from './more'
 import { Sign } from './steps'
@@ -11,7 +12,7 @@ const br = (v: number) => (v < 0 ? `(${fmt(v)})` : fmt(v))
 const upTo = (n: number) => Array.from({ length: n }, (_, i) => i)
 
 /** from: the earlier step that worked these numbers out */
-type Line = { name: string; from: string; labels: string[]; values: number[] }
+type Line = { name: string; from: string; labels: ReactNode[]; values: number[] }
 
 /** A multiplication of two lists, the way it is read: first the two that go in, each as its own grid, then every
  *  one of the first times every one of the second. A result pointed at lights the two numbers it came from. */
@@ -24,12 +25,13 @@ export function Product({ down, across, result }: {
 }) {
   const [over, setOver] = useState<{ j: number; d: number }>()
   const rows = useShown(down.values.length, 6)
+  const { one: unit, many: units } = useUnit()
   const cols = useShown(across.values.length, 4, 1)
   const js = upTo(rows.n), ds = upTo(cols.n)
   const sum = `${down.name} × ${across.name}`
   return (
     <section className={css.block}>
-      <GridFilter rows={rows} rowName="letters" cols={cols} colName="numbers" />
+      <GridFilter rows={rows} rowName={units} cols={cols} colName="numbers" />
       <div className={css.scrollX} tabIndex={0} data-scroll="" role="group" aria-label={`${across.name} and ${down.name}, the numbers that go in`}>
         <div className={`${css.gridSum} ${css.gridWide}`}>
           <table className={css.avgGrid}>
@@ -48,7 +50,7 @@ export function Product({ down, across, result }: {
       <div className={css.scrollX} tabIndex={0} data-scroll="" role="group" aria-label={`${sum} = ${result}`}>
         <table className={css.avgGrid}>
           <caption><b>{sum}</b> = <b>{result}</b></caption>
-          <thead><tr><th scope="col" aria-label="letter" />{ds.map((d) => <th key={d} scope="col">{across.labels[d]}</th>)}</tr></thead>
+          <thead><tr><th scope="col" aria-label={unit} />{ds.map((d) => <th key={d} scope="col">{across.labels[d]}</th>)}</tr></thead>
           <tbody>
             {js.map((j) => (
               <tr key={j}>

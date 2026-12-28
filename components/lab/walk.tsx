@@ -2,6 +2,8 @@
 
 // The calm way in: one box to type in, then a walk through the machine, one part at a time.
 
+import { CardName } from './card-name'
+import { DigitsButton } from './digits'
 import { CSSProperties, ReactNode, useEffect, useLayoutEffect, useRef, useState, useMemo } from 'react'
 import { flushSync } from 'react-dom'
 import { Flow, FlowSide, FlowStage, useNarrow } from './flow'
@@ -79,6 +81,8 @@ export type Part = {
   /** one or two plain sentences */
   say: ReactNode
   body: ReactNode
+  /** the Python that does this step */
+  code?: string
   /** how long play stays here, when the usual time is too short or too long (milliseconds at ×1) */
   wait?: number
   /** the same, when play shows one sum of every step */
@@ -94,7 +98,26 @@ type TypeProps = {
   onEnter: () => void
   /** the typed text again, with boxes around what is read */
   mirror: ReactNode
-  ghost: string
+  ghost: ReactNode
+  /** for a machine whose cards stand for things, which cannot be typed: one to tap for each */
+  choices?: { ch: string; name: string }[]
+}
+
+/** the choices come first, so that the lines to the guesses start at the row that was tapped */
+function TapBox(p: TypeProps & { choices: { ch: string; name: string }[] }) {
+  return (
+    <>
+      <p className={css.invite} id="pg-tap">{p.label}</p>
+      <div className={`${css.chips} ${css.tapChoices}`} role="group" aria-labelledby="pg-tap">
+        {p.choices.map((c) => <button key={c.ch} type="button" className={css.pick} onClick={() => p.onChange(p.value + c.ch)}><CardName t={c.name} /></button>)}
+        <button type="button" className={css.pick} disabled={!p.value} aria-label="Take the last one back" onClick={() => p.onChange(p.value.slice(0, -1))}>⌫</button>
+      </div>
+      <div className={`${css.writeBox} ${css.startBox} ${css.tapped}`} aria-live="polite">
+        {p.mirror}
+        <span className={css.ghost}>{p.ghost}</span>
+      </div>
+    </>
+  )
 }
 
 function TypeBox(p: TypeProps) {
@@ -179,14 +202,12 @@ function Header({ shell, machine, children }: { shell: Shell; machine: ReactNode
   )
 }
 
-export function Start({ back, learn, story, scores, guesses, onPick, warn, missing, onGo, shell, machine, setup, flow, onJump, ...type }: TypeProps & Sides & {
+export function Start({ back, learn, scores, guesses, onPick, warn, missing, onGo, shell, machine, setup, flow, onJump, ...type }: TypeProps & Sides & {
   guesses: Guess[]
   /** a way out, for a screen that lies over another one */
   back?: ReactNode
   /** where to read about this machine */
   learn?: ReactNode
-  /** a link to the story, where it can follow on from this screen */
-  story?: string
   /** what rides along the lines out: each guess's score */
   scores: number[]
   onPick: (i: number) => void
@@ -216,7 +237,7 @@ export function Start({ back, learn, story, scores, guesses, onPick, warn, missi
       <p className={css.phoneNote}>For the best experience, use a desktop.</p>
       <div className={css.middle}>
         <div ref={area}>
-        <TypeBox {...type} />
+        {type.choices ? <TapBox {...type} choices={type.choices} /> : <TypeBox {...type} />}
         <div role="status">{warn}</div>
         {all ? null : <GuessLines area={area} shares={lined} scores={shown.map((g) => scores[g.i])} />}
         {all && (
@@ -229,14 +250,13 @@ export function Start({ back, learn, story, scores, guesses, onPick, warn, missi
           {shown.map((g) => (
             <li key={g.i}>
               <button type="button" data-pg-guess="" className={g.i === top ? css.best : undefined} onClick={() => onPick(g.i)}>
-                <b>{g.name}</b>
+                <b><CardName t={g.name} /></b>
                 <span>{(g.share * 100).toFixed(1)}%</span>
               </button>
             </li>
           ))}
         </ul>
         </div>
-        {story && <p className={css.startGuess}><a className={css.link} href={story}>Walk through a story with this text</a></p>}
         <p className={css.startGuess}>{all ? 'Every guess. Tap one to add it.' : 'The top guesses. Tap one to add it.'}</p>
         {ranked.length > 5 && (
           <button type="button" className={css.more} aria-expanded={all} onClick={() => setAll(!all)}>
@@ -505,6 +525,12 @@ export function Walk({ shell, machine, setup, flow, parts, drawer, sheet, onShee
                 {whole ? <h2>{p.title}</h2> : <h1>{p.title}</h1>}
                 {p.say && <p className={css.say}>{p.say}</p>}
                 <Linked>{p.body}</Linked>
+                {p.code && (
+                  <details className={css.code}>
+                    <summary>The Python for this step</summary>
+                    <pre tabIndex={0}><code>{p.code}</code></pre>
+                  </details>
+                )}
               </section>
             ))}
           </PlayContext.Provider>
@@ -540,6 +566,7 @@ export function Walk({ shell, machine, setup, flow, parts, drawer, sheet, onShee
             <span className={css.pillTitle}>{part.title}</span>
           </button>
           <button type="button" className={`${css.pillBtn} ${css.pillNext}`} aria-label="Next" title="Next" onClick={() => move(at + 1)} aria-disabled={last}>→</button>
+          <DigitsButton />
           <select className={css.pillSpeed} aria-label="Speed" value={speed} onChange={(e) => setSpeed(Number(e.target.value))}>
             <option value={0.5}>×0.5</option>
             <option value={1}>×1</option>

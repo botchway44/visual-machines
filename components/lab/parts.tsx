@@ -2,9 +2,10 @@
 
 // The pieces the walk-through is drawn with: tables of numbers, scores, shares and the pick.
 
+import { CardName, useUnit } from './card-name'
 import { ReactNode, useState } from 'react'
 import { Count, Ruler, step } from './stage'
-import { heat, maxAbs, num, percent, pickAt, show, spoken } from '@/lib/util'
+import { heat, maxAbs, num, percent, pickAt, spoken } from '@/lib/util'
 import { useLit } from './linked'
 import { useMore } from './more'
 import css from './lab.module.css'
@@ -59,7 +60,7 @@ export function Numbers({ title, note, rows, from = 1, max, heads, pick, termCol
               <tr key={i} className={`${row.strong ? css.strong : ''} ${row.faded ? css.faded : ''}`} style={step(i)}>
                 <th scope="row" data-term={row.term}>{typeof row.name === 'string' && row.name.length > 8 ? <span className={css.longName}>{row.name}</span> : row.name}</th>
                 {row.values.map((v, d) => (
-                  <td key={d} data-term={row.along ? `${row.along}:${d}` : termCol ? `${termCol}:${d}` : d === lit ? row.term : undefined} data-pick={d === lit || undefined} style={{ background: heat(v, top) }}>
+                  <td key={d} data-term={row.along ? `${row.along}:${d}` : termCol ? `${termCol}:${d}` : d === lit ? row.term : undefined} data-pick={d === lit || undefined} data-heat="" style={{ background: heat(v, top) }}>
                     <Num value={v} text={row.format?.(v)} label={`${row.said}, number ${from + d}: ${row.format?.(v) ?? num(v)}`} open={row.open && (() => row.open!(d))} />
                   </td>
                 ))}
@@ -109,8 +110,9 @@ export function OnRequest({ label, children }: { label: string; children: ReactN
 }
 
 export function Scores(p: Scored & { cards: number[][]; openScore: (j: number) => void; openCell: (j: number, d: number) => void; cardName: string }) {
+  const { one: unit } = useUnit()
   const [sorted, setSorted] = useState(true)
-  const [n, more] = useMore(p.tokens.length, SHORT, SHORT, 'letters', 0)
+  const [n, more] = useMore(p.tokens.length, SHORT, SHORT, 'cards', 0)
   const order = sorted ? byShare(p.shares) : p.tokens.map((_, i) => i)
   const shown = order.slice(0, n)
   const top = maxAbs(p.cards)
@@ -124,7 +126,7 @@ export function Scores(p: Scored & { cards: number[][]; openScore: (j: number) =
         <table className={`${css.sheet} ${css.withScore}`}>
           <thead>
             <tr>
-              <th scope="col"><span className={css.srOnly}>letter</span></th>
+              <th scope="col"><span className={css.srOnly}>{unit}</span></th>
               <th scope="col">score</th>
               {p.cards[0].map((_, d) => <th key={d} scope="col">{d + 1}</th>)}
             </tr>
@@ -132,12 +134,12 @@ export function Scores(p: Scored & { cards: number[][]; openScore: (j: number) =
           <tbody>
             {shown.map((j, i) => (
               <tr key={j} className={`${j === p.guess ? css.strong : ''} ${j === p.answer ? css.answerRow : ''}`} style={step(i)}>
-                <th scope="row">{show(p.tokens[j])}</th>
+                <th scope="row"><CardName t={p.tokens[j]} /></th>
                 <td className={css.total}>
                   <Num value={p.scores[j]} label={`Score of ${spoken(p.tokens[j])}: ${num(p.scores[j])}`} open={() => p.openScore(j)} />
                 </td>
                 {p.cards[j].map((v, d) => (
-                  <td key={d} style={{ background: heat(v, top) }}>
+                  <td key={d} data-heat="" style={{ background: heat(v, top) }}>
                     <Num value={v} label={`${p.cardName} of ${spoken(p.tokens[j])}, number ${d + 1}: ${num(v)}`} open={() => p.openCell(j, d)} />
                   </td>
                 ))}
@@ -153,7 +155,8 @@ export function Scores(p: Scored & { cards: number[][]; openScore: (j: number) =
 
 /** Scores to shares: e to the score, then divide by the total. */
 export function Shares(p: Scored & { openPower: (j: number) => void; openShare: (j: number) => void; openTotal: () => void }) {
-  const [n, more] = useMore(p.tokens.length, SHORT, SHORT, 'letters', 0)
+  const { one: unit } = useUnit()
+  const [n, more] = useMore(p.tokens.length, SHORT, SHORT, 'cards', 0)
   const order = byShare(p.shares)
   const picked = useLit('row', p.tokens.length)
   const shown = order.filter((j, i) => i < n || j === picked)
@@ -169,7 +172,7 @@ export function Shares(p: Scored & { openPower: (j: number) => void; openShare: 
         <table className={`${css.sheet} ${css.shares}`}>
           <thead>
             <tr>
-              <th scope="col"><span className={css.srOnly}>letter</span></th>
+              <th scope="col"><span className={css.srOnly}>{unit}</span></th>
               <th scope="col">score</th>
               <th scope="col">{shifted ? 'e^(score − biggest)' : 'e^score'}</th>
               <th scope="col">share</th>
@@ -179,7 +182,7 @@ export function Shares(p: Scored & { openPower: (j: number) => void; openShare: 
           <tbody>
             {shown.map((j, i) => (
               <tr key={j} className={`${j === p.guess ? css.strong : ''} ${j === p.answer ? css.answerRow : ''}`} style={step(i)}>
-                <th scope="row">{show(p.tokens[j])}</th>
+                <th scope="row"><CardName t={p.tokens[j]} /></th>
                 <td data-pick={j === picked || undefined}><span className={css.num}>{num(p.scores[j])}</span></td>
                 <td data-pick={j === picked || undefined}><Num value={e[j]} label={`e to the score of ${spoken(p.tokens[j])}: ${num(e[j])}`} open={() => p.openPower(j)} /></td>
                 <td data-pick={j === picked || undefined}><Num value={p.shares[j]} text={percent(p.shares[j])} label={`Share of ${spoken(p.tokens[j])}: ${percent(p.shares[j])}`} open={() => p.openShare(j)} /></td>
@@ -222,7 +225,7 @@ export function Pick(p: Scored & {
     <>
       <div className={css.winner}>
         <button key={p.picked} type="button" className={css.winnerCh} onClick={p.onGuess} aria-label={`The pick is ${spoken(p.tokens[p.picked])}. Show how the guess is made.`}>
-          {show(p.tokens[p.picked])}
+          <CardName t={p.tokens[p.picked]} />
         </button>
         <p>
           <Count value={p.shares[p.picked]} text={percent} />
@@ -246,7 +249,7 @@ export function Pick(p: Scored & {
         <div className={css.chips}>
           {p.tokens.map((t, j) => (
             <button key={j} type="button" className={css.pick} aria-pressed={p.answer === j} aria-label={spoken(t)} onClick={() => p.onAnswer(p.answer === j ? -1 : j)}>
-              {show(t)}
+              <CardName t={t} />
             </button>
           ))}
         </div>
