@@ -9,7 +9,7 @@ import { Select } from './select'
 import { Dial, step, Wires } from './stage'
 import { maxAbs } from '@/lib/util'
 import { Numbers, Reload, Row } from './parts'
-import { Part, Shell, Start, View, Walk } from './walk'
+import { Part, Start, Walk, useShell } from './walk'
 import { NUMBERED } from '@/lib/model-messages'
 import type { RealFiles } from '@/lib/real-store'
 import { wording } from '@/lib/wording'
@@ -39,13 +39,8 @@ export function RealScreen({ files, onBack }: { files: RealFiles; onBack: () => 
   const [every, setEvery] = useState(false) // every number of a list, or the first few
   const [which, setWhich] = useState(0) // the guess whose score is drawn with lines
   // where the reader is, the same as on our own machines
-  const [view, setView] = useState<View>('start')
-  const [part, setPart] = useState(0)
-  const [drawer, setDrawer] = useState(false)
-  const [setup, setSetup] = useState(false)
-  const [flow, setFlow] = useState(false)
-  const [flowWidth, setFlowWidth] = useState(320)
-  const shell: Shell = { view, setView, part, setPart, drawer, setDrawer, setup, setSetup, flow, setFlow, flowWidth, setFlowWidth }
+  const shell = useShell('start')
+  const { view, setView, setPart } = shell
 
   // ask a moment after typing stops; at once while the model is writing
   useEffect(() => {

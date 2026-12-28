@@ -1,0 +1,268 @@
+{
+ "title": "The cook who guesses the next order",
+ "label": "Meals",
+ "sizes": [
+  1,
+  2,
+  8
+ ],
+ "seed": 42,
+ "step": 0.5,
+ "join": false,
+ "words": {
+  "guesser": "The cook",
+  "thing": "dish",
+  "things": "dishes",
+  "held": "The last four orders",
+  "slip": "order slip (pool)",
+  "type": "Tap a dish to order it. The cook reads the last four orders.",
+  "watch": "See how the cook guesses",
+  "learn": "Watch the cook learn"
+ },
+ "things": [
+  {
+   "name": "pizza",
+   "face": "1f355",
+   "card": [
+    0.8,
+    -0.7
+   ]
+  },
+  {
+   "name": "burger",
+   "face": "1f354",
+   "card": [
+    0.9,
+    -0.8
+   ]
+  },
+  {
+   "name": "taco",
+   "face": "1f32e",
+   "card": [
+    0.4,
+    -0.6
+   ]
+  },
+  {
+   "name": "curry",
+   "face": "1f35b",
+   "card": [
+    0.5,
+    -0.6
+   ]
+  },
+  {
+   "name": "fries",
+   "face": "1f35f",
+   "card": [
+    1.0,
+    -0.5
+   ]
+  },
+  {
+   "name": "cola",
+   "face": "1f964",
+   "card": [
+    0.6,
+    0.8
+   ]
+  },
+  {
+   "name": "salad",
+   "face": "1f957",
+   "card": [
+    -0.9,
+    -0.3
+   ]
+  },
+  {
+   "name": "cake",
+   "face": "1f370",
+   "card": [
+    0.7,
+    0.9
+   ]
+  },
+  {
+   "name": "green tea",
+   "face": "1f375",
+   "card": [
+    -0.7,
+    0.1
+   ]
+  },
+  {
+   "name": "apple",
+   "face": "1f34e",
+   "card": [
+    -0.8,
+    0.7
+   ]
+  },
+  {
+   "name": "ice cream",
+   "face": "1f368",
+   "card": [
+    0.3,
+    1.0
+   ]
+  },
+  {
+   "name": "steak",
+   "face": "1f969",
+   "card": [
+    0.7,
+    -0.9
+   ]
+  },
+  {
+   "name": "sushi",
+   "face": "1f363",
+   "card": [
+    -0.5,
+    -0.5
+   ]
+  },
+  {
+   "name": "noodle soup",
+   "face": "1f35c",
+   "card": [
+    -0.3,
+    -0.8
+   ]
+  }
+ ],
+ "start": [
+  "pizza",
+  "burger",
+  "taco",
+  "curry"
+ ],
+ "book": [
+  "pizza",
+  "cola",
+  "fries",
+  "burger",
+  "cola",
+  "pizza",
+  "fries",
+  "cola",
+  "sushi",
+  "green tea",
+  "noodle soup",
+  "sushi",
+  "green tea",
+  "noodle soup",
+  "sushi",
+  "cake",
+  "ice cream",
+  "apple",
+  "cake",
+  "ice cream",
+  "cake",
+  "apple",
+  "steak",
+  "curry",
+  "taco",
+  "steak",
+  "curry",
+  "taco",
+  "curry",
+  "salad",
+  "apple",
+  "green tea",
+  "salad",
+  "apple",
+  "salad",
+  "green tea"
+ ],
+ "ready": {
+  "size": 8,
+  "rounds": 300
+ },
+ "code": {
+  "make": "from machine import *\n\ndishes = {things}\nmachine = Machine(Kinds.AVERAGE, lookback=4, numbers_per_card={size}, letters=dishes)",
+  "data": "clue = \"{clue}\"\nbook = (\"{book}\")\nquestions = machine.generate_questions(book)"
+ },
+ "parts": [
+  {
+   "key": "menu",
+   "title": "Every dish has a card",
+   "say": "The cook has one card for each dish. These numbers are all that the cook knows. Numbers on a card: {size}.",
+   "code": "for dish in dishes:\n    print(dish, [round(x, 3) for x in machine.answer_card(dish)])"
+  },
+  {
+   "key": "orders",
+   "title": "Take the cards of the last four orders",
+   "say": "The friend ordered these four dishes. The cook takes their four cards.",
+   "code": "print(machine.pick_up_cards(clue))"
+  },
+  {
+   "key": "slip",
+   "title": "Write the order slip (pool)",
+   "say": "For each place on the card: add the four numbers and divide by 4.",
+   "code": "print([round(x, 3) for x in machine.make_pool(machine.pick_up_cards(clue))])"
+  },
+  {
+   "key": "scores",
+   "title": "Give every dish a score",
+   "say": "For each dish: multiply the slip by the dish's card, place by place, and add the results.",
+   "code": "for dish, score in zip(dishes, machine.score_all(machine.make_pool(machine.pick_up_cards(clue)))):\n    print(dish, round(score, 3))"
+  },
+  {
+   "key": "shares",
+   "title": "Share out 100%",
+   "say": "e to the power of each score, divided by the total of them all. All the shares together are 100%.",
+   "code": "machine.show_shares(clue)"
+  },
+  {
+   "key": "pick",
+   "title": "The cook guesses",
+   "say": "The dish with the biggest share. Now the friend orders: tap a dish. It joins the last four and the oldest leaves.",
+   "code": "print(repr(machine.guess(clue)))"
+  },
+  {
+   "key": "book",
+   "title": "The order book (training text)",
+   "say": "To learn, the cook reads what the friend ordered before. The friend eats in moods: fast food, Japanese food, sweets, dinners, then fresh food. Every four orders in a row are one question, and the next order is its answer.",
+   "code": "print(len(questions), \"questions, the first:\", questions[0])"
+  },
+  {
+   "key": "wrong",
+   "title": "How wrong is the cook?",
+   "say": "Take one question. Look at the share of the dish that really came next. A small share gives a big loss: loss = −ln(share).",
+   "code": "asked, came = questions[{at}]\nprint(repr(asked), \"->\", repr(came), \"loss\", round(machine.how_wrong(asked, came), 3))"
+  },
+  {
+   "key": "complaint",
+   "title": "Every dish sends a complaint",
+   "say": "complaint = share it got − share it should have got. The dish that came should have got 100%, every other dish 0%.",
+   "code": "asked, came = questions[{at}]\nshares = machine.turn_into_shares(machine.score_all(machine.make_pool(machine.pick_up_cards(asked))))\nfor dish, got in zip(dishes, shares):\n    print(dish, round(got - (1 if dish == came else 0), 3))"
+  },
+  {
+   "key": "blame",
+   "title": "The complaint goes back to the cards (blame)",
+   "say": "A card counts twice: once as an answer (way 1), and once inside the slip if it was one of the four orders (way 2). Tap a dish.",
+   "code": "asked, came = questions[{at}]\nblame = machine.find_blame(asked, came)\nfor dish in dishes:\n    print(dish, [round(x, 3) for x in blame.of(dish)])"
+  },
+  {
+   "key": "change",
+   "title": "Change every card once",
+   "say": "One round: do this for all the questions, take the average blame, then new number = old number − {step} × blame.",
+   "code": "blame = machine.add_up_blame(questions)\nmachine.change_cards(blame)    # one more round\nprint(round(machine.average_loss(questions), 3), machine.count_right(questions), \"right of\", len(questions))"
+  },
+  {
+   "key": "rounds",
+   "title": "Round after round",
+   "say": "Train more. Over many rounds the loss goes down and more questions come out right, though not at every step. Cards with more numbers can learn more.",
+   "code": "print(round(machine.average_loss(questions), 3), machine.count_right(questions), \"right of\", len(questions))"
+  },
+  {
+   "key": "again",
+   "title": "Ask the cook again",
+   "say": "Ask the first question of the order book, with the cards as they are now. Different orders follow much the same four, so no dish can get 100%.",
+   "code": "asked, came = questions[0]\nprint(\"the guess is\", repr(machine.guess(asked)), \"- the book says\", repr(came))\nmachine.show_shares(asked)"
+  }
+ ]
+}

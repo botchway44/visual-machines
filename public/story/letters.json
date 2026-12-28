@@ -1,0 +1,112 @@
+{
+ "title": "The machine that guesses the next letter",
+ "label": "Text",
+ "sizes": [
+  2,
+  8
+ ],
+ "seed": 42,
+ "words": {
+  "guesser": "The machine",
+  "thing": "letter",
+  "things": "letters",
+  "held": "The last four letters",
+  "slip": "long list (pool)",
+  "type": "Type some text. The machine reads the last four letters.",
+  "watch": "See how it guesses",
+  "learn": "Watch it learn"
+ },
+ "from": {
+  "lesson": "04-keep-the-order",
+  "machine": "final-8"
+ },
+ "typed": "the ",
+ "ready": {
+  "size": 8
+ },
+ "code": {
+  "make": "from machine import *\n\nmachine = Machine(Kinds.JOINED, lookback=4, numbers_per_card={size}, letters=COURSE_LETTERS, step={step})",
+  "ready": "from machine import *\n\nmachine = load(Models.SANKOFA_8)    # already trained",
+  "data": "clue = \"{clue}\"\nquestions = machine.generate_questions(read_text(\"data.txt\"))"
+ },
+ "parts": [
+  {
+   "key": "menu",
+   "title": "Every letter has two cards",
+   "say": "The machine has 24 symbols: letters, the space (␣), the dot and the new line (⏎). Each has a clue card, used when it is read, and a longer answer card, used when it is scored. Numbers on a clue card: {size}. These numbers are all that the machine knows.",
+   "code": "for i, letter in enumerate(machine.letters):\n    print(repr(letter), machine.brain.cards[i], machine.answer_card(letter)[:4])"
+  },
+  {
+   "key": "orders",
+   "title": "Take the cards of the last four letters",
+   "say": "For each of the last four letters, the machine takes its clue card. The order stays: first letter first.",
+   "code": "print(machine.pick_up_cards(clue))"
+  },
+  {
+   "key": "slip",
+   "title": "Lay the cards side by side (pool)",
+   "say": "The four cards are put one after another into one long list. Nothing is mixed, so the machine can tell which letter came first.",
+   "code": "print([round(x, 3) for x in machine.make_pool(machine.pick_up_cards(clue))])"
+  },
+  {
+   "key": "scores",
+   "title": "Give every letter a score",
+   "say": "For each letter: multiply the long list by the letter's answer card, place by place, and add the results.",
+   "code": "for letter, score in zip(machine.letters, machine.score_all(machine.make_pool(machine.pick_up_cards(clue)))):\n    print(repr(letter), round(score, 3))"
+  },
+  {
+   "key": "shares",
+   "title": "Share out 100%",
+   "say": "e to the power of each score, divided by the total of them all. All the shares together are 100%.",
+   "code": "machine.show_shares(clue)"
+  },
+  {
+   "key": "pick",
+   "title": "The machine guesses",
+   "say": "The letter with the biggest share. Tap a letter: it joins the last four and the oldest leaves.",
+   "code": "print(repr(machine.guess(clue)))"
+  },
+  {
+   "key": "book",
+   "title": "The book (training text)",
+   "say": "To learn, the machine reads a small book. Every four letters in a row are one question, and the next letter is its answer.",
+   "code": "print(len(questions), \"questions, the first:\", questions[0])"
+  },
+  {
+   "key": "wrong",
+   "title": "How wrong is the machine?",
+   "say": "Take one question. Look at the share of the letter that really came next. A small share gives a big loss: loss = −ln(share).",
+   "code": "asked, came = questions[{at}]\nprint(repr(asked), \"->\", repr(came), \"loss\", round(machine.how_wrong(asked, came), 3))"
+  },
+  {
+   "key": "complaint",
+   "title": "Every letter sends a complaint",
+   "say": "complaint = share it got − share it should have got. The letter that came should have got 100%, every other letter 0%.",
+   "code": "asked, came = questions[{at}]\nshares = machine.turn_into_shares(machine.score_all(machine.make_pool(machine.pick_up_cards(asked))))\nfor letter, got in zip(machine.letters, shares):\n    print(repr(letter), round(got - (1 if letter == came else 0), 3))"
+  },
+  {
+   "key": "blame",
+   "title": "The complaint goes back to the cards (blame)",
+   "say": "Way 1: every answer card gets its complaint times the long list. Way 2: the complaints go back through the answer cards to the long list, and each part of it belongs to one of the four clue cards. Tap a letter.",
+   "code": "asked, came = questions[{at}]\nblame = machine.find_blame(asked, came)\nfor letter in machine.letters:\n    print(repr(letter), [round(x, 3) for x in blame.of(letter)], [round(x, 3) for x in blame.of_answer(letter)][:4])"
+  },
+  {
+   "key": "change",
+   "title": "Change every card once",
+   "say": "One round: do this for all the questions, take the average blame, then new number = old number − {step} × blame.",
+   "code": "blame = machine.add_up_blame(questions)\nmachine.change_cards(blame)    # one more round\nprint(round(machine.average_loss(questions), 3), machine.count_right(questions), \"right of\", len(questions))"
+  },
+  {
+   "key": "rounds",
+   "title": "Round after round",
+   "say": "Train more. Over many rounds the loss goes down and more questions come out right, though not at every step.",
+   "code": "print(round(machine.average_loss(questions), 3), machine.count_right(questions), \"right of\", len(questions))"
+  },
+  {
+   "key": "again",
+   "title": "Ask it again",
+   "say": "Ask the first question of the book, with the cards as they are now. Many different letters follow the same four in the book, so no letter can get 100%.",
+   "code": "asked, came = questions[0]\nprint(\"the guess is\", repr(machine.guess(asked)), \"- the book says\", repr(came))\nmachine.show_shares(asked)"
+  }
+ ]
+}

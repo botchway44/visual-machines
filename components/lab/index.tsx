@@ -13,7 +13,7 @@ import type { ReadyModel } from '@/lib/ready'
 import { LibraryContext } from './library-context'
 import { Reload } from './parts'
 import type { Model, TokenModel } from '@/lib/types'
-import type { Shell, View } from './walk'
+import { useShell } from './walk'
 import css from './lab.module.css'
 
 /** In place of a screen whose file could not be fetched, as happens when the site was updated under an open page. */
@@ -83,12 +83,8 @@ function Screens({ library }: { library: Library }) {
   const [card, setCard] = useState<Model | null>(null)
   const [token, setToken] = useState<TokenModel | null>(null)
 
-  const [view, setView] = useState<View>('start')
-  const [part, setPart] = useState(0)
-  const [drawer, setDrawer] = useState(false)
-  const [setup, setSetup] = useState(false)
-  const [flow, setFlow] = useState(false)
-  const [flowWidth, setFlowWidth] = useState(320)
+  const shell = useShell('start')
+  const { setView, setPart, setDrawer, setSetup } = shell
   const [lesson, setLesson] = useState<string | null>(null) // a machine asked for from the other family
   const [real, setReal] = useState<RealFiles | null>(null) // a downloaded GPT-2 model the reader handed over
   const [ready, setReady] = useState<ReadyModel | null>(null) // one from the ready list, not fetched yet
@@ -97,7 +93,6 @@ function Screens({ library }: { library: Library }) {
   const [fresh, setFresh] = useState(0) // the machine in `card` was just made: its training opens at once
   const made = useRef(0)
   const before = useRef<HTMLElement | null>(null) // where the keyboard was
-  const shell: Shell = { view, setView, part, setPart, drawer, setDrawer, setup, setSetup, flow, setFlow, flowWidth, setFlowWidth }
 
   useEffect(() => {
     const q = new URLSearchParams(window.location.search)

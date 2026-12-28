@@ -1,0 +1,33 @@
+{
+ "stories": [
+  "meals",
+  "letters"
+ ],
+ "kinds": [
+  {
+   "name": "Counting",
+   "say": "No cards. It counts which letter came after each letter.",
+   "code": "from machine import *\n\nmachine = Machine(Kinds.COUNTING)\nmachine.train(read_text(\"data.txt\"))\nmachine.show_shares(\"the \")\nprint(machine.guess(\"the \"))"
+  },
+  {
+   "name": "Average",
+   "say": "The cook's way, with letters: take the cards, average, score, share, pick.",
+   "code": "from machine import *\n\nmachine = Machine(Kinds.AVERAGE, letters=COURSE_LETTERS)\nheld = machine.pick_up_cards(\"the \")\npool = machine.make_pool(held)\nshares = machine.turn_into_shares(machine.score_all(pool))\nprint(machine.decode([shares.index(max(shares))]))"
+  },
+  {
+   "name": "Joined",
+   "say": "The same steps, but the cards are put side by side, so the order counts.",
+   "code": "from machine import *\n\nmachine = load(Models.SANKOFA_8)\nheld = machine.pick_up_cards(\"the \")\npool = machine.make_pool(held)\nprint(len(pool), \"numbers in the pool\")\nprint(machine.guess(\"the \"))"
+  },
+  {
+   "name": "Attention",
+   "say": "Before the guess, each letter chooses how much to take from the letters before it.",
+   "code": "from machine import *\n\nmachine = Machine(Kinds.ATTENTION, letters=COURSE_LETTERS)\nseen = machine.look(\"the \")\nfor letter, shares in zip(seen[\"letters\"], seen[\"shares\"]):\n    print(repr(letter), [round(s, 2) for s in shares])\nprint(machine.guess(\"the \"))"
+  },
+  {
+   "name": "Transformer",
+   "say": "Looking and a little thinking, stacked in blocks.",
+   "code": "from machine import *\n\nmachine = load(Models.SANKOFA_TRANSFORMER)\nprint(machine.look(\"the \")[\"shares\"][-1])\nprint(machine.write(\"the \", 40))"
+  }
+ ]
+}

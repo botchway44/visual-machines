@@ -30,6 +30,17 @@ export type Shell = {
   setFlowWidth: (width: number) => void
 }
 
+/** the state behind a Shell, for a screen that keeps its own */
+export function useShell(first: View = 'start', width = 320): Shell {
+  const [view, setView] = useState<View>(first)
+  const [part, setPart] = useState(0)
+  const [drawer, setDrawer] = useState(false)
+  const [setup, setSetup] = useState(false)
+  const [flow, setFlow] = useState(false)
+  const [flowWidth, setFlowWidth] = useState(width)
+  return { view, setView, part, setPart, drawer, setDrawer, setup, setSetup, flow, setFlow, flowWidth, setFlowWidth }
+}
+
 type Sides = {
   shell: Shell
   /** the dropdown that says which machine is on screen */
@@ -168,12 +179,14 @@ function Header({ shell, machine, children }: { shell: Shell; machine: ReactNode
   )
 }
 
-export function Start({ back, learn, scores, guesses, onPick, warn, missing, onGo, shell, machine, setup, flow, onJump, ...type }: TypeProps & Sides & {
+export function Start({ back, learn, story, scores, guesses, onPick, warn, missing, onGo, shell, machine, setup, flow, onJump, ...type }: TypeProps & Sides & {
   guesses: Guess[]
   /** a way out, for a screen that lies over another one */
   back?: ReactNode
   /** where to read about this machine */
   learn?: ReactNode
+  /** a link to the story, where it can follow on from this screen */
+  story?: string
   /** what rides along the lines out: each guess's score */
   scores: number[]
   onPick: (i: number) => void
@@ -223,7 +236,7 @@ export function Start({ back, learn, scores, guesses, onPick, warn, missing, onG
           ))}
         </ul>
         </div>
-        <p className={css.startGuess}><a href="/story" style={{ textDecoration: 'underline' }}>New here? Watch the story first</a></p>
+        {story && <p className={css.startGuess}><a className={css.link} href={story}>Walk through a story with this text</a></p>}
         <p className={css.startGuess}>{all ? 'Every guess. Tap one to add it.' : 'The top guesses. Tap one to add it.'}</p>
         {ranked.length > 5 && (
           <button type="button" className={css.more} aria-expanded={all} onClick={() => setAll(!all)}>

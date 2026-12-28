@@ -327,6 +327,7 @@ export function CardLab({ initial, fresh, onOther, shell, onLesson }: Props) {
       <Start
         {...sides}
         learn={learn}
+        story={`/story?text=${encodeURIComponent(text)}`}
         onJump={(key) => {
           shell.setPart(['all-clue', ...(model.answer ? ['all-answer'] : []), 'letters', 'cards', 'pool', 'scores', 'shares', 'pick'].indexOf(key))
           goView('walk')
