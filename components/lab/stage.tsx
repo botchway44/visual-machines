@@ -225,15 +225,17 @@ export function Wires({ left, right, wires, leftTitle, rightTitle, beside: secon
   const height = rows * gap
   const y = (n: number, i: number) => ((i + 0.5) * height) / n
   const node = Math.min(120, Math.max(84, width * 0.24))
+  // names on the left, such as “noodle soup 8”, are read whole too
+  const start = Math.max(node, Math.min(width * 0.42, 78 + 7 * Math.max(0, ...left.map((n) => n.name.length))))
   // words on the right are given the room to be read whole
   const end = Math.max(node, Math.min(width * 0.48, 64 + 11 * (longest ?? Math.max(0, ...rights.map((n) => n.name.length)))))
   const top = maxAbs([wires.map((w) => w.weight)])
   const lit = (w: Wire) => (hot ? w[hot.side] === hot.i : focus === undefined || w.to === focus)
   const said = hot ? wires.filter(lit).sort((a, b) => Math.abs(b.weight) - Math.abs(a.weight))[0]?.said : undefined
 
-  const beside = width && width - node - end - 74 < 60 ? undefined : second
+  const beside = width && width - start - end - 74 < 60 ? undefined : second
   const extra = beside ? 74 : 0
-  const column = (list: Node[], side: 'from' | 'to', wide = side === 'to' ? end : node) => {
+  const column = (list: Node[], side: 'from' | 'to', wide = side === 'to' ? end : start) => {
     const max = maxAbs([list.map((n) => n.value)])
     return (
       <div className={css.wireCol} style={{ width: wide, height }}>
@@ -268,16 +270,16 @@ export function Wires({ left, right, wires, leftTitle, rightTitle, beside: secon
     <div className={`${css.wires} ${beside ? css.paired : ''}`}>
       {/* each heading sits over its own column of boxes */}
       <div className={css.wireTitles}>
-        <span className={css.wireHead} style={{ width: node }}><span>{leftTitle}</span></span>
+        <span className={css.wireHead} style={{ width: start }}><span>{leftTitle}</span></span>
         {beside && <span className={css.wireHead} style={{ width: extra }}><span>{besideTitle}</span></span>}
         <span className={`${css.wireHead} ${css.wireHeadEnd}`} style={{ width: end }}><span>{rightTitle}</span></span>
       </div>
       <div className={css.wireBox} ref={box}>
         {column(lefts, 'from')}
         {beside && column(beside.slice(0, limit), 'from', extra)}
-        <svg width={Math.max(0, width - node - end - extra)} height={height} aria-hidden="true">
+        <svg width={Math.max(0, width - start - end - extra)} height={height} aria-hidden="true">
           {width > 0 && wires.filter((w) => w.from < lefts.length && w.to < rights.length).map((w, i) => {
-            const span = width - node - end - extra
+            const span = width - start - end - extra
             const a = y(lefts.length, w.from)
             const b = y(rights.length, w.to)
             const size = Math.abs(w.weight) / top

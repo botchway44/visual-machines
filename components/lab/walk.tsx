@@ -11,6 +11,8 @@ import { Clock, PlayContext, SpeedContext, StillContext } from './stage'
 import { GuessLines } from './guess-lines'
 import { Linked } from './linked'
 import { DotField } from './dot-field'
+import { PythonBox } from './python'
+import { TapBox } from './tap-box'
 import css from './lab.module.css'
 
 export type View = 'start' | 'walk' | 'all'
@@ -99,25 +101,8 @@ type TypeProps = {
   /** the typed text again, with boxes around what is read */
   mirror: ReactNode
   ghost: ReactNode
-  /** for a machine whose cards stand for things, which cannot be typed: one to tap for each */
-  choices?: { ch: string; name: string }[]
-}
-
-/** the choices come first, so that the lines to the guesses start at the row that was tapped */
-function TapBox(p: TypeProps & { choices: { ch: string; name: string }[] }) {
-  return (
-    <>
-      <p className={css.invite} id="pg-tap">{p.label}</p>
-      <div className={`${css.chips} ${css.tapChoices}`} role="group" aria-labelledby="pg-tap">
-        {p.choices.map((c) => <button key={c.ch} type="button" className={css.pick} onClick={() => p.onChange(p.value + c.ch)}><CardName t={c.name} /></button>)}
-        <button type="button" className={css.pick} disabled={!p.value} aria-label="Take the last one back" onClick={() => p.onChange(p.value.slice(0, -1))}>⌫</button>
-      </div>
-      <div className={`${css.writeBox} ${css.startBox} ${css.tapped}`} aria-live="polite">
-        {p.mirror}
-        <span className={css.ghost}>{p.ghost}</span>
-      </div>
-    </>
-  )
+  /** for a machine whose cards stand for things: one to tap or name for each, and which places of the text it reads */
+  tap?: { choices: { ch: string; name: string }[]; used: Set<number> }
 }
 
 function TypeBox(p: TypeProps) {
@@ -237,7 +222,7 @@ export function Start({ back, learn, scores, guesses, onPick, warn, missing, onG
       <p className={css.phoneNote}>For the best experience, use a desktop.</p>
       <div className={css.middle}>
         <div ref={area}>
-        {type.choices ? <TapBox {...type} choices={type.choices} /> : <TypeBox {...type} />}
+        {type.tap ? <TapBox {...type} {...type.tap} /> : <TypeBox {...type} />}
         <div role="status">{warn}</div>
         {all ? null : <GuessLines area={area} shares={lined} scores={shown.map((g) => scores[g.i])} />}
         {all && (
@@ -525,12 +510,7 @@ export function Walk({ shell, machine, setup, flow, parts, drawer, sheet, onShee
                 {whole ? <h2>{p.title}</h2> : <h1>{p.title}</h1>}
                 {p.say && <p className={css.say}>{p.say}</p>}
                 <Linked>{p.body}</Linked>
-                {p.code && (
-                  <details className={css.code}>
-                    <summary>The Python for this step</summary>
-                    <pre tabIndex={0}><code>{p.code}</code></pre>
-                  </details>
-                )}
+                {p.code && <PythonBox key={p.code} code={p.code} />}
               </section>
             ))}
           </PlayContext.Provider>

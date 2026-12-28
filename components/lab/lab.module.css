@@ -1,4 +1,5 @@
 /* Break out of the site's narrow column, without ever causing sideways page scroll. */
+.code { overflow-x: auto; font-family: var(--pg-mono); font-size: 0.6875rem; border: 1px solid var(--color-line); border-radius: 8px; padding: 0.6rem; }
 .root {
   --pg-pos: #2d5e9d;
   --pg-neg: #55554f;
@@ -57,6 +58,16 @@
 /* what has been tapped, for a machine whose cards stand for things */
 .tapped { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.5rem 1rem; padding: 1rem 1.25rem; font-size: 1.125rem; }
 .tapChoices { justify-content: center; margin-bottom: 0.75rem; }
+.root .tapChoices button[data-match] { border-color: var(--pg-accent); color: var(--pg-accent); }
+/* the row of things is a box to type in: each thing in it can be taken out, and the next one is typed at its end */
+.tapped { align-items: center; cursor: text; }
+.root .tapped button { display: inline-flex; align-items: center; gap: 0.3rem; padding: 0; border: 0; font: inherit; color: inherit; cursor: pointer; }
+.root .tapped button:not(.boxed) { background: none; }
+.tapped button i { font-style: normal; color: var(--color-muted); opacity: 0.45; }
+.tapped button:hover i, .tapped button:focus-visible i { color: var(--pg-accent); opacity: 1; }
+.root .tapped input { width: 9rem; min-width: 0; border: 0; outline: none; background: none; color: inherit; font: inherit; text-align: center; }
+/* the line under the box shows where the typing goes */
+.root .tapped input:focus-visible { outline: none; }
 
 .bar { display: block; height: 0.55rem; border-radius: 99px; background: color-mix(in srgb, var(--color-ink) 7%, transparent); overflow: hidden; }
 .bar > span { display: block; height: 100%; background: var(--pg-accent); transition: width 0.25s; }
@@ -168,7 +179,6 @@
 
 /* ---------- which family, and the attention and transformer view ---------- */
 
-.code { overflow-x: auto; font-family: var(--pg-mono); font-size: 0.6875rem; border: 1px solid var(--color-line); border-radius: 8px; padding: 0.6rem; }
 .files a { text-decoration: underline; text-underline-offset: 2px; }
 .files code { font-family: var(--pg-mono); font-size: 0.9em; }
 
@@ -1066,9 +1076,6 @@
 .board button:has(.named) { width: auto; min-width: 3.6rem; padding-inline: 0.4rem; }
 
 /* the Python that does the step on screen, closed until asked for */
-.code { max-width: 44rem; margin: 1.5rem auto 0; font-size: 0.8125rem; }
-.code summary { text-align: center; color: var(--color-muted); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
-.code pre { margin-top: 0.5rem; padding: 0.75rem 1rem; border: 1px solid var(--color-line); border-radius: 10px; overflow: auto; max-height: 22rem; font-family: var(--pg-mono); line-height: 1.6; text-align: left; }
 
 /* numbers as coloured boxes: the digits are hidden wherever the colour already says how big one is */
 .root .walkFoot .pillDigits { padding: 0 0.6rem; font-size: 0.75rem; min-width: 3.4rem; }

@@ -87,3 +87,31 @@ test('the docs load, and every link inside the site leads somewhere', async ({ p
   await page.locator('a[href="/"]').first().click()
   await expect(new Lab(page).guesses).toHaveCount(5)
 })
+
+test('a box of things: taken out with Backspace or a tap, and typed by name', async ({ page }) => {
+  const lab = new Lab(page)
+  await lab.open('/?model=meals&text=ab')
+  const inBox = lab.screen.locator('[class*="__tapped"] > button')
+  await expect(inBox).toHaveText([/pizza/, /burger/])
+  await lab.text.press('Backspace')
+  await expect(inBox).toHaveText([/pizza/])
+  await lab.text.pressSequentially('sushi')
+  await expect(inBox).toHaveText([/pizza/, /sushi/])
+  await inBox.first().click()
+  await expect(inBox).toHaveText([/sushi/])
+})
+
+test('the Python of a step can be opened and edited, with nothing fetched from elsewhere', async ({ page }) => {
+  const lab = new Lab(page)
+  await lab.open('/?model=meals&text=abcd')
+  await lab.look.click()
+  const box = lab.step.locator('details')
+  await box.locator('summary').click()
+  await expect(box.locator('pre').first()).toContainText('from machine import')
+  await box.getByRole('button').first().click()
+  await expect(box.locator('.cm-content')).toContainText('from machine import')
+  // the arrows belong to the editor, not to the walk-through
+  const step = await lab.step.getAttribute('id')
+  await box.locator('.cm-content').press('ArrowRight')
+  await expect(lab.step).toHaveAttribute('id', step!)
+})

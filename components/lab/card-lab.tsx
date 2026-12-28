@@ -345,15 +345,12 @@ export function CardLab({ initial, fresh, onOther, shell, onLesson }: Props) {
           shell.setPart(['all-clue', ...(model.answer ? ['all-answer'] : []), 'letters', 'cards', 'pool', 'scores', 'shares', 'pick'].indexOf(key))
           goView('walk')
         }}
-        label={model.things ? `Tap a few ${unit.many}.` : 'Type a few letters.'}
-        choices={model.things && tokensOf(model).map((name, i) => ({ ch: model.alphabet[i], name }))}
+        label={model.things ? `Tap or type a few ${unit.many}.` : 'Type a few letters.'}
+        tap={model.things && { choices: tokensOf(model).map((name, i) => ({ ch: model.alphabet[i], name })), used: clue.used }}
         value={text}
         onChange={(t) => { setText(tidy(model, t)) }}
         onEnter={() => accept(forward.guess)}
-        mirror={model.things
-          // a row of things shows the last few tapped
-          ? Array.from(text, (ch, i) => <span key={i} className={clue.used.has(i) ? css.boxed : undefined}><CardName t={tokensOf(model)[model.alphabet.indexOf(ch)] ?? ch} /></span>).slice(-12)
-          : Array.from(text).map((ch, i) => (clue.used.has(i) ? <span key={i} className={css.boxed}>{ch}</span> : ch))}
+        mirror={Array.from(text).map((ch, i) => (clue.used.has(i) ? <span key={i} className={css.boxed}>{ch}</span> : ch))}
         ghost={<CardName t={tokensOf(model)[forward.guess]} />}
         scores={forward.scores}
         guesses={forward.shares.map((share, i) => ({ name: tokensOf(model)[i], share }))}
