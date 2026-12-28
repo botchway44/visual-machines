@@ -5,9 +5,8 @@
 
 import { Fragment, ReactNode, useEffect, useMemo, useRef, useState } from 'react'
 import { Choices, firstWords, isSlow, Kind, KINDS, headsOf, makeMachine, practiceText, ROUNDS, MOST_ROUNDS, sizesOf, SIZES, stepOf, TEXT, textProblem, whatFollowed, WINDOWS } from '@/lib/new-machine'
-import type { Model } from '@/lib/types'
 import { show } from '@/lib/util'
-import { unitOf } from '@/lib/vocab'
+import { Cards, nameOf, Unit, unitOf } from '@/lib/vocab'
 import { CardName, Vocabulary } from './card-name'
 import { ArchitectureDiagram } from './diagram'
 import { useLibrary } from './library-context'
@@ -67,20 +66,20 @@ function Preview({ label, children }: { label: string; children: ReactNode }) {
 }
 
 /** a stretch of the practice as it is read: letters as they are, things by their names and pictures */
-function Read({ text, alphabet, things }: { text: string; alphabet?: string; things?: Model['things'] }) {
-  if (!things) return <>“{Array.from(text, show).join('')}”</>
-  return <>{Array.from(text, (ch, i) => <Fragment key={i}>{i > 0 && ', '}<CardName t={things[alphabet!.indexOf(ch)]?.name ?? ch} /></Fragment>)}</>
+function Read({ text, cards }: { text: string; cards: Cards }) {
+  if (!cards.things) return <>“{Array.from(text, show).join('')}”</>
+  return <>{Array.from(text, (ch, i) => <Fragment key={i}>{i > 0 && ', '}<CardName t={nameOf(cards, ch)} /></Fragment>)}</>
 }
 
 /** the cards of one guess: joined end to end with one long answer card, or averaged into one list */
-function Drawing({ letters, size, joined, alphabet, things, unit }: { letters: string[]; size: number; joined: boolean; alphabet?: string; things?: Model['things']; unit: { one: string; many: string } }) {
+function Drawing({ letters, size, joined, cards, unit }: { letters: string[]; size: number; joined: boolean; cards: Cards; unit: Unit }) {
   const card = (key: number) => <span key={key} className={css.makeCells}>{Array.from({ length: size }, (_, i) => <i key={i} />)}</span>
   const one = joined ? 'clue card' : 'card'
   return (
     <div className={css.makeDrawing} aria-hidden="true">
       <p>{letters.length === 1 ? `the ${one} of the ${unit.one} it reads` : `the ${one}s of the ${letters.length} ${unit.many} it reads`}</p>
       <div className={css.makeClues}>
-        {letters.map((ch, p) => <div key={p}><b>{things ? <CardName t={things[alphabet!.indexOf(ch)]?.name ?? ch} /> : show(ch)}</b>{card(p)}</div>)}
+        {letters.map((ch, p) => <div key={p}><b>{cards.things ? <CardName t={nameOf(cards, ch)} /> : show(ch)}</b>{card(p)}</div>)}
       </div>
       {joined ? (
         <>
@@ -98,7 +97,7 @@ function Drawing({ letters, size, joined, alphabet, things, unit }: { letters: s
 }
 
 /** all a counting machine knows */
-function Counts({ text, window, alphabet, things }: { text: string; window: number; alphabet?: string; things?: Model['things'] }) {
+function Counts({ text, window, cards }: { text: string; window: number; cards: Cards }) {
   const rows = useMemo(() => whatFollowed(text, window), [text, window])
   const [n, more] = useMore(rows.length, 8, 20, 'clues')
   return (
@@ -108,8 +107,8 @@ function Counts({ text, window, alphabet, things }: { text: string; window: numb
         <tbody>
           {rows.slice(0, n).map((row) => (
             <tr key={row.clue}>
-              <th scope="row"><Read text={row.clue} alphabet={alphabet} things={things} /></th>
-              <td>{row.next.map(([ch, times], i) => <Fragment key={ch}>{i > 0 && ' · '}<b><Read text={ch} alphabet={alphabet} things={things} /></b> {times}</Fragment>)}</td>
+              <th scope="row"><Read text={row.clue} cards={cards} /></th>
+              <td>{row.next.map(([ch, times], i) => <Fragment key={ch}>{i > 0 && ' · '}<b><Read text={ch} cards={cards} /></b> {times}</Fragment>)}</td>
             </tr>
           ))}
         </tbody>
@@ -131,6 +130,8 @@ export function NewTraining({ draft, onDraft, onStart, onBack }: { draft: Draft;
   const { kind, window, size, rounds } = draft
   const { things } = given ?? {}
   const unit = unitOf(given ?? {})
+  // what the letters of a given text stand for
+  const cards: Cards = { alphabet: given?.order ?? '', things }
   const problem = given ? null : textProblem(text, window)
   const choices: Choices = { kind, window, size, rounds, text, order: given?.order, own: !given, things, unit: given?.unit, start: given?.start }
   const sizes = sizesOf(choices)
@@ -184,7 +185,7 @@ export function NewTraining({ draft, onDraft, onStart, onBack }: { draft: Draft;
                   {practice.map((p, i) => <button key={p.name} type="button" aria-pressed={draft.practice === i} onClick={() => set({ practice: i })}>{p.name}</button>)}
                   <button type="button" aria-pressed={!given} onClick={() => set({ practice: null })}>My own text</button>
                 </div>
-                {given && things && <div className={css.makeText} data-scroll="" tabIndex={0} role="group" aria-label={given.name}><Read text={text} alphabet={given.order} things={things} /></div>}
+                {given && things && <div className={css.makeText} data-scroll="" tabIndex={0} role="group" aria-label={given.name}><Read text={text} cards={cards} /></div>}
                 {given && !things && <textarea className={css.makeText} data-scroll="" aria-label={given.name} value={given.text} rows={6} readOnly spellCheck={false} />}
                 {!given && (
                   <>
@@ -205,9 +206,9 @@ export function NewTraining({ draft, onDraft, onStart, onBack }: { draft: Draft;
                   </>
                 )}
                 <p className={problem && draft.own ? css.warn : css.note} role="status">
-                  {problem ?? <>It has {many(text.length)} {things ? unit.many : 'characters'}, so it has {count(sizes.questions, 'practice question')} (training examples). {many(sizes.letters)} of them are different{things ? '' : ' (a space counts too)'}: its vocabulary.</>}
+                  {problem ?? <>It has {many(text.length)} {things ? unit.many : 'characters'}, so it has {count(sizes.questions, 'practice question')} (training examples). {things ? <>It knows {many(sizes.letters)} {unit.many}: its vocabulary.</> : <>{many(sizes.letters)} of them are different (a space counts too): its vocabulary.</>}</>}
                 </p>
-                {enough && <p className={css.note}>The first question: <Read text={text.slice(0, window)} alphabet={given?.order} things={things} /> → <b><Read text={text[window]} alphabet={given?.order} things={things} /></b></p>}
+                {enough && <p className={css.note}>The first question: <Read text={text.slice(0, window)} cards={cards} /> → <b><Read text={text[window]} cards={cards} /></b></p>}
               </section>
               <section>
                 <h2>3. Sizes</h2>
@@ -219,7 +220,7 @@ export function NewTraining({ draft, onDraft, onStart, onBack }: { draft: Draft;
                     <p className={css.makeAsk}>How many numbers on a card</p>
                     <Pick label="How many numbers on a card" items={SIZES} value={size} onChange={(n) => set({ size: n })} />
                     <p className={css.note}>Every {unit.one} it knows gets a card (embedding) with {size} numbers on it. More numbers let it learn more, and make every round slower.</p>
-                    {(kind === 'joined' || kind === 'average') && <Drawing letters={letters} size={size} joined={kind === 'joined'} alphabet={given?.order} things={enough ? things : undefined} unit={unit} />}
+                    {(kind === 'joined' || kind === 'average') && <Drawing letters={letters} size={size} joined={kind === 'joined'} cards={enough ? cards : { alphabet: '' }} unit={unit} />}
                     {!problem && (
                       <>
                         <p className={css.makeSum}><span>{kind === 'joined' ? 'All clue cards' : 'All cards'}</span><b>{sizes.letters} × {size} = {many(sizes.clueTotal)}</b></p>
@@ -235,7 +236,7 @@ export function NewTraining({ draft, onDraft, onStart, onBack }: { draft: Draft;
               {counting ? (
                 <section>
                   <h2>4. What it counted</h2>
-                  {enough ? <Counts text={text} window={window} alphabet={given?.order} things={things} /> : <p className={css.note}>It needs a text to count first.</p>}
+                  {enough ? <Counts text={text} window={window} cards={cards} /> : <p className={css.note}>It needs a text to count first.</p>}
                 </section>
               ) : (
                 <section>

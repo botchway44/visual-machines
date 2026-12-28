@@ -1,20 +1,18 @@
-// The library calls a reader has met, in plain words. The Notebook lists them, and the
-// code editor will use the same list for its suggestions.
+// The library's calls in plain words, for the code editor's suggestions and help.
 export type CodeDoc = { name: string; call: string; does: string; example: string }
 
 export const CODE_DOCS: CodeDoc[] = [
-  { name: 'Machine', call: 'Machine(Kinds.AVERAGE, lookback=4, letters=COURSE_LETTERS)', does: 'Builds the machine with its cards. lookback is how many letters are in a clue. The cards start random.', example: 'machine = Machine(Kinds.AVERAGE, lookback=4, letters=COURSE_LETTERS)' },
-  { name: 'read_text', call: 'read_text(name)', does: 'Reads a text file, the training text (our order book).', example: 'text = read_text("data.txt")' },
+  { name: 'Machine', call: 'Machine(Kinds.AVERAGE, lookback=4)', does: 'Builds the machine with its cards. lookback is how many letters are in a clue. The cards start random.', example: 'machine = Machine(Kinds.AVERAGE, lookback=4)' },
+  { name: 'read_text', call: 'read_text(name)', does: 'Reads a text file, the training text.', example: 'text = read_text("data.txt")' },
   { name: 'generate_questions', call: 'machine.generate_questions(text)', does: 'Cuts the text into practice questions: a clue, and the letter that comes next.', example: 'questions = machine.generate_questions(text)' },
-  { name: 'pick_up_cards', call: 'machine.pick_up_cards(clue)', does: 'Takes one card for each letter of the clue.', example: 'cards = machine.pick_up_cards("the ")' },
-  { name: 'make_pool', call: 'machine.make_pool(cards)', does: 'Averages the cards into the pool (order slip).', example: 'pool = machine.make_pool(cards)' },
+  { name: 'pick_up_cards', call: 'machine.pick_up_cards(clue)', does: 'Takes one card for each letter of the clue.', example: 'cards = machine.pick_up_cards(clue)' },
+  { name: 'make_pool', call: 'machine.make_pool(cards)', does: 'Averages the cards into the pool.', example: 'pool = machine.make_pool(cards)' },
   { name: 'score_all', call: 'machine.score_all(pool)', does: 'Gives every letter a score against the pool.', example: 'scores = machine.score_all(pool)' },
   { name: 'turn_into_shares', call: 'machine.turn_into_shares(scores)', does: 'Turns the scores into shares that add up to 1. The usual name is softmax.', example: 'shares = machine.turn_into_shares(scores)' },
-  { name: 'how_wrong', call: 'machine.how_wrong(clue, answer)', does: 'The loss of one question. It is small when the right letter got a big share.', example: 'machine.how_wrong("the ", "c")   # 2.93' },
-  { name: 'average_loss', call: 'machine.average_loss(questions)', does: 'The loss averaged over many questions.', example: 'machine.average_loss(questions)   # 3.162' },
+  { name: 'how_wrong', call: 'machine.how_wrong(clue, answer)', does: 'The loss of one question. It is small when the right letter got a big share.', example: 'machine.how_wrong(clue, answer)' },
+  { name: 'average_loss', call: 'machine.average_loss(questions)', does: 'The loss averaged over many questions.', example: 'machine.average_loss(questions)' },
 ]
 
-// Calls from later articles. The editor suggests them; the Notebook does not list them yet.
 const doc = (name: string, args: string, does: string, call = `machine.${name}(${args})`): CodeDoc => ({ name, call, does, example: call })
 
 export const MORE_DOCS: CodeDoc[] = [

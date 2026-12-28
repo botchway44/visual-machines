@@ -28,14 +28,14 @@ function card(d: CodeDoc) {
 
 const OWN_CALLS = new Set(['Machine', 'read_text']) // written without "machine." in front
 const snippets: Record<string, string> = {
-  Machine: 'Machine(Kinds.${AVERAGE}, lookback=${4}, letters=COURSE_LETTERS)',
+  Machine: 'Machine(Kinds.${AVERAGE}, lookback=${4})',
   read_text: 'read_text("${data.txt}")',
   generate_questions: 'generate_questions(${text})',
-  pick_up_cards: 'pick_up_cards("${the }")',
+  pick_up_cards: 'pick_up_cards(${clue})',
   make_pool: 'make_pool(${cards})',
   score_all: 'score_all(${pool})',
   turn_into_shares: 'turn_into_shares(${scores})',
-  how_wrong: 'how_wrong("${the }", "${c}")',
+  how_wrong: 'how_wrong(${clue}, ${answer})',
   average_loss: 'average_loss(${questions})',
 }
 const completion = (d: CodeDoc): Completion =>
@@ -51,12 +51,12 @@ const METHODS = ALL_DOCS.filter((d) => !OWN_CALLS.has(d.name)).map(completion)
 const TOP: Completion[] = [
   ...CODE_DOCS.filter((d) => OWN_CALLS.has(d.name)).map(completion),
   { label: 'Kinds', type: 'class', detail: 'our library', info: 'Which kind of machine to build.', boost: 9 },
-  { label: 'COURSE_LETTERS', type: 'constant', detail: 'our library', info: 'The 24 characters our machine knows.', boost: 8 },
+  { label: 'COURSE_LETTERS', type: 'constant', detail: 'our library', info: 'The 24 characters the lessons use.', boost: 8 },
   snippetCompletion('from machine import *', { label: 'from machine import *', type: 'keyword' }),
 ]
 const KINDS: Completion[] = [
   { label: 'COUNTING', type: 'constant', info: 'Counts which letter follows which.' },
-  { label: 'AVERAGE', type: 'constant', info: 'Cards, averaged into one pool (order slip).' },
+  { label: 'AVERAGE', type: 'constant', info: 'Cards, averaged into one pool.' },
   { label: 'JOINED', type: 'constant', info: 'Cards put side by side, so the order counts.' },
 ]
 

@@ -196,7 +196,7 @@ export function Wires({ left, right, wires, leftTitle, rightTitle, beside: secon
   focus?: number
   /** colour each line by the left box it starts at, so that it can be followed */
   byRow?: boolean
-  /** letters in the longest name the right side can come to so that the columns stay where they are */
+  /** letters in the longest name the right side can come to show, so that the columns stay where they are */
   longest?: number
   /** joins these rows with the sum boxes and table that hold the same multiplications */
   trace?: string

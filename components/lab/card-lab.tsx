@@ -1,6 +1,6 @@
 'use client'
 
-import { tokensOf, unitOf } from '@/lib/vocab'
+import { tokensOf, unitOf, startOf } from '@/lib/vocab'
 import { CardName, Vocabulary } from './card-name'
 import { walkCode } from '@/lib/code'
 import { ReactNode, useEffect, useMemo, useState } from 'react'
@@ -46,7 +46,7 @@ export function CardLab({ initial, fresh, onOther, shell, onLesson }: Props) {
   const { cards, lessons, series, starters, start: first } = useLibrary()
   const [model, setModel] = useState<Model>(initial ?? first)
   const [base, setBase] = useState<Model>(initial ?? first) // what "reset" goes back to
-  const [text, setText] = useState((initial ?? first).start ?? (fresh && initial?.text ? firstWords(initial.text) : 'the '))
+  const [text, setText] = useState((initial ?? first).start ?? (fresh && initial?.text ? firstWords(initial.text) : startOf(initial ?? first)))
   const [hover, setHover] = useState<number | null>(null)
   const [selected, setSelected] = useState<Cell | null>(null)
   const [debugging, setDebugging] = useState(false)
@@ -102,7 +102,7 @@ export function CardLab({ initial, fresh, onOther, shell, onLesson }: Props) {
     setWhole(false)
     setHover(null)
     // what was typed for one machine means nothing to one with other cards, if either has its own beginning
-    setText((t) => next.start ?? (model.start ? 'the ' : tidy(next, t)))
+    setText((t) => next.start ?? (next.things ? startOf(next) : model.start || model.things ? 'the ' : tidy(next, t)))
   }
 
   // Read the machine and the clue from the address, once.

@@ -24,11 +24,7 @@
       { "name": "sushi", "face": "1f363" },
       { "name": "noodle soup", "face": "1f35c" }
     ],
-    "python": {
-      "make": "from machine import *\n\ndishes = [\"pizza\", \"burger\", \"taco\", \"curry\", \"fries\", \"cola\", \"salad\", \"cake\", \"green-tea\", \"apple\", \"ice-cream\", \"steak\", \"sushi\", \"noodle-soup\"]\nmachine = Machine(Kinds.AVERAGE, lookback=4, numbers_per_card=8, letters=dishes, step=0.5)\nbook = (\"pizza cola fries burger cola pizza fries cola \"\n        \"sushi green-tea noodle-soup sushi green-tea noodle-soup sushi cake \"\n        \"ice-cream apple cake ice-cream cake apple steak curry \"\n        \"taco steak curry taco curry salad apple green-tea \"\n        \"salad apple salad green-tea \")\nquestions = machine.generate_questions(book)",
-      "ready": "machine.train_on(questions, rounds=300)",
-      "fresh": true
-    },
+    "python": { "fresh": true },
     "training": {
       "rounds": 300,
       "seed": 42

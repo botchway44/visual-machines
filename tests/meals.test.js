@@ -27,3 +27,11 @@ test('Python is shown only for a machine that says how to make it', async () => 
   assert.strictEqual(walkCode(plain, 'pool', meals.start), undefined)
   assert.strictEqual(trainCode(plain, 'loss', 0, 0), undefined)
 })
+
+test('every machine with Python gets it, written from its own file', async () => {
+  for (const m of (await library).cards.filter((m) => m.python)) {
+    const code = walkCode(m, 'pool', m.start ?? 'the ')
+    assert.match(code, /from machine import/, m.id)
+    if (m.python.fresh) assert.match(code, new RegExp(`seed=${m.training.seed}`), m.id)
+  }
+})

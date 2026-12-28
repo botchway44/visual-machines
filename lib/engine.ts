@@ -306,6 +306,9 @@ function validate(json: unknown): string | null {
     if (new Set(m.things.map((t: any) => t.name)).size !== letters) return 'Two of the "things" have the same name.'
   }
   if (m.unit !== undefined && !(m.unit && typeof m.unit.one === 'string' && typeof m.unit.many === 'string')) return '"unit" needs "one" and "many".'
+  if (m.start !== undefined && typeof m.start !== 'string') return '"start" must be text.'
+  const line = (v: unknown) => v === undefined || typeof v === 'string'
+  if (m.python !== undefined && !(m.python && line(m.python.make) && line(m.python.ready) && (m.python.make || m.python.fresh === true))) return '"python" needs "fresh": true, or the lines that "make" the machine.'
   if (m.training !== undefined) {
     const { rounds, seed } = m.training ?? {}
     if (!m.training || typeof m.training !== 'object') return '"training" must be an object.'

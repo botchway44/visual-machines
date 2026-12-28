@@ -151,3 +151,21 @@ test('a machine of each architecture learns the meals book', async () => {
 test('a counting machine keeps what came after each stretch', () => {
   assert.deepStrictEqual(whatFollowed('abacab', 1)[0], { clue: 'a', next: [['b', 2], ['c', 1]], total: 3 })
 })
+
+test('things keep their cards and names when a text skips one, or a name is not plain letters', () => {
+  const things = [{ name: '7up' }, { name: 'mac & cheese' }, { name: 'crème' }, { name: 'up' }, { name: 'never ordered' }]
+  const choices = { window: 2, size: 4, rounds: 1, text: 'abcdabcdabcd', order: 'abcde', things }
+  for (const kind of ['average', 'joined', 'transformer']) {
+    const made = makeMachine({ ...choices, kind }, 1)
+    if (kind === 'transformer') {
+      assert.strictEqual(made.tokens.length, 5)
+      assert.strictEqual(new Set(made.tokens).size, 5)
+      assert.strictEqual(validateTokens(made), null)
+      assert.ok(trainer(made).round().loss > 0)
+    } else {
+      assert.strictEqual(made.alphabet, 'abcde')
+      assert.strictEqual(made.things, things)
+    }
+  }
+  assert.strictEqual(sizesOf({ ...choices, kind: 'average' }).letters, 5)
+})

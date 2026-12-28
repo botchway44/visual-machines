@@ -166,11 +166,12 @@ const big = { ...preset('final-8'), id: 'big', clue: preset('final-8').clue.map(
 const hot = { ...preset('final-2'), id: 'very-big-scores', answer: preset('final-2').answer.map((c) => c.map((x) => x * 500)) }
 for (const model of [...presets, big, hot]) {
   const typed = model.start ?? 'the ' // a machine whose cards are not letters has its own beginning
-  const [steps, ms] = timed(() => engine.trace(model, typed, 'c'))
+  const answer = model.alphabet.includes('c') ? 'c' : model.alphabet[0] // not every machine has a card for c
+  const [steps, ms] = timed(() => engine.trace(model, typed, answer))
   lintSteps(steps, model.id, ms)
 
   // The trace's own update must be one training round on this one question.
-  const one = engine.trainRound({ ...model, text: undefined, questions: [{ clue: typed.padStart(model.context).slice(-model.context), answer: 'c' }] }).model
+  const one = engine.trainRound({ ...model, text: undefined, questions: [{ clue: typed.padStart(model.context).slice(-model.context), answer }] }).model
   let worst = 0
   for (const group of steps.find((s) => s.id === 'update').children.filter((c) => c.children)) {
     const table = group.id === 'update/answer' ? one.answer : one.clue

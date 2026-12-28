@@ -5,7 +5,7 @@
 import { freshCards } from './train-show'
 import { freshTokens } from './train-tokens'
 import type { Block, Model, TokenModel } from './types'
-import { asTyped, unitOf } from './vocab'
+import { unitOf } from './vocab'
 
 /** how a machine can be built. A counting machine keeps no numbers: it only counts what followed what */
 export const KINDS = ['counting', 'average', 'joined', 'transformer'] as const
@@ -83,9 +83,17 @@ export function textProblem(text: string, window: number): string | null {
   return null
 }
 
+/** the letters that get a card, in card order: the order that came with the text if there is one for them all.
+ *  A thing keeps its card even when this text never names it */
+export function cardsOf({ text, order, things }: Pick<Choices, 'text' | 'order' | 'things'>): string {
+  const own = alphabetOf(text)
+  const given = order && Array.from(own).every((ch) => order.includes(ch)) && (things || order.length === own.length)
+  return given ? order : own
+}
+
 /** The sums behind the sizes: every number the machine will have. */
-export function sizesOf({ kind = 'joined', window, size, text }: Pick<Choices, 'kind' | 'window' | 'size' | 'text'>) {
-  const letters = alphabetOf(text).length
+export function sizesOf({ kind = 'joined', window, size, text, order, things }: Pick<Choices, 'kind' | 'window' | 'size' | 'text' | 'order' | 'things'>) {
+  const letters = cardsOf({ text, order, things }).length
   // the numbers on one answer card, and how many cards of each kind there are
   const answer = kind === 'joined' ? window * size : size
   const clueTotal = letters * size
@@ -98,8 +106,9 @@ export function sizesOf({ kind = 'joined', window, size, text }: Pick<Choices, '
 }
 
 /** Many rounds of a large machine: worth a word before it starts. */
-export function isSlow({ kind = 'joined', window, size, text, rounds }: Choices) {
-  const { total, letters, answer, questions } = sizesOf({ kind, window, size, text })
+export function isSlow(choices: Choices) {
+  const { kind = 'joined', rounds } = choices
+  const { total, letters, answer, questions } = sizesOf(choices)
   if (kind === 'transformer') return total * rounds > 2e7
   return questions * letters * answer * rounds > 1.3e9
 }
@@ -117,8 +126,7 @@ function reads({ window, unit }: Choices) {
 /** a card machine: the average of one card for every letter, or the cards joined with answer cards of their own */
 export function newMachine(choices: Choices, n: number): Model {
   const { kind = 'joined', window, size, text, order, rounds, things, unit, start } = choices
-  const own = alphabetOf(text)
-  const alphabet = order && order.length === own.length && Array.from(own).every((ch) => order.includes(ch)) ? order : own
+  const alphabet = cardsOf(choices)
   const card = (width: number) => Array.from(alphabet, () => Array.from({ length: width }, () => 0))
   const joined = kind === 'joined'
   return freshCards({
@@ -141,10 +149,10 @@ export function newMachine(choices: Choices, n: number): Model {
 /** a transformer of the same practice. Things are read as words, letters as letters. */
 export function newTransformer(choices: Choices, n: number): TokenModel {
   const { window, size, text, rounds, things, unit } = choices
-  const words = things && choices.order
-  // a word of the machine is one run of letters, so a name of two words is written as one
-  const practice = words ? asTyped({ alphabet: choices.order!, things } as Model, text).replaceAll('-', '') : text
-  const tokens = words ? things!.map((t) => t.name.replace(/[^a-z]/gi, '').toLowerCase()) : Array.from(alphabetOf(text))
+  const alphabet = cardsOf(choices)
+  const words = !!things && alphabet === choices.order
+  const tokens = words ? wordsFor(things) : Array.from(alphabet)
+  const practice = words ? Array.from(text, (ch) => tokens[alphabet.indexOf(ch)]).join(' ') : text
   const zeros = (rows: number, cols: number) => Array.from({ length: rows }, () => new Array<number>(cols).fill(0))
   const rescale = () => ({ scale: new Array<number>(size).fill(1), shift: new Array<number>(size).fill(0) })
   const block = (): Block => ({ ask: zeros(size, size), label: zeros(size, size), content: zeros(size, size), add: true, norms: [rescale(), rescale()], think: [zeros(size, 4 * size), zeros(4 * size, size)] })
@@ -169,6 +177,17 @@ export function newTransformer(choices: Choices, n: number): TokenModel {
     lastNorm: rescale(),
     answers: zeros(tokens.length, size),
   }, SEED)
+}
+
+/** a name for every thing that a word machine can read: one run of small letters, and no two the same */
+function wordsFor(things: NonNullable<Model['things']>): string[] {
+  const taken = new Set<string>()
+  return things.map(({ name }) => {
+    let word = name.toLowerCase().replace(/[^a-z]/g, '') || 'thing'
+    while (taken.has(word)) word += String.fromCharCode(97 + (taken.size % 26))
+    taken.add(word)
+    return word
+  })
 }
 
 /** the machine of these choices, of whichever family its kind belongs to */

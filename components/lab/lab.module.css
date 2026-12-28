@@ -1,5 +1,4 @@
 /* Break out of the site's narrow column, without ever causing sideways page scroll. */
-.code { overflow-x: auto; font-family: var(--pg-mono); font-size: 0.6875rem; border: 1px solid var(--color-line); border-radius: 8px; padding: 0.6rem; }
 .root {
   --pg-pos: #2d5e9d;
   --pg-neg: #55554f;
@@ -179,6 +178,7 @@
 
 /* ---------- which family, and the attention and transformer view ---------- */
 
+.code { overflow-x: auto; font-family: var(--pg-mono); font-size: 0.6875rem; border: 1px solid var(--color-line); border-radius: 8px; padding: 0.6rem; }
 .files a { text-decoration: underline; text-underline-offset: 2px; }
 .files code { font-family: var(--pg-mono); font-size: 0.9em; }
 
@@ -968,21 +968,17 @@
 
 /* a short pool keeps its boxes a readable size, in the middle, and is not stretched across the screen */
 .root .long table { width: min(100%, calc(5rem + var(--n, 32) * 6.5rem)); margin: 0 auto; }
-.sumBoxes { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 0.5rem; font-family: var(--pg-mono); font-size: 0.875rem; }
-.sumBoxes b, .root .sumBoxes button:not([class]) { display: inline-block; padding: 0.35rem 0.5rem; border: 1px solid var(--color-line); border-radius: 6px; font-weight: 400; }
-.sumBoxes b[data-result='true'] { border-color: var(--pg-accent); background: var(--pg-soft); color: var(--pg-accent); font-weight: 700; }
 .plainLead { max-width: 40rem; margin: 0.5rem auto 0.75rem; text-align: center; }
 .plainLead b { font-weight: 700; }
 .sheet td[data-pick] { box-shadow: inset 0 0 0 2px var(--pg-accent); }
 .sheet thead th[data-pick] { color: var(--pg-accent); font-weight: 700; }
-.sumBoxes b[data-pick] { border: 2px solid var(--pg-accent); }
 
 /* pointing at one multiplication: all its parts stay, the others step back */
 .root [data-term] { transition: opacity 0.15s; }
 .root [data-term][data-dim] { opacity: 0.22 !important; }
 .root path[data-term][data-dim] { opacity: 0.04 !important; }
 .root path[data-term][data-on] { opacity: 1 !important; }
-.root .wireNode[data-on] .dial, .root .sumBoxes b[data-on], .root .sheet td[data-on], .root .long td[data-on], .root li[data-term][data-on] { outline: 2px solid var(--pg-accent); outline-offset: -2px; }
+.root .wireNode[data-on] .dial, .root .sheet td[data-on], .root .long td[data-on], .root li[data-term][data-on] { outline: 2px solid var(--pg-accent); outline-offset: -2px; }
 /* a multiplication is marked on its numbers: a box round the whole row as well would run into the next one */
 .root .wireNode[data-term].hot { background: none; box-shadow: none; }
 
@@ -995,12 +991,9 @@
 .avgGrid td span { display: block; font-size: 0.75rem; color: var(--color-muted); }
 .avgGrid td b { display: block; font-weight: 600; }
 .avgGrid td[data-none] { border-style: dashed; text-align: center; }
-.root .avgGiven td { background: var(--pg-soft); border-color: var(--pg-accent); }
 .root .avgGrid th[data-over], .root .avgGrid td[data-over] { border-color: var(--pg-accent); color: var(--pg-accent); }
 .root .avgGrid tbody tr:hover th { color: var(--pg-accent); }
 .root .avgGrid tbody tr:hover td { background: var(--pg-soft); }
-.root .avgGrid td.avgResult { border-color: var(--pg-accent); }
-.root .avgGiven td[data-empty] { background: none; border-color: transparent; }
 /* grids of the same shape side by side, with the sign between them */
 .gridSum { display: flex; align-items: center; justify-content: safe center; gap: 0.6rem; width: max-content; min-width: 100%; }
 .gridSum > i { font-style: normal; font-size: 1.4rem; font-family: var(--pg-mono); }
@@ -1032,15 +1025,12 @@
 .sign b { font-size: 2rem; line-height: 1; font-weight: 400; color: var(--pg-accent); }
 .sign span { font-size: 0.75rem; color: var(--color-muted); }
 .root .signDown { margin-block: 1.75rem; text-align: center; }
-.root .avgGrid td.pickable { cursor: pointer; }
 /* where the walk is in a round */
 .root .loop { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 0.5rem; margin: 0 0 1rem; font-size: 0.75rem; color: var(--color-muted); }
 .loop span { padding: 0.2rem 0.6rem; border: 1px solid var(--color-line); border-radius: 999px; }
 .loop span[data-on] { border-color: var(--pg-accent); color: var(--pg-accent); background: var(--pg-soft); }
 /* one card's sum as a written table */
-.lessonCards { display: flex; flex-wrap: wrap; justify-content: center; align-items: start; gap: 2rem 2.5rem; margin-block: 1rem; }
 .lessonTable { margin: 1.5rem auto; border-collapse: collapse; font-family: var(--pg-mono); font-variant-numeric: tabular-nums; font-size: 0.8125rem; }
-.lessonCards .lessonTable { margin: 0; }
 .lessonTable caption { margin-bottom: 0.4rem; font-size: 0.875rem; }
 .lessonTable th, .lessonTable td { padding: 0.3rem 0.7rem; text-align: right; white-space: pre; }
 .lessonTable th[scope='row'] { text-align: left; font-weight: 400; color: var(--color-muted); }
@@ -1075,15 +1065,14 @@
 .root .long:has(.named) tr > th:first-child { width: 9rem; }
 .board button:has(.named) { width: auto; min-width: 3.6rem; padding-inline: 0.4rem; }
 
-/* the Python that does the step on screen, closed until asked for */
 
 /* numbers as coloured boxes: the digits are hidden wherever the colour already says how big one is */
 .root .walkFoot .pillDigits { padding: 0 0.6rem; font-size: 0.75rem; min-width: 3.4rem; }
-html[data-boxes] .dial > span,
-html[data-boxes] [data-heat],
-html[data-boxes] [data-heat] :not(small) { color: transparent; }
-html[data-boxes] [data-box] { display: inline-block; min-width: 2.6rem; background: var(--heat); color: transparent; border: 1px solid var(--color-line); border-radius: 5px; }
-html[data-boxes] [data-box] * { color: transparent; }
+.screen[data-boxes] .dial > span,
+.screen[data-boxes] [data-heat],
+.screen[data-boxes] [data-heat] :not(small) { color: transparent; }
+.screen[data-boxes] [data-box] { display: inline-block; min-width: 2.6rem; background: var(--heat); color: transparent; border: 1px solid var(--color-line); border-radius: 5px; }
+.screen[data-boxes] [data-box] * { color: transparent; }
 
 /* one short sum: a panel of its own, the names down one side and a column for each place */
 .root .long.shortSum { width: min(100%, calc(12rem + var(--n) * 5rem)); margin: 0 auto; transform: none; padding: 0.6rem 1rem 0.75rem; border: 1px solid var(--color-line); border-radius: 12px; }
