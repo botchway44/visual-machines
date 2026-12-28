@@ -30,8 +30,20 @@ export function TapBox(p: {
   const query = typed.trim().toLowerCase()
   // the thing the letters typed so far mean
   const match = query ? named(query) ?? starting(query)[0] : undefined
-  const add = (ch: string) => { setTyped(''); p.onChange(p.value + ch) }
-  const takeOut = (at: number) => { p.onChange(p.value.slice(0, at) + p.value.slice(at + 1)); input.current?.focus() }
+  // true straight after a name went in by itself: an Enter pressed to add it must not take a guess too
+  const wentIn = useRef(false)
+  const add = (ch: string) => { wentIn.current = false; setTyped(''); p.onChange(p.value + ch) }
+  // a whole name, that no longer name goes on from, goes in by itself
+  const take = (next: string) => {
+    // nothing left to read, as some browsers report once more after a name has gone in
+    if (!next) return setTyped(next)
+    const whole = named(next.toLowerCase())
+    wentIn.current = false
+    if (!whole || starting(next.toLowerCase()).length !== 1) return setTyped(next)
+    add(whole.ch)
+    wentIn.current = true
+  }
+  const takeOut = (at: number) => { wentIn.current = false; p.onChange(p.value.slice(0, at) + p.value.slice(at + 1)); input.current?.focus() }
   const from = Math.max(0, p.value.length - SHOWN)
   return (
     <>
@@ -62,20 +74,23 @@ export function TapBox(p: {
           autoComplete="off"
           onChange={(e) => {
             const next = e.target.value.trimStart()
-            // a whole name, that no longer name goes on from, goes in by itself
-            const whole = named(next.toLowerCase())
-            if (whole && starting(next.toLowerCase()).length === 1) add(whole.ch)
-            else setTyped(next)
+            // a word still being composed by the keyboard is left in the box: taking it out would type it twice
+            if ((e.nativeEvent as InputEvent).isComposing) setTyped(next)
+            else take(next)
           }}
+          onCompositionEnd={(e) => take(e.currentTarget.value.trimStart())}
           onKeyDown={(e) => {
             if (e.nativeEvent.isComposing) return
             if (e.key === 'Backspace' && !typed) {
               e.preventDefault()
+              wentIn.current = false
               p.onChange(p.value.slice(0, -1))
             } else if (e.key === 'Enter' || e.key === ',') {
               e.preventDefault()
               if (match) add(match.ch)
-              else if (!query) p.onEnter()
+              // a comma only separates; Enter on an empty box takes the guess
+              else if (!query && e.key === 'Enter' && !wentIn.current) p.onEnter()
+              wentIn.current = false
             }
           }}
         />

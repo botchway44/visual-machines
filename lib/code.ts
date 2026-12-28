@@ -45,7 +45,8 @@ function making(model: Model): [string, string?] | undefined {
 
 /** a step of the walk-through: the machine as it is on screen, reading `clue` */
 export function walkCode(model: Model, step: string, clue: string): string | undefined {
-  const say = wording(defaults, model.wording, { clue: JSON.stringify(asTyped(model, clue)) })
+  // a joined machine reads an empty box as spaces, which Python has to be given
+  const say = wording(defaults, model.wording, { clue: JSON.stringify(asTyped(model, clue || ' '.repeat(model.context))) })
   const line = say(`walk.${step}`)
   const made = making(model)
   if (!made || !line) return undefined

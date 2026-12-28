@@ -96,10 +96,22 @@ test('a new training of each architecture', async ({ page }) => {
   await lab.kinds.nth(3).click()
   await lab.choose('rounds', 10)
   await lab.start.click()
-  await expect(lab.step).toHaveAttribute('id', /^pg-step-/)
+  // a transformer's training begins with a piece of the text
+  const training = () => expect(lab.step).toHaveAttribute('id', 'pg-step-piece')
+  await training()
+  // a reload in the middle brings the machine back, to its training
+  await page.reload()
+  await training()
+  // left after one round, it comes back as one round left it, and further rounds are kept too
+  await lab.back.click()
+  await expect(lab.guesses).toHaveCount(5)
+  const early = await lab.guesses.allTextContents()
+  await lab.watchItTrain.click()
+  await training()
   await lab.jumpToTheEnd(10)
   await lab.back.click()
   await expect(lab.guesses).toHaveCount(5)
+  await expect.poll(() => lab.guesses.allTextContents()).not.toEqual(early)
 })
 
 test('Sankofa-8 training, step by step into the next round', async ({ page }) => {

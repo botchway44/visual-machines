@@ -206,9 +206,9 @@ export function NewTraining({ draft, onDraft, onStart, onBack }: { draft: Draft;
                   </>
                 )}
                 <p className={problem && draft.own ? css.warn : css.note} role="status">
-                  {problem ?? <>It has {many(text.length)} {things ? unit.many : 'characters'}, so it has {count(sizes.questions, 'practice question')} (training examples). {things ? <>It knows {many(sizes.letters)} {unit.many}: its vocabulary.</> : <>{many(sizes.letters)} of them are different (a space counts too): its vocabulary.</>}</>}
+                  {problem ?? <>It has {many(text.length)} {things ? unit.many : 'characters'}, so it has {kind === 'transformer' ? <>{count(sizes.questions, 'piece')} to practise on, with {many(window)} {window === 1 ? 'guess' : 'guesses'} in each</> : <>{count(sizes.questions, 'practice question')} (training examples)</>}. {things ? <>It knows {many(sizes.letters)} {unit.many}: its vocabulary.</> : <>{many(sizes.letters)} of them are different (a space counts too): its vocabulary.</>}</>}
                 </p>
-                {enough && <p className={css.note}>The first question: <Read text={text.slice(0, window)} cards={cards} /> → <b><Read text={text[window]} cards={cards} /></b></p>}
+                {enough && <p className={css.note}>{kind === 'transformer' ? 'The last guess of the first piece' : 'The first question'}: <Read text={text.slice(0, window)} cards={cards} /> → <b><Read text={text[window]} cards={cards} /></b></p>}
               </section>
               <section>
                 <h2>3. Sizes</h2>

@@ -99,6 +99,11 @@ test('a box of things: taken out with Backspace or a tap, and typed by name', as
   await expect(inBox).toHaveText([/pizza/, /sushi/])
   await inBox.first().click()
   await expect(inBox).toHaveText([/sushi/])
+  // the Enter that seems to finish a name, and a comma after it, add nothing more
+  await lab.text.pressSequentially('pizza')
+  await lab.text.press('Enter')
+  await lab.text.press(',')
+  await expect(inBox).toHaveText([/sushi/, /pizza/])
 })
 
 test('the Python of a step can be opened and edited, with nothing fetched from elsewhere', async ({ page }) => {

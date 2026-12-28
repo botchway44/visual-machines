@@ -9,9 +9,9 @@ import { cardParts } from './card-parts'
 import { ArchitectureButton } from './diagram-button'
 import { cardFlow } from './flow'
 import { NewTrainingButton } from './new-training'
-import { firstWords, madeHere } from '@/lib/new-machine'
+import { firstWords } from '@/lib/new-machine'
 import { readPlace } from '@/lib/place'
-import { uploads } from './files'
+import { keepUpload, keptTraining } from './files'
 import { MachinePicker, Setup } from './setup'
 import { Editor } from './stage'
 import { Change, Debugger } from './debugger'
@@ -28,8 +28,6 @@ import css from './lab.module.css'
 
 // Start with the trained 8-number machine, and invite the reader to a 2-number one later.
 
-/** the round each machine of the reader's own has been trained to */
-const learned = new Map<string, number>()
 
 type Props = {
   /** a file that was loaded while the other family was on screen */
@@ -124,9 +122,12 @@ export function CardLab({ initial, fresh, onOther, shell, onLesson }: Props) {
     if (!ready) return
     const t = setTimeout(() => {
       const q = new URLSearchParams()
-      if (cards.some((m) => m.id === model.id)) q.set('model', model.id)
-      q.set('text', text.slice(-40))
-      window.history.replaceState(window.history.state, '', `${window.location.pathname}?${q}`)
+      // a loaded or a made machine has no address of its own
+      if (cards.some((m) => m.id === model.id)) {
+        q.set('model', model.id)
+        q.set('text', text.slice(-40))
+      }
+      window.history.replaceState(window.history.state, '', `${window.location.pathname}${q.size ? `?${q}` : ''}`)
     }, 400)
     return () => clearTimeout(t)
   }, [ready, model.id, text])
@@ -172,12 +173,6 @@ export function CardLab({ initial, fresh, onOther, shell, onLesson }: Props) {
     )
   }
 
-
-  /** the list has the reader's own machine as it was last trained */
-  const keepMade = (trained: Model) => {
-    const at = uploads.findIndex((m) => m.id === trained.id)
-    if (at >= 0 && madeHere(trained.id)) uploads[at] = trained
-  }
 
   const reset = () => {
     setTraining(false)
@@ -321,15 +316,9 @@ export function CardLab({ initial, fresh, onOther, shell, onLesson }: Props) {
       <TrainWalk
         model={model}
         text={clue.letters}
-        onKeep={(trained) => { if (!('kind' in trained)) { setModel(trained); keepMade(trained) } setRoom(false) }}
+        onKeep={(trained) => { if (!('kind' in trained)) { setModel(trained); keepUpload(trained) } setRoom(false) }}
         onClose={(left) => {
-          // a machine the reader made comes back as they left it, not as random as it began; an earlier round
-          // that was only looked at again does not undo a later one
-          if (left && !('kind' in left.trained) && madeHere(left.trained.id) && (!left.random || left.round >= (learned.get(left.trained.id) ?? 0))) {
-            if (left.random) learned.set(left.trained.id, left.round)
-            setModel(left.trained)
-            keepMade(left.trained)
-          }
+          if (left && !('kind' in left.trained) && keptTraining(left)) setModel(left.trained)
           setRoom(false)
         }}
       />
@@ -364,7 +353,10 @@ export function CardLab({ initial, fresh, onOther, shell, onLesson }: Props) {
                 : 'the story this machine learned from never used them'
               : 'the list of letters of this machine leaves them out'
         )}
-        warn={clue.unknown.length > 0 && <p className={css.warn}>This machine has no card for {clue.unknown.map((c) => `'${show(c)}'`).join(', ')}, so it skips it.</p>}
+        warn={<>
+          {clue.unknown.length > 0 && <p className={css.warn}>This machine has no card for {clue.unknown.map((c) => `'${show(c)}'`).join(', ')}, so it skips it.</p>}
+          {model.things && !clue.typed && <p className={css.note}>The box is empty, so for now the machine reads <CardName t={tokensOf(model)[forward.ids[forward.ids.length - 1]]} /> as a stand-in. Add a {unit.one}.</p>}
+        </>}
         onGo={() => { shell.setPart(0); goView('walk') }}
       />
     )

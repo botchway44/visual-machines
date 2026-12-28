@@ -44,7 +44,7 @@ export type Ran = {
 let worker: Worker | null = null
 let library: Promise<Record<string, string>> | null = null
 let queue: Promise<unknown> = Promise.resolve()
-let end: ((ran: Ran) => void) | null = null
+const STOPPED: Ran = { ok: false, out: 'Stopped.' }
 
 function getLibrary() {
   library ??= fetch('/library/machine.json')
@@ -70,7 +70,8 @@ function report(trace: string): Ran {
   }
 }
 
-async function start(code: string, onStatus: (status: string) => void): Promise<Ran> {
+async function start(code: string, onStatus: (status: string) => void, signal: AbortSignal): Promise<Ran> {
+  if (signal.aborted) return STOPPED
   let files: Record<string, string> = {}
   if (/^from machine import/m.test(code)) {
     onStatus('Getting the library…')
@@ -80,31 +81,36 @@ async function start(code: string, onStatus: (status: string) => void): Promise<
       return { ok: false, out: `Could not get the library: ${err instanceof Error ? err.message : err}. Check your connection and run again.` }
     }
   }
+  if (signal.aborted) return STOPPED
   worker ??= new Worker(URL.createObjectURL(new Blob([WORKER], { type: 'text/javascript' })))
   const w = worker
   return new Promise<Ran>((resolve) => {
-    end = (ran) => {
-      end = null
+    const end = (ran: Ran) => {
+      signal.removeEventListener('abort', kill)
       w.onmessage = null
       resolve(ran)
     }
+    // code the reader can change may loop for ever: stopping ends its worker, and Python loads afresh next time
+    const kill = () => {
+      w.terminate()
+      if (worker === w) worker = null
+      end(STOPPED)
+    }
+    signal.addEventListener('abort', kill)
     w.onmessage = (e) => {
       if (e.data.status) onStatus(e.data.status)
-      else end?.('done' in e.data ? { ok: true, out: e.data.done } : report(e.data.failed))
+      else end('done' in e.data ? { ok: true, out: e.data.done } : report(e.data.failed))
     }
     w.postMessage({ code, files })
   })
 }
 
-export function runPython(code: string, onStatus: (status: string) => void): Promise<Ran> {
-  const run = queue.then(() => start(code, onStatus))
+/** One run. `stop` ends it, whether it is waiting its turn, fetching the library or running. */
+export function runPython(code: string, onStatus: (status: string) => void): { done: Promise<Ran>; stop: () => void } {
+  const cancel = new AbortController()
+  const run = queue.then(() => start(code, onStatus, cancel.signal))
   queue = run
-  return run
-}
-
-/** code the reader can change may loop for ever: this ends it, and Python loads afresh next time */
-export function stopPython() {
-  worker?.terminate()
-  worker = null
-  end?.({ ok: false, out: 'Stopped.' })
+  // a stop is answered at once, also by a run that is still waiting behind another
+  const stopped = new Promise<Ran>((resolve) => cancel.signal.addEventListener('abort', () => resolve(STOPPED)))
+  return { done: Promise.race([run, stopped]), stop: () => cancel.abort() }
 }

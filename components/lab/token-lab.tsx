@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react'
 import { Debugger } from './debugger'
-import type { AnyModel } from './files'
+import { AnyModel, keepUpload, keptTraining } from './files'
 import { boxed } from './boxed'
 import { ArchitectureButton } from './diagram-button'
 import { TokenWeights } from './token-weights'
@@ -212,8 +212,11 @@ export function TokenLab({ initial, fresh, onCards, shell, lesson, onLesson }: P
       <TrainWalk
         model={model}
         text={text}
-        onKeep={(trained) => { if ('kind' in trained) setModel(trained); setRoom(false) }}
-        onClose={() => setRoom(false)}
+        onKeep={(trained) => { if ('kind' in trained) { setModel(trained); keepUpload(trained) } setRoom(false) }}
+        onClose={(left) => {
+          if (left && 'kind' in left.trained && keptTraining(left)) setModel(left.trained)
+          setRoom(false)
+        }}
       />
     )
   }

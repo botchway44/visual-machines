@@ -139,6 +139,8 @@ test('a machine of each architecture learns the meals book', async () => {
     assert.ok(losses.every(Number.isFinite) && losses.at(-1) < losses[0] * 0.95, `${kind}: ${losses[0]} to ${losses.at(-1)}`)
     assert.deepStrictEqual(m.things, meals.things)
   }
+  // a machine that reads more than the given beginning opens on a beginning that fills it
+  assert.strictEqual(newMachine({ ...choices, window: 8, start: 'abcd' }, 1).start, meals.text.slice(0, 8))
   const t = makeMachine({ ...choices, kind: 'transformer' }, 1)
   assert.strictEqual(t.unit, 'word')
   assert.ok(t.tokens.includes('greentea'))

@@ -142,7 +142,8 @@ export function newMachine(choices: Choices, n: number): Model {
     text,
     training: { rounds, seed: SEED },
     // what the letters stand for goes with them, only while the cards keep their places
-    ...(things && alphabet === order ? { things, unit, start } : {}),
+    // its beginning has to fill the window, or the machine would open on stand-ins
+    ...(things && alphabet === order ? { things, unit, start: start && start.length >= window ? start : text.slice(0, window) } : {}),
   }, SEED)
 }
 

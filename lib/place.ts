@@ -1,10 +1,10 @@
-import type { Model } from './types'
+import type { Model, TokenModel } from './types'
 
 /** Where the reader is in a training, kept for this tab, so that a reload comes back to the same screen. */
 export type Place = {
   id: string
   /** a machine the reader made is nowhere else once the page is gone, so it is kept with its place */
-  model?: Model
+  model?: Model | TokenModel
   round: number
   part: number
   random: boolean

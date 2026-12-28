@@ -104,8 +104,13 @@ function Screens({ library }: { library: Library }) {
       if (!uploads.some((m) => m.id === kept.id)) uploads.push(kept)
       const n = Number(kept.id.split('-').pop())
       made.current = Math.max(made.current, n)
-      setFamily('cards')
-      setCard(kept)
+      if ('kind' in kept) {
+        setFamily('tokens')
+        setToken(kept)
+      } else {
+        setFamily('cards')
+        setCard(kept)
+      }
       setFresh(n)
     }
   }, [])

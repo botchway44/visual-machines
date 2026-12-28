@@ -146,7 +146,7 @@ export function TrainWalk({ model, text, onKeep, onClose }: {
   const [weight, setWeight] = useState<CardPicks['weight'] | TokenPicks['weight'] | null>(null)
 
   useEffect(() => {
-    savePlace({ id: model.id, model: !isToken(model) && madeHere(model.id) ? model : undefined, round, part, random, quick, brief, last })
+    savePlace({ id: model.id, model: madeHere(model.id) ? model : undefined, round, part, random, quick, brief, last })
   }, [model, round, part, random, quick, brief, last])
 
   const { data, busy, wrong, broken, waiting } = useRounds(model, random, round)

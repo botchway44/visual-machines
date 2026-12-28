@@ -53,7 +53,8 @@ export function cardParts(props: Props): Part[] {
   const unit = unitOf(model)
   const size = model.clue[0].length
   const join = model.pooling === 'join'
-  const filler = join ? Math.max(0, ids.length - clue.typed) : 0
+  // cards the reader did not type: what a joined machine pads with, and what stands in for an empty box
+  const filler = Math.max(0, ids.length - clue.typed)
   const card = model.answer ? 'clue card' : 'card'
   const answersOf = answerCards(model)
   const scored = { tokens, scores: forward.scores, shares: forward.shares, guess: forward.guess, answer }

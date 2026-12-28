@@ -2,6 +2,7 @@
 
 import { ChangeEvent, useEffect, useState } from 'react'
 import { engine } from '@/lib/engine'
+import { madeHere } from '@/lib/new-machine'
 import { useLibrary } from './library-context'
 import { validateTokens } from '@/lib/tokens'
 import type { Model, TokenModel } from '@/lib/types'
@@ -11,6 +12,28 @@ export type AnyModel = Model | TokenModel
 
 /** files the reader has handed over since the page opened, newest last */
 export const uploads: AnyModel[] = []
+
+/** the list has the reader's own machine as it was last trained */
+export function keepUpload(trained: AnyModel) {
+  const at = uploads.findIndex((m) => m.id === trained.id)
+  if (at >= 0 && madeHere(trained.id)) uploads[at] = trained
+}
+
+/** how many rounds from random numbers each machine made here has had */
+const learned = new Map<string, number>()
+
+/**
+ * A machine the reader made comes back from its training as they left it, not as random as it began. True when
+ * the screen should take the machine left behind: an earlier round that was only looked at again does not undo
+ * a later one.
+ */
+export function keptTraining(left: { trained: AnyModel; round: number; random: boolean }) {
+  const { trained, round, random } = left
+  if (!madeHere(trained.id) || (random && round < (learned.get(trained.id) ?? 0))) return false
+  if (random) learned.set(trained.id, round)
+  keepUpload(trained)
+  return true
+}
 
 // Uploading unlocks once the guide has been opened: a file that does not fit cannot be used.
 const OPENED = 'visual-machines-opened-guide'
@@ -71,7 +94,10 @@ export function readWeights(source: string, attention: boolean, taken: string[])
   if (problem) return problem
   // a changed copy of a lesson's machine is the reader's own, so it gets its own name
   const given = json as AnyModel
-  const mine = taken.includes(given.id) ? { ...given, id: `${given.id}-yours` } : given
+  // the Python a lesson's file carries is for that file's numbers, which a copy may no longer have
+  const { python, ...rest } = given as Model
+  const own = rest as AnyModel
+  const mine = taken.includes(own.id) ? { ...own, id: `${own.id}-yours` } : own
   const had = uploads.findIndex((m) => m.id === mine.id)
   if (had >= 0) uploads.splice(had, 1)
   uploads.push(mine)
