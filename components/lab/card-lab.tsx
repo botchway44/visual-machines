@@ -7,6 +7,7 @@ import { ArchitectureButton } from './diagram-button'
 import { cardFlow } from './flow'
 import { NewTrainingButton } from './new-training'
 import { firstWords, madeHere } from '@/lib/new-machine'
+import { readPlace } from '@/lib/place'
 import { uploads } from './files'
 import { MachinePicker, Setup } from './setup'
 import { Editor } from './stage'
@@ -109,6 +110,7 @@ export function CardLab({ initial, fresh, onOther, shell, onLesson }: Props) {
     }
     const t = q.get('text')
     if (t !== null) setText(tidy(found ?? first, t.slice(0, 200)))
+    if (readPlace()?.id === (found ?? initial ?? first).id) setRoom(true)
     setReady(true)
   }, [])
 

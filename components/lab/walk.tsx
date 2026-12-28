@@ -7,6 +7,7 @@ import { flushSync } from 'react-dom'
 import { Flow, FlowSide, FlowStage, useNarrow } from './flow'
 import { Clock, PlayContext, SpeedContext, StillContext } from './stage'
 import { GuessLines } from './guess-lines'
+import { Linked } from './linked'
 import { DotField } from './dot-field'
 import css from './lab.module.css'
 
@@ -489,7 +490,7 @@ export function Walk({ shell, machine, setup, flow, parts, drawer, sheet, onShee
               <section key={p.key} id={`pg-step-${p.key}`} className={`${css.part} ${whole ? css.stacked : ''}`} data-glided={!whole && glided}>
                 {whole ? <h2>{p.title}</h2> : <h1>{p.title}</h1>}
                 {p.say && <p className={css.say}>{p.say}</p>}
-                {p.body}
+                <Linked>{p.body}</Linked>
               </section>
             ))}
           </PlayContext.Provider>

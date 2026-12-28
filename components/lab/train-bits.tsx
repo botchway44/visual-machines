@@ -3,9 +3,13 @@
 // The pieces the training walk-through is drawn with: a sum written out one term at a time, a row of choices,
 // and a few small tables.
 
-import { ReactNode, useContext, useEffect, useRef, useState } from 'react'
+import { ReactNode, useContext, useEffect, useId, useRef, useState } from 'react'
 import { br, Calc, fmt } from '@/lib/train-show'
+import { maxAbs } from '@/lib/util'
+import { Numbers } from './parts'
 import { PlayContext, SpeedContext } from './stage'
+import { useLight, useLit } from './linked'
+import { useMore } from './more'
 import css from './lab.module.css'
 
 /** how many terms are written out before the rest are added in one line */
@@ -15,9 +19,11 @@ const SHORT = 6
 export function CalcView({ calc, quiet }: { calc: Calc; quiet?: boolean }) {
   const [speed] = useContext(SpeedContext)
   const { mode } = useContext(PlayContext)
-  const [all, setAll] = useState(false)
+  // each line of the sum is one term: pointing at it, or clicking it, sets it apart from the others
+  const group = useId()
   const terms = calc.terms ?? []
-  const listed = all || terms.length <= SHORT + 2 ? terms : terms.slice(0, SHORT)
+  const [n, more] = useMore(terms.length, SHORT, SHORT * 2, 'terms')
+  const listed = terms.slice(0, n)
   const rest = terms.slice(listed.length)
   const lines = listed.length + (rest.length ? 1 : 0)
   const id = `${calc.title} ${calc.result}`
@@ -36,7 +42,7 @@ export function CalcView({ calc, quiet }: { calc: Calc; quiet?: boolean }) {
       setStep({ id, n })
     }, Math.min(450, 2200 / (lines + 1)) / speed)
     return () => clearInterval(t)
-  }, [id, speed, quiet, mode])
+  }, [id, speed, quiet, mode, lines])
   const product = (t: { a: number; b?: number }) => t.a * (t.b ?? 1)
   const running = terms.slice(0, shown >= lines ? terms.length : shown).reduce((s, t) => s + product(t), 0)
   const done = shown > lines
@@ -47,19 +53,20 @@ export function CalcView({ calc, quiet }: { calc: Calc; quiet?: boolean }) {
       {lines > 0 && (
         <ul>
           {listed.map((t, i) => (
-            <li key={i} data-in={i < shown}>
+            <li key={i} data-in={i < shown} data-term={`${group}:${i}`}>
               <span>{t.name}</span>
               <b>{t.b === undefined ? fmt(t.a) : <>{br(t.a)} × {br(t.b)} = {fmt(product(t))}</>}</b>
             </li>
           ))}
           {rest.length > 0 && (
             <li data-in={shown >= lines}>
-              <button type="button" className={css.link} onClick={() => setAll(true)}>the other {rest.length} terms, added up (show them)</button>
+              <span>the other {rest.length} terms, added up</span>
               <b>{fmt(rest.reduce((s, t) => s + product(t), 0))}</b>
             </li>
           )}
         </ul>
       )}
+      {more}
       <p className={css.calcTotal}>
         {calc.terms && terms.length > 0 && (calc.divide ? <span>total {fmt(running)}{done && <> ÷ {Number.isInteger(calc.divide) ? calc.divide : fmt(calc.divide)} {calc.after}</>}</span> : <span>total</span>)}
         {/* a total that is still to be divided is not the answer yet */}
@@ -69,9 +76,35 @@ export function CalcView({ calc, quiet }: { calc: Calc; quiet?: boolean }) {
   )
 }
 
+/** how many places of a long card are shown before the rest are asked for */
+const PLACES = 6
+
+/** One number times a whole row: the row, that number under every place of it, and the results under that. */
+export function Times({ name, values, by, byName, result, said, open, wide, format }: { name: string; values: number[]; by: number; byName: ReactNode; result: ReactNode; said: string; open?: (d: number) => void
+  /** every place or only the first few, where one button rules several of these */
+  wide?: boolean
+  format?: (v: number) => string }) {
+  const [own, more] = useMore(values.length, PLACES, PLACES, 'places')
+  const shown = wide === undefined ? own : wide || values.length <= PLACES + 2 ? values.length : PLACES
+  const row = values.slice(0, shown)
+  const results = row.map((v) => v * by)
+  return (
+    <>
+      <Numbers termCol={`times-${said}`} max={maxAbs([values, values.map((v) => v * by)])} rows={[
+        { name, said: name, values: row, format },
+        { name: <>× {byName}</>, said: 'times', values: row.map(() => by), format: format ? String : fmt },
+        { name: <>= {result}</>, said, values: results, strong: true, open, format },
+      ]} />
+      {wide === undefined && more}
+    </>
+  )
+}
+
 /** A row of buttons to choose which one is written out in full. */
 export function Choose({ label, items, value, onChange }: { label: string; items: ReactNode[]; value: number; onChange: (i: number) => void }) {
   const row = useRef<HTMLDivElement>(null)
+  // places are numbers, so they light a column; letters light a row
+  useLight(typeof items[0] === 'number' ? 'col' : 'row', label === 'which sum' || label === 'cards' ? 0 : items.length, value)
   // the chosen one stays in sight; only sideways, so that the page does not move
   useEffect(() => {
     const box = row.current!
@@ -156,21 +189,28 @@ export const places = (n: number) => Array.from({ length: n }, (_, i) => i + 1)
 
 /** a table with a name on the left of every row */
 export function Small({ label, head, rows }: { label: string; head: ReactNode[]; rows: { name: ReactNode; cells: ReactNode[]; strong?: boolean }[] }) {
+  // a long table: its first rows and the lit ones, a few more on request
+  const [n, more] = useMore(rows.length, 6, 10, 'rows', 4)
+  const pick = useLit('row', rows.length)
+  const shown = rows.filter((r, i) => i < n || r.strong || i === pick)
   return (
+    <>
     <div className={css.scrollX} tabIndex={0} data-scroll="" role="group" aria-label={label}>
-      <table className={css.sheet}>
+      <table className={`${css.sheet} ${css.smallSheet}`}>
         <thead>
           <tr>{head.map((h, i) => <th key={i} scope="col">{h}</th>)}</tr>
         </thead>
         <tbody>
-          {rows.map((r, i) => (
+          {shown.map((r, i) => (
             <tr key={i} className={r.strong ? css.strong : ''} style={{ ['--i' as string]: Math.min(i, 24) }}>
               <th scope="row">{r.name}</th>
-              {r.cells.map((c, d) => <td key={d} className={css.smallCell}>{c}</td>)}
+              {r.cells.map((c, d) => <td key={d} className={css.smallCell} data-pick={rows.indexOf(r) === pick || undefined}>{c}</td>)}
             </tr>
           ))}
         </tbody>
       </table>
     </div>
+    {more}
+    </>
   )
 }

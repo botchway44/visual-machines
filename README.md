@@ -30,6 +30,7 @@ pnpm typecheck
 pnpm test            # the engine and the recipes
 pnpm check:articles  # the sums against the numbers the articles' Python printed
 pnpm build           # static site in out/
+pnpm test:e2e        # the built site in a real browser (once: pnpm exec playwright install chromium)
 ```
 
 ## How it is laid out

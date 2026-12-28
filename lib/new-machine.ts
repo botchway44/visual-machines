@@ -7,9 +7,10 @@ import type { Model } from './types'
 /** What can be chosen. The largest of everything together still trains in a browser while you watch. */
 export const WINDOWS = [1, 2, 3, 4, 5, 6, 7, 8]
 export const SIZES = [2, 4, 8, 12, 16]
-export const ROUNDS = [50, 100, 200, 400, 1000]
-/** practice text: at least and at most this many characters, and at most this many different ones */
-export const TEXT = { least: 30, most: 1500, letters: 32 }
+export const ROUNDS = [1, 10, 50, 100, 200, 400, 1000]
+export const MOST_ROUNDS = 10000
+/** practice text: at most this many characters and different ones. The least is one question: the letters it reads and one more */
+export const TEXT = { most: 1500, letters: 32 }
 /** the seed everyone's random start is drawn from */
 const SEED = 7
 /** The given texts take the step of the lessons' machine, 1.5, at every size. On very repetitive text that is too
@@ -59,9 +60,9 @@ export function practiceText(typed: string): { text: string; left: string[] } {
 }
 
 /** why this text cannot be practised on, or nothing */
-export function textProblem(text: string): string | null {
-  if (text.length < TEXT.least) return `Write at least ${TEXT.least} characters. There are ${text.length} so far.`
-  if (new Set(text).size < 3) return 'Use at least 3 different letters.'
+export function textProblem(text: string, window: number): string | null {
+  if (text.length <= window) return `Write at least ${window + 1} characters: the ${window} it reads, and the one it guesses. There are ${text.length} so far.`
+  if (new Set(text).size < 2) return 'Use at least 2 different letters.'
   return null
 }
 

@@ -15,19 +15,19 @@
     {"key": "think", "title": "Thinking", "note": "The list goes through a wider grid, a bend, and a grid back to its own size. The result is added on too."}
   ],
   "block": [
-    { "do": "rescale", "in": "x", "with": "h.{b}.ln_1", "out": "n", "say": "rescale the list" },
+    { "do": "rescale", "in": "x", "with": "h.{b}.ln_1", "out": "n", "say": "normalise the list" },
     { "do": "grid", "in": "n", "with": "h.{b}.attn.attention.q_proj", "turned": true, "out": "ask", "say": "make the ask" },
     { "do": "grid", "in": "n", "with": "h.{b}.attn.attention.k_proj", "turned": true, "out": "label", "say": "make the label" },
     { "do": "grid", "in": "n", "with": "h.{b}.attn.attention.v_proj", "turned": true, "out": "content", "say": "make the content" },
     { "do": "look", "ask": "ask", "label": "label", "content": "content", "out": "found", "reach": { "each": "attention_layers", "of": { "global": null, "local": "window_size" } }, "say": "look back, everywhere or only nearby, and take what was found" , "part": "mix"},
     { "do": "grid", "in": "found", "with": "h.{b}.attn.attention.out_proj", "turned": true, "out": "mixed", "say": "mix what the heads found" , "part": "mix"},
     { "do": "add", "in": ["x", "mixed"], "out": "x", "say": "add it to the list" , "part": "add"},
-    { "do": "rescale", "in": "x", "with": "h.{b}.ln_2", "out": "n", "say": "rescale the list" , "part": "think"},
+    { "do": "rescale", "in": "x", "with": "h.{b}.ln_2", "out": "n", "say": "normalise the list" , "part": "think"},
     { "do": "grid", "in": "n", "with": "h.{b}.mlp.c_fc", "turned": true, "out": "hidden", "say": "think, first grid" , "part": "think"},
     { "do": "bend", "kind": "gelu", "in": "hidden", "out": "hidden", "say": "bend the numbers (GELU)" , "part": "think"},
     { "do": "grid", "in": "hidden", "with": "h.{b}.mlp.c_proj", "turned": true, "out": "thought", "say": "think, second grid" , "part": "think"},
     { "do": "add", "in": ["x", "thought"], "out": "x", "say": "add it to the list" , "part": "think"}
   ],
-  "end": [{ "do": "rescale", "in": "x", "with": "ln_f", "out": "x", "say": "rescale once more" }],
+  "end": [{ "do": "rescale", "in": "x", "with": "ln_f", "out": "x", "say": "normalise once more" }],
   "score": { "in": "x", "with": ["lm_head", "wte"] }
 }

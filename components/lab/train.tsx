@@ -37,7 +37,7 @@ export function Train({ model, rounds, training, error, onTraining, onOne }: Pro
   return (
     <>
       <p className={css.note}>
-        In one round the machine reads all its practice {model.questions?.length ? 'questions' : 'text'}, then moves every weight a little to be less wrong. Watch the cards change.
+        In one round the machine reads all its practice {model.questions?.length ? 'questions' : 'text'}, averages the blame, and changes every number (weight) a little against it. Watch the cards change.
       </p>
       <div className={css.writeRow}>
         <button type="button" className={css.primary} aria-pressed={training} onClick={() => onTraining(!training)}>
@@ -49,7 +49,7 @@ export function Train({ model, rounds, training, error, onTraining, onOne }: Pro
       {rounds.length > 0 && (
         <>
           <p className={css.note}>Rounds trained here: <b className={css.mono}>{rounds.length}</b></p>
-          <Line values={drawn.map((r) => r.loss)} label="Loss (how wrong, lower is better)" format={(v) => num(v, 3)} />
+          <Line values={drawn.map((r) => r.loss)} label="Loss (cross-entropy), lower is better" format={(v) => num(v, 3)} />
           <Line values={drawn.map((r) => r.right / (r.total || 1))} label="Right guesses" format={(v) => `${Math.round(v * 100)}%`} />
         </>
       )}
