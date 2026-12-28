@@ -222,6 +222,7 @@ export function Start({ back, learn, scores, guesses, onPick, warn, missing, onG
           ))}
         </ul>
         </div>
+        <p className={css.startGuess}><a href="/story" style={{ textDecoration: 'underline' }}>New here? Watch the story first</a></p>
         <p className={css.startGuess}>{all ? 'Every guess. Tap one to add it.' : 'The top guesses. Tap one to add it.'}</p>
         {ranked.length > 5 && (
           <button type="button" className={css.more} aria-expanded={all} onClick={() => setAll(!all)}>
