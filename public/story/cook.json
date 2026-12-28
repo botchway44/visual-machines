@@ -163,44 +163,6 @@
       ]
     }
   ],
-  "setup": "from machine import *\n\ndishes = [\"pizza\", \"burger\", \"taco\", \"curry\", \"fries\", \"cola\", \"salad\", \"cake\", \"green-tea\", \"apple\", \"ice-cream\", \"steak\", \"sushi\", \"noodle-soup\"]\ncards = [0.8, 0.9, 0.4, 0.5, 1.0, 0.6, -0.9, 0.7, -0.7, -0.8, 0.3, 0.7, -0.5, -0.3]\n\n# the cook: 14 dishes, 1 number on each card, the last 4 orders\nmachine = Machine(Kinds.AVERAGE, lookback=4, numbers_per_card=1, letters=dishes)\nmachine.brain.cards[:] = [[c] for c in cards]\norders = \"pizza burger taco curry\"\n",
-  "steps": [
-    {
-      "key": "cards",
-      "title": "Take the cards of the last four orders",
-      "say": "Every dish has one card. The cook takes the cards of the last four orders.",
-      "code": "held = machine.pick_up_cards(orders)      # one card for each order\nprint(held)"
-    },
-    {
-      "key": "pool",
-      "title": "Put them together on the order slip (pool)",
-      "say": "The cook adds the four cards and divides by 4. The result goes on the order slip (pool).",
-      "code": "slip = machine.make_pool(held)            # the average of the four cards\nprint(slip)"
-    },
-    {
-      "key": "scores",
-      "title": "Every dish gets a score",
-      "say": "The cook multiplies the slip by each dish's card. The same sign pushes the score up. Different signs push it down.",
-      "code": "scores = machine.score_all(slip)          # slip × card, for each dish\nprint(scores)"
-    },
-    {
-      "key": "shares",
-      "title": "Share out 100%",
-      "say": "The scores become shares. All the shares together are 100%.",
-      "code": "shares = machine.turn_into_shares(scores)\nprint(dict(zip(dishes, [round(100 * s, 1) for s in shares])))"
-    },
-    {
-      "key": "pick",
-      "title": "Pick the biggest share",
-      "say": "The dish with the biggest share is the cook's guess. When the friend orders, that order joins the last four and the oldest leaves.",
-      "code": "best = shares.index(max(shares))\nprint(\"the cook guesses\", machine.decode([best]))"
-    }
-  ],
-  "change": {
-    "key": "change",
-    "title": "The cook learns: change the cards once",
-    "code": "blame = machine.find_blame(orders, \"cola\")   # the friend ordered cola\nmachine.change_cards(blame)\nprint(machine.shares(orders)[\"cola\"])"
-  },
   "kinds": [
     {
       "name": "Counting",
@@ -226,6 +188,119 @@
       "name": "Transformer",
       "say": "Looking and a little thinking, stacked in blocks.",
       "code": "from machine import *\n\nmachine = load(Models.SANKOFA_TRANSFORMER)\nprint(machine.look(\"the \")[\"shares\"][-1])\nprint(machine.write(\"the \", 40))"
+    }
+  ],
+  "book": [
+    0,
+    5,
+    1,
+    7,
+    6,
+    9,
+    12,
+    8,
+    0,
+    5,
+    1,
+    7,
+    6,
+    9,
+    12,
+    8,
+    0,
+    5,
+    1,
+    7,
+    6,
+    9,
+    12,
+    8
+  ],
+  "sizes": [
+    1,
+    2,
+    8
+  ],
+  "seed": 42,
+  "setup": "from machine import *\n\ndishes = [\"pizza\", \"burger\", \"taco\", \"curry\", \"fries\", \"cola\", \"salad\", \"cake\", \"green-tea\", \"apple\", \"ice-cream\", \"steak\", \"sushi\", \"noodle-soup\"]\nmachine = Machine(Kinds.AVERAGE, lookback=4, numbers_per_card={size}, letters=dishes)\n{cards}orders = \"pizza burger taco curry\"\nbook = (\"pizza cola burger cake salad apple sushi green-tea pizza cola burger cake salad apple sushi green-tea pizza cola burger cake salad apple sushi green-tea\")\n",
+  "parts": [
+    {
+      "key": "menu",
+      "title": "Every dish has a card",
+      "say": "The cook has one card for each dish. A card holds {size} numbers. These numbers are all that the cook knows.",
+      "code": "for dish in dishes:\n    print(dish, [round(x, 3) for x in machine.answer_card(dish)])"
+    },
+    {
+      "key": "orders",
+      "title": "Take the cards of the last four orders",
+      "say": "The friend ordered these four dishes. The cook takes their four cards.",
+      "code": "held = machine.pick_up_cards(orders)\nprint(held)"
+    },
+    {
+      "key": "slip",
+      "title": "Write the order slip (pool)",
+      "say": "For each place on the card: add the four numbers and divide by 4.",
+      "code": "slip = machine.make_pool(held)\nprint([round(x, 3) for x in slip])"
+    },
+    {
+      "key": "scores",
+      "title": "Give every dish a score",
+      "say": "For each dish: multiply the slip by the dish's card, place by place, and add the results.",
+      "code": "scores = machine.score_all(slip)\nfor dish, score in zip(dishes, scores):\n    print(dish, round(score, 3))"
+    },
+    {
+      "key": "shares",
+      "title": "Share out 100%",
+      "say": "e to the power of each score, divided by the total of them all. All the shares together are 100%.",
+      "code": "shares = machine.turn_into_shares(scores)\nfor dish, share in zip(dishes, shares):\n    print(dish, round(100 * share, 1))"
+    },
+    {
+      "key": "pick",
+      "title": "The cook guesses",
+      "say": "The dish with the biggest share. Now the friend orders: tap a dish. It joins the last four and the oldest leaves.",
+      "code": "print(\"the cook guesses\", machine.guess(orders))"
+    },
+    {
+      "key": "book",
+      "title": "The order book (training text)",
+      "say": "To learn, the cook reads what the friend ordered before. Every four orders in a row are one question, and the next order is its answer.",
+      "code": "questions = machine.generate_questions(book)\nprint(len(questions), \"questions, the first:\", questions[0])"
+    },
+    {
+      "key": "wrong",
+      "title": "How wrong is the cook?",
+      "say": "Take one question. Look at the share of the dish that really came next. A small share gives a big loss: loss = −ln(share).",
+      "code": "clue, came = questions[0]\nprint(clue, \"->\", came, \"loss\", round(machine.how_wrong(clue, came), 3))"
+    },
+    {
+      "key": "complaint",
+      "title": "Every dish sends a complaint",
+      "say": "complaint = share it got − share it should have got. The dish that came should have got 100%, every other dish 0%.",
+      "code": "truth = [1 if d == came else 0 for d in dishes]\nnow = machine.turn_into_shares(machine.score_all(machine.make_pool(machine.pick_up_cards(clue))))\nfor dish, got, should in zip(dishes, now, truth):\n    print(dish, round(got - should, 3))"
+    },
+    {
+      "key": "blame",
+      "title": "The complaint goes back to the cards (blame)",
+      "say": "A card counts twice: once as an answer (way 1), and once inside the slip if it was one of the four orders (way 2). Tap a dish.",
+      "code": "blame = machine.find_blame(clue, came)\nfor dish in dishes:\n    print(dish, [round(x, 3) for x in blame.of(dish)])"
+    },
+    {
+      "key": "change",
+      "title": "Change every card once",
+      "say": "One round: do this for all the questions, take the average blame, then new number = old number − {step} × blame.",
+      "code": "blame = machine.add_up_blame(questions)\nmachine.change_cards(blame)\nprint(round(machine.average_loss(questions), 3))"
+    },
+    {
+      "key": "rounds",
+      "title": "Round after round",
+      "say": "Train more. The loss goes down, and more questions come out right. Cards with more numbers can learn more.",
+      "code": "machine.train_on(questions, rounds=100)\nprint(round(machine.average_loss(questions), 3), machine.count_right(questions), \"right of\", len(questions))"
+    },
+    {
+      "key": "again",
+      "title": "Ask the cook again",
+      "say": "Ask a question from the order book, with the cards as they are now. The friend really ordered salad next.",
+      "code": "clue, came = questions[0]\nprint(\"the cook guesses\", machine.guess(clue), \"- the friend ordered\", came)\nmachine.show_shares(clue)"
     }
   ]
 }
