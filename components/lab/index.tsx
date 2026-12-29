@@ -79,7 +79,12 @@ export function Lab({ intro }: { intro: ReactNode }) {
 
 function Screens({ library }: { library: Library }) {
   const tokens = library.tokens.map((m) => m.id)
-  const [family, setFamily] = useState<Family>('cards')
+  // these screens are only drawn in the browser, so the address can be read at once
+  const [family, setFamily] = useState<Family>(() => {
+    const asked = new URLSearchParams(window.location.search).get('model')
+    const known = tokens.includes(asked ?? '') || library.cards.some((m) => m.id === asked)
+    return tokens.includes(known ? asked! : library.opens) ? 'tokens' : 'cards'
+  })
   const [card, setCard] = useState<Model | null>(null)
   const [token, setToken] = useState<TokenModel | null>(null)
 
@@ -95,9 +100,6 @@ function Screens({ library }: { library: Library }) {
   const before = useRef<HTMLElement | null>(null) // where the keyboard was
 
   useEffect(() => {
-    const q = new URLSearchParams(window.location.search)
-    // a link to a machine that does not exist falls back to the first card machine
-    if (tokens.includes(q.get('model') ?? '')) setFamily('tokens')
     // a reload in the middle of training a machine made here: bring the machine back, which opens its training
     const kept = readPlace()?.model
     if (kept) {

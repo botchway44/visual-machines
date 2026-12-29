@@ -1,6 +1,7 @@
 {
   "series": { "name": "LLM from scratch", "href": "https://ebotwe.dev/writing/series/llm-from-scratch" },
   "start": "final-8",
+  "opens": "christmas-messages",
   "startAttention": "transformer-answer",
   "starters": ["meals"],
   "practice": [

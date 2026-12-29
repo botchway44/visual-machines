@@ -1,6 +1,6 @@
 'use client'
 
-import { ChangeEvent, useEffect, useState } from 'react'
+import { ChangeEvent, useState } from 'react'
 import { engine } from '@/lib/engine'
 import { madeHere } from '@/lib/new-machine'
 import { useLibrary } from './library-context'
@@ -35,46 +35,11 @@ export function keptTraining(left: { trained: AnyModel; round: number; random: b
   return true
 }
 
-// Uploading unlocks once the guide has been opened: a file that does not fit cannot be used.
-const OPENED = 'visual-machines-opened-guide'
-let opened = false // when the browser keeps nothing
-const hasOpened = () => {
-  try {
-    return opened || localStorage.getItem(OPENED) !== null
-  } catch {
-    return opened
-  }
-}
-
-export function useGuide() {
-  const [read, setRead] = useState(false)
-  useEffect(() => {
-    const see = () => setRead(hasOpened())
-    see()
-    window.addEventListener(OPENED, see)
-    window.addEventListener('storage', see)
-    return () => {
-      window.removeEventListener(OPENED, see)
-      window.removeEventListener('storage', see)
-    }
-  }, [])
-  const mark = () => {
-    opened = true
-    try {
-      localStorage.setItem(OPENED, '1')
-    } catch {
-      // kept for this visit only
-    }
-    window.dispatchEvent(new Event(OPENED))
-  }
-  return [read, mark] as const
-}
-
-export function GuideLink({ read, onOpen, className }: { read: boolean; onOpen: () => void; className: string }) {
+/** What a file has to be like, for whoever brings their own. */
+export function GuideLink({ className }: { className: string }) {
   return (
-    <a className={className} data-first={!read} href="/docs#your-own" target="_blank" rel="noreferrer" onClick={onOpen} onAuxClick={onOpen}>
-      {read ? 'How to bring your own model' : 'First, read how to bring your own model'}<span className={css.srOnly}> (opens in a new tab)</span>
-      {!read && <small>Only some files can be used. Uploading opens up once you have looked.</small>}
+    <a className={className} href="/docs#your-own" target="_blank" rel="noreferrer">
+      How to bring your own model<span className={css.srOnly}> (opens in a new tab)</span>
     </a>
   )
 }
@@ -109,7 +74,6 @@ export function Files({ model, onLoad, open }: { model: AnyModel; onLoad: (m: An
   const attention = tokens.length > 0
   const taken = lessons.flatMap((l) => l.machines.map((m) => m.id))
   const [over, setOver] = useState(false)
-  const [guide, openedGuide] = useGuide()
   // A message belongs to the machine that was on screen (or was just loaded) when it was written.
   const [said, setSaid] = useState({ text: '', about: '' })
   const setMessage = (text: string, about = model.id) => setSaid({ text, about })
@@ -144,18 +108,17 @@ export function Files({ model, onLoad, open }: { model: AnyModel; onLoad: (m: An
     <details className={css.files} open={open}>
       <summary>Upload or download weights</summary>
       <button type="button" className={css.btn} onClick={download}>Download these weights</button>
-      <GuideLink read={guide} onOpen={openedGuide} className={css.guide} />
+      <GuideLink className={css.guide} />
       <label
         className={css.drop}
-        aria-disabled={!guide}
         data-over={over}
         onDragOver={(e) => { e.preventDefault(); setOver(true) }}
         onDragLeave={() => setOver(false)}
-        onDrop={(e) => { e.preventDefault(); setOver(false); if (guide) read(e.dataTransfer.files?.[0]) }}
+        onDrop={(e) => { e.preventDefault(); setOver(false); read(e.dataTransfer.files?.[0]) }}
       >
         <b>Upload a weights file</b>
         <span>Drop one of our .json files here, or press to choose one. It stays in your browser. For a downloaded model such as GPT-2, use the machine list at the top.</span>
-        <input className={css.srOnly} type="file" accept=".json,application/json" disabled={!guide} onChange={file} />
+        <input className={css.srOnly} type="file" accept=".json,application/json" onChange={file} />
       </label>
       <p className={css.note} role="status">{message}</p>
     </details>

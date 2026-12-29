@@ -54,19 +54,9 @@
 .root .textarea { position: absolute; inset: 0; width: 100%; height: 100%; resize: none; overflow: hidden; background: transparent; color: var(--color-ink); border: 0; outline: 0; }
 .boxed { background: var(--pg-soft); box-shadow: 0 2px 0 var(--pg-accent); }
 .ghost { color: var(--color-muted); opacity: 0.8; }
-/* what has been tapped, for a machine whose cards stand for things */
-.tapped { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.5rem 1rem; padding: 1rem 1.25rem; font-size: 1.125rem; }
+/* the things to tap, above the box their names are typed in */
 .tapChoices { justify-content: center; margin-bottom: 0.75rem; }
 .root .tapChoices button[data-match] { border-color: var(--pg-accent); color: var(--pg-accent); }
-/* the row of things is a box to type in: each thing in it can be taken out, and the next one is typed at its end */
-.tapped { align-items: center; cursor: text; }
-.root .tapped button { display: inline-flex; align-items: center; gap: 0.3rem; padding: 0; border: 0; font: inherit; color: inherit; cursor: pointer; }
-.root .tapped button:not(.boxed) { background: none; }
-.tapped button i { font-style: normal; color: var(--color-muted); opacity: 0.45; }
-.tapped button:hover i, .tapped button:focus-visible i { color: var(--pg-accent); opacity: 1; }
-.root .tapped input { width: 9rem; min-width: 0; border: 0; outline: none; background: none; color: inherit; font: inherit; text-align: center; }
-/* the line under the box shows where the typing goes */
-.root .tapped input:focus-visible { outline: none; }
 
 .bar { display: block; height: 0.55rem; border-radius: 99px; background: color-mix(in srgb, var(--color-ink) 7%, transparent); overflow: hidden; }
 .bar > span { display: block; height: 100%; background: var(--pg-accent); transition: width 0.25s; }
@@ -215,6 +205,7 @@
 .root .more:hover { color: var(--pg-accent); }
 .startBox .mirror, .root .startBox .textarea { font-size: clamp(1.4rem, 5vw, 2.25rem); line-height: 1.5; padding: 1rem 1.25rem; }
 .startBox .mirror { min-height: 5.4rem; }
+.startBox.longText .mirror, .root .startBox.longText .textarea { font-size: clamp(1.15rem, 3.5vw, 1.4rem); line-height: 1.8; }
 .headView { margin: 0.75rem 0; text-align: center; }
 .askers { display: flex; flex-wrap: wrap; gap: 0.3rem; justify-content: center; align-items: center; margin-bottom: 0.75rem; font-size: 0.8125rem; color: var(--color-muted); }
 .root .askers button { background: none; border: 1px solid var(--color-line); border-radius: 8px; padding: 0.3rem 0.6rem; font-family: var(--pg-mono); }
@@ -745,6 +736,13 @@
 .pickerList { position: absolute; right: 0; top: calc(100% + 0.5rem); z-index: 30; width: min(22rem, calc(100vw - 1.5rem)); max-height: min(32rem, 70vh); overflow-y: auto; overscroll-behavior: contain; background: var(--color-paper); border: 1px solid var(--color-line); border-radius: 12px; box-shadow: 0 16px 40px rgb(0 0 0 / 0.35); padding-bottom: 0.35rem; text-align: left; }
 .pickerList h3 { position: sticky; top: 0; display: flex; gap: 0.6rem; background: var(--color-paper); margin: 0; padding: 0.75rem 1rem 0.35rem; font-size: 0.75rem; font-weight: 500; color: var(--color-muted); }
 .pickerList ul { list-style: none; margin: 0; padding: 0; }
+.pickerList.pickerFind { display: flex; flex-direction: column; overflow: hidden; padding-bottom: 0; }
+.pickerTop { display: flex; flex-direction: column; gap: 0.5rem; padding: 0.75rem 1rem 0.6rem; border-bottom: 1px solid var(--color-line); }
+.root .pickerTop input { width: 100%; min-height: 2.25rem; padding: 0.3rem 0.6rem; background: none; border: 1px solid var(--color-line); border-radius: 8px; color: var(--color-ink); font: inherit; font-size: 0.875rem; }
+.root .pickerTop input:focus-visible { outline: none; border-color: var(--pg-accent); }
+.pickerList .pickerTop button { display: block; width: auto; flex: 1; text-align: center; white-space: nowrap; }
+.pickerScroll { min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding-bottom: 0.35rem; }
+.pickerScroll > p { margin: 0.75rem 1rem; }
 .pickerList button { display: block; width: 100%; border: 0; border-left: 3px solid transparent; background: none; color: var(--color-ink); text-align: left; padding: 0.45rem 1rem; cursor: pointer; }
 .pickerList button b { display: block; font-size: 0.9375rem; font-weight: 500; }
 .pickerList button span { display: block; font-size: 0.75rem; color: var(--color-muted); }
@@ -770,12 +768,12 @@
 .root .walkHead .pickerButton > span { font-size: 0.75rem; }
 .root .walkHead .docsLink { font-size: 0.875rem; }
 /* a long machine name is cut short and never runs under the controls beside it */
-.root .walkHead .pickerButton { max-width: min(18rem, 100%); }
+.root .walkHead .pickerButton { max-width: min(22rem, 100%); }
 .walkHead .docsLink:hover { color: var(--pg-accent); }
 /* two controls on the right: both sides keep room for them, so the machine stays in the middle */
 .walkHead, .root .walkHead { grid-template-columns: minmax(5.5rem, 1fr) minmax(0, auto) minmax(5.5rem, 1fr); }
 @media (max-width: 640px) { .walkHead, .root .walkHead { grid-template-columns: minmax(5.5rem, 1fr) minmax(0, auto) minmax(5.5rem, 1fr); } }
-.pickerList .pickerUpload { border-bottom: 1px solid var(--color-line); padding-block: 0.7rem; }
+.pickerList .pickerUpload { padding-block: 0.6rem; }
 .pickerList .pickerUpload b { color: var(--pg-accent); }
 .pickerList [role='alert'] { margin: 0.5rem 1rem; color: var(--color-ink); }
 /* a downloaded model */
@@ -795,7 +793,7 @@
 .openAs select { background-color: var(--color-paper); color: var(--color-ink); border: 0; border-bottom: 2px solid var(--color-line); font: inherit; }
 .pickerList .pickerReal { display: flex; align-items: center; }
 .pickerList .pickerReal .pickerForget { width: 2.75rem; flex: none; text-align: center; color: var(--color-muted); font-size: 1.1rem; padding: 0.45rem 0; border-left: 0; }
-.pickerList .pickerHelp { display: block; padding: 0.5rem 1rem; font-size: 0.8125rem; color: var(--color-muted); text-decoration: underline; }
+.pickerList .pickerHelp { color: var(--color-muted); }
 .realRecipe li > span { grid-column: 1; }
 .realRecipe li { display: grid; grid-template-columns: 1fr auto; column-gap: 0.75rem; padding: 0.4rem 0; font-size: 0.875rem; }
 .realRecipe li b { font-weight: 500; font-family: var(--pg-mono); }
@@ -811,12 +809,8 @@
 .walkStage .block > p, .walkStage .mulTotal, .walkStage .lossLine { text-align: center; }
 .walkStage .block > .chips, .walkStage .multiply .chips { justify-content: center; }
 
-/* the guide comes before uploading */
+/* where to read what a file has to be like */
 .guide, .pickerList .pickerHelp { display: block; padding: 0.6rem 1rem; font-size: 0.8125rem; text-decoration: underline; }
-.guide[data-first='true'], .pickerList .pickerHelp[data-first='true'] { font-size: 0.9375rem; color: var(--pg-accent); }
-.guide small, .pickerList .pickerHelp small { display: block; font-size: 0.75rem; color: var(--color-muted); }
-.pickerList .pickerUpload[aria-disabled='true'], .drop[aria-disabled='true'] { opacity: 0.45; cursor: not-allowed; }
-.guide small, .pickerList .pickerHelp small { display: inline-block; width: 100%; text-decoration: none; }
 
 /* each block of the flow has its heading on a light strip */
 .root .flowTitle { background: color-mix(in srgb, var(--color-ink) 7%, transparent); border-radius: 8px; padding: 0.35rem 0.6rem; margin-bottom: 0.4rem; }

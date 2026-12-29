@@ -88,22 +88,54 @@ test('the docs load, and every link inside the site leads somewhere', async ({ p
   await expect(new Lab(page).guesses).toHaveCount(5)
 })
 
-test('a box of things: taken out with Backspace or a tap, and typed by name', async ({ page }) => {
+test('a box of things: their names are typed and deleted as plain text', async ({ page }) => {
   const lab = new Lab(page)
   await lab.open('/?model=meals&text=ab')
-  const inBox = lab.screen.locator('[class*="__tapped"] > button')
-  await expect(inBox).toHaveText([/pizza/, /burger/])
+  const read = lab.screen.locator('[class*="__mirror"] [class*="__boxed"]')
+  await expect(lab.text).toHaveValue('pizza, burger')
+  // (filled rather than clicked, which leaves the cursor at the end on every system)
+  await lab.text.fill('pizza, burger')
   await lab.text.press('Backspace')
-  await expect(inBox).toHaveText([/pizza/])
-  await lab.text.pressSequentially('sushi')
-  await expect(inBox).toHaveText([/pizza/, /sushi/])
-  await inBox.first().click()
-  await expect(inBox).toHaveText([/sushi/])
-  // the Enter that seems to finish a name, and a comma after it, add nothing more
-  await lab.text.pressSequentially('pizza')
+  await expect(read).toHaveText(['pizza'])
+  // the rest of a name begun is offered, and Enter writes it
+  await lab.text.fill('pizza, green t')
   await lab.text.press('Enter')
-  await lab.text.press(',')
-  await expect(inBox).toHaveText([/sushi/, /pizza/])
+  await expect(lab.text).toHaveValue('pizza, green tea')
+  await expect(read).toHaveText(['pizza', 'green tea'])
+  // a tap adds one, and the cursor stays in the box
+  await lab.screen.getByRole('group', { name: /dishes/ }).getByRole('button', { name: 'sushi' }).click()
+  await expect(lab.text).toHaveValue('pizza, green tea, sushi')
+  await lab.text.pressSequentially(' zebra')
+  await expect(lab.screen.getByText("Nothing here is called 'zebra'")).toBeVisible()
+  await lab.text.fill('')
+  await expect(read).toHaveCount(0)
+})
+
+test('with nothing asked for, the page opens on the machine its lessons name', async ({ page }) => {
+  const lab = new Lab(page)
+  await lab.open('/')
+  await expect(lab.machine).toContainText('Christmas message writer')
+  // a link to a machine that does not exist opens the same
+  await lab.open('/?model=no-such-machine')
+  await expect(lab.machine).toContainText('Christmas message writer')
+})
+
+test('the machine list: ours first, and it can be searched and cut down', async ({ page }) => {
+  const lab = new Lab(page)
+  await lab.open()
+  await lab.machine.click()
+  await expect(lab.list.locator('h3').first()).toContainText('A tiny neural net')
+  // nothing has to be read before a file can be given
+  await expect(lab.list.getByRole('button', { name: /Upload your own weights/ })).toBeEnabled()
+  await expect(lab.list.getByRole('button', { name: /Upload your own weights/ })).not.toHaveAttribute('aria-disabled', /./)
+  await lab.list.getByRole('button', { name: 'Hugging Face', exact: true }).click()
+  await expect(lab.list.locator('h3')).toHaveText([/Hugging Face/])
+  await lab.list.getByRole('button', { name: 'All', exact: true }).click()
+  const search = lab.list.getByRole('searchbox')
+  await search.fill('meals')
+  await expect(lab.list.locator('[data-option]')).toHaveCount(1)
+  await search.press('Enter')
+  await expect(lab.machine).toContainText('Meals')
 })
 
 test('the Python of a step can be opened and edited, with nothing fetched from elsewhere', async ({ page }) => {

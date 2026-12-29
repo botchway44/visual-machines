@@ -335,7 +335,7 @@ export function CardLab({ initial, fresh, onOther, shell, onLesson }: Props) {
           goView('walk')
         }}
         label={model.things ? `Tap or type a few ${unit.many}.` : 'Type a few letters.'}
-        tap={model.things && { choices: tokensOf(model).map((name, i) => ({ ch: model.alphabet[i], name })), used: clue.used }}
+        tap={model.things && { choices: tokensOf(model).map((name, i) => ({ ch: model.alphabet[i], name })), context: model.context, guess: tokensOf(model)[forward.guess] }}
         value={text}
         onChange={(t) => { setText(tidy(model, t)) }}
         onEnter={() => accept(forward.guess)}
@@ -355,7 +355,7 @@ export function CardLab({ initial, fresh, onOther, shell, onLesson }: Props) {
         )}
         warn={<>
           {clue.unknown.length > 0 && <p className={css.warn}>This machine has no card for {clue.unknown.map((c) => `'${show(c)}'`).join(', ')}, so it skips it.</p>}
-          {model.things && !clue.typed && <p className={css.note}>The box is empty, so for now the machine reads <CardName t={tokensOf(model)[forward.ids[forward.ids.length - 1]]} /> as a stand-in. Add a {unit.one}.</p>}
+          {model.things && !clue.typed && <p className={css.note}>No {unit.one} is in the box, so for now the machine reads <CardName t={tokensOf(model)[forward.ids[forward.ids.length - 1]]} /> as a stand-in. Add a {unit.one}.</p>}
         </>}
         onGo={() => { shell.setPart(0); goView('walk') }}
       />

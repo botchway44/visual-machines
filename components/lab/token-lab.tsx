@@ -32,8 +32,8 @@ export function join(model: TokenModel, text: string, id: number): string {
 }
 
 export function TokenLab({ initial, fresh, onCards, shell, lesson, onLesson }: Props) {
-  const { tokens: released } = useLibrary()
-  const start = initial ?? released.find((m) => m.id === lesson) ?? released[0]
+  const { tokens: released, opens } = useLibrary()
+  const start = initial ?? released.find((m) => m.id === (lesson ?? opens)) ?? released[0]
   const [model, setModel] = useState<TokenModel>(start)
   const [base, setBase] = useState<TokenModel>(start)
   const [text, setText] = useState(start.start)

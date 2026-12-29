@@ -35,3 +35,19 @@ test('every machine with Python gets it, written from its own file', async () =>
     if (m.python.fresh) assert.match(code, new RegExp(`seed=${m.training.seed}`), m.id)
   }
 })
+
+test('dishes typed as plain text are read by their names', () => {
+  const { readNames, followNames } = require('../.test-build/vocab.js')
+  const dishes = [{ ch: 'a', name: 'pizza' }, { ch: 'b', name: 'ice cream' }, { ch: 'c', name: 'sushi' }]
+  const read = readNames(dishes, 'Pizza, ice   cream zebra su')
+  assert.strictEqual(read.letters, 'ab')
+  assert.deepStrictEqual(read.unknown, ['zebra'])
+  assert.strictEqual(read.partial.rest, 'shi')
+  // a name of two words is not finished, or unknown, after its first
+  assert.strictEqual(readNames(dishes, 'ice ').partial.rest, 'cream')
+  // what was typed stays when the letters only go on, and a name begun gives way to the one added
+  assert.strictEqual(followNames(dishes, 'pizza su', 'ab'), 'pizza, ice cream')
+  assert.strictEqual(followNames(dishes, 'pizza zebra', 'ac'), 'pizza zebra, sushi')
+  assert.strictEqual(followNames(dishes, 'pizza', 'c'), 'sushi')
+  assert.strictEqual(followNames(dishes, '', 'abc'), 'pizza, ice cream, sushi')
+})

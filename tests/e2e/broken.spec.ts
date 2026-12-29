@@ -61,8 +61,7 @@ test.describe('when the files of the site are gone, because it was updated while
     await lab.open()
     await update(page)
     await lab.machine.click()
-    // the last lesson is a card machine; the one before it ends with a transformer
-    await lab.list.locator('section').nth(-2).locator('[data-option]').last().click()
+    await lab.list.getByRole('button', { name: /Christmas message writer/ }).click()
     await expect(lab.screen.getByRole('alert')).toContainText(failure)
     await page.unrouteAll()
     await lab.screen.getByRole('button').click()

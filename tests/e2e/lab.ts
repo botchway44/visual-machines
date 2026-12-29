@@ -74,7 +74,8 @@ export class Lab {
 
   get dialog() { return this.page.locator('dialog[open]') }
 
-  async open(path = '/') {
+  /** unless a test asks for another, on the card machine most of them are written for */
+  async open(path = '/?model=final-8') {
     await this.page.goto(path)
     await expect(this.guesses.first()).toBeVisible()
   }

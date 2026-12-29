@@ -13,6 +13,7 @@ import { Linked } from './linked'
 import { DotField } from './dot-field'
 import { PythonBox } from './python'
 import { TapBox } from './tap-box'
+import { TypeBox } from './type-box'
 import css from './lab.module.css'
 
 export type View = 'start' | 'walk' | 'all'
@@ -101,48 +102,8 @@ type TypeProps = {
   /** the typed text again, with boxes around what is read */
   mirror: ReactNode
   ghost: ReactNode
-  /** for a machine whose cards stand for things: one to tap or name for each, and which places of the text it reads */
-  tap?: { choices: { ch: string; name: string }[]; used: Set<number> }
-}
-
-function TypeBox(p: TypeProps) {
-  const scroller = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    const box = scroller.current
-    const area = box?.querySelector('textarea')
-    if (box && area && area.selectionStart >= area.value.length - 1) box.scrollTop = box.scrollHeight
-  }, [p.value])
-  return (
-    <>
-      <label htmlFor="pg-text" className={css.invite}>{p.label}</label>
-      <div className={`${css.writeBox} ${css.startBox}`} ref={scroller}>
-        <div className={css.writeInner}>
-          <div className={css.mirror} aria-hidden="true">
-            {p.mirror}
-            <span className={css.ghost}>{p.ghost}</span>
-            {'\u200b'}
-          </div>
-          <textarea
-            id="pg-text"
-            className={css.textarea}
-            value={p.value}
-            rows={1}
-            spellCheck={false}
-            autoCapitalize="off"
-            autoCorrect="off"
-            autoComplete="off"
-            onChange={(e) => p.onChange(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
-                e.preventDefault()
-                p.onEnter()
-              }
-            }}
-          />
-        </div>
-      </div>
-    </>
-  )
+  /** for a machine whose cards stand for things: one to tap or name for each, and how many of them it reads */
+  tap?: { choices: { ch: string; name: string }[]; context: number; guess: string }
 }
 
 /** The first screen. */

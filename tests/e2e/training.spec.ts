@@ -47,10 +47,10 @@ test('a new training: sizes, a given text, to the end, and it stays trained', as
   // nor going to another machine, and coming back to it from the list
   const name = await lab.machine.locator('b').innerText()
   await lab.machine.click()
-  await lab.list.locator('section').last().locator('[data-option]').first().click()
+  await lab.list.locator('section').first().locator('[data-option]').first().click()
   await expect(lab.machine.locator('b')).not.toHaveText(name)
   await lab.machine.click()
-  await lab.list.locator('[data-mine] [data-option]').first().click()
+  await lab.list.getByRole('button', { name: new RegExp(`^${name}`) }).click()
   await expect(lab.machine.locator('b')).toHaveText(name)
   await lab.text.fill('thre')
   expect(await lab.best()).toEqual(trained)
@@ -61,7 +61,7 @@ test('a new training on the reader’s own text', async ({ page }) => {
   await lab.open()
   // the list of machines leads there too
   await lab.machine.click()
-  await lab.list.locator('[data-option]').first().click()
+  await lab.list.getByRole('button', { name: /Start a new training/ }).click()
   await lab.choose('rounds', 200)
   await lab.texts.last().click()
   const own = lab.part(2).locator('textarea')

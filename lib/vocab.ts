@@ -47,6 +47,48 @@ export function asTyped(model: Cards, text: string): string {
 export const facesOf = (model: Pick<Model, 'things'>): Record<string, string> =>
   Object.fromEntries((model.things ?? []).flatMap((t) => (t.face ? [[t.name, t.face]] : [])))
 
+/** a thing and the letter that stands for it */
+export type Named = { ch: string; name: string }
+
+/** Things typed as plain text, their names apart by spaces or commas: the letter of each one named, in order. */
+export function readNames(choices: Named[], typed: string) {
+  const words = Array.from(typed.matchAll(/[^\s,]+/g), (m) => ({ text: m[0].toLowerCase(), from: m.index!, to: m.index! + m[0].length }))
+  // names of more words first, so that "ice cream" is not read as something called "ice"
+  const names = choices.map((c) => ({ ...c, words: c.name.toLowerCase().split(' ') })).sort((a, b) => b.words.length - a.words.length)
+  let letters = ''
+  /** where each name read stands in the text */
+  const spans: [number, number][] = []
+  const unknown: string[] = []
+  /** a name begun at the end of the text, and what is still to type of it */
+  let partial: (Named & { from: number; rest: string }) | undefined
+  for (let i = 0; i < words.length; ) {
+    const found = names.find((n) => n.words.every((word, k) => words[i + k]?.text === word))
+    if (found) {
+      letters += found.ch
+      spans.push([words[i].from, words[i + found.words.length - 1].to])
+      i += found.words.length
+      continue
+    }
+    const end = typed.slice(words[i].from).toLowerCase().replace(/\s+/g, ' ')
+    const going = choices.find((c) => c.name.toLowerCase().startsWith(end))
+    if (going) {
+      partial = { ...going, from: words[i].from, rest: going.name.slice(end.length) }
+      break
+    }
+    unknown.push(words[i++].text)
+  }
+  return { letters, spans, unknown, partial }
+}
+
+/** The text for these letters. What was typed stays as it is when the letters only go on from what it says. */
+export function followNames(choices: Named[], typed: string, letters: string): string {
+  const read = readNames(choices, typed)
+  const goesOn = letters.startsWith(read.letters)
+  const kept = goesOn ? typed.slice(0, read.partial?.from).replace(/[\s,]+$/, '') : ''
+  const more = goesOn ? letters.slice(read.letters.length) : letters
+  return [kept, ...Array.from(more, (ch) => choices.find((c) => c.ch === ch)?.name ?? ch)].filter(Boolean).join(', ')
+}
+
 /** what a sentence of the walk-through may say for the unit */
 export function unitValues(model: Model) {
   const { one, many } = unitOf(model)

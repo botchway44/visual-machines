@@ -30,7 +30,7 @@ export type PracticeText = {
   unit?: Model['unit']
   start?: string
 }
-export type Index = { series?: Series; start: string; startAttention?: string; /** machines offered beside "Start a new training" */ starters?: string[]; practice?: { name: string; text?: string; machine?: string }[]; lessons: string[] }
+export type Index = { series?: Series; start: string; /** the machine the page opens on, when not `start`: of either family */ opens?: string; startAttention?: string; /** machines offered beside "Start a new training" */ starters?: string[]; practice?: { name: string; text?: string; machine?: string }[]; lessons: string[] }
 export type LessonFile = {
   lesson: string
   article?: string
@@ -50,8 +50,10 @@ export type Library = {
   practice: PracticeText[]
   /** machines made for play, offered beside "Start a new training" */
   starters: CardMachine[]
-  /** the machine on screen first */
+  /** the card machine the card screens begin with, and new machines are built like */
   start: CardMachine
+  /** the machine on screen when the page is opened with no other asked for */
+  opens: string
 }
 
 const isToken = (m: CardMachine | TokenMachine): m is TokenMachine => 'kind' in m && m.kind === 'transformer'
@@ -95,5 +97,7 @@ export async function loadLibrary(read: (file: string) => Promise<unknown>): Pro
     if (!found) throw new Error(`The machine to play with, “${id}”, is not in any lesson.`)
     return found
   })
-  return { lessons, series: index.series, cards, tokens, practice, starters, start }
+  const opens = index.opens ?? start.id
+  if (!seen.has(opens)) throw new Error(`The machine to open on, “${opens}”, is not in any lesson.`)
+  return { lessons, series: index.series, cards, tokens, practice, starters, start, opens }
 }
