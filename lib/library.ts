@@ -20,8 +20,17 @@ export type TokenMachine = TokenModel & Extra
 
 export type Series = { name: string; href: string }
 /** a text to practise on, for a machine the reader makes: written out, or the text of one of the machines */
-export type PracticeText = { name: string; text: string; /** the order of that machine's cards */ order?: string }
-export type Index = { series?: Series; start: string; startAttention?: string; practice?: { name: string; text?: string; machine?: string }[]; lessons: string[] }
+export type PracticeText = {
+  name: string
+  text: string
+  /** the order of that machine's cards */
+  order?: string
+  /** what the letters stand for, when they are not read as letters */
+  things?: Model['things']
+  unit?: Model['unit']
+  start?: string
+}
+export type Index = { series?: Series; start: string; /** the machine the page opens on, when not `start`: of either family */ opens?: string; startAttention?: string; /** machines offered beside "Start a new training" */ starters?: string[]; practice?: { name: string; text?: string; machine?: string }[]; lessons: string[] }
 export type LessonFile = {
   lesson: string
   article?: string
@@ -39,8 +48,12 @@ export type Library = {
   cards: CardMachine[]
   tokens: TokenMachine[]
   practice: PracticeText[]
-  /** the machine on screen first */
+  /** machines made for play, offered beside "Start a new training" */
+  starters: CardMachine[]
+  /** the card machine the card screens begin with, and new machines are built like */
   start: CardMachine
+  /** the machine on screen when the page is opened with no other asked for */
+  opens: string
 }
 
 const isToken = (m: CardMachine | TokenMachine): m is TokenMachine => 'kind' in m && m.kind === 'transformer'
@@ -77,7 +90,14 @@ export async function loadLibrary(read: (file: string) => Promise<unknown>): Pro
     const from = cards.find((m) => m.id === machine)
     const found = text ?? from?.text
     if (!found) throw new Error(`The practice text “${name}” is not there.`)
-    return { name, text: found, order: from?.alphabet }
+    return { name, text: found, order: from?.alphabet, things: from?.things, unit: from?.unit, start: from?.start }
   })
-  return { lessons, series: index.series, cards, tokens, practice, start }
+  const starters = (index.starters ?? []).map((id) => {
+    const found = cards.find((m) => m.id === id)
+    if (!found) throw new Error(`The machine to play with, “${id}”, is not in any lesson.`)
+    return found
+  })
+  const opens = index.opens ?? start.id
+  if (!seen.has(opens)) throw new Error(`The machine to open on, “${opens}”, is not in any lesson.`)
+  return { lessons, series: index.series, cards, tokens, practice, starters, start, opens }
 }

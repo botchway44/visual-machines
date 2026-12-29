@@ -3,9 +3,11 @@
 // The moving pictures of the walk-through. Everything here can be touched, and everything
 // follows the numbers at once. The styles switch the movement off for people who ask for less.
 
-import { CSSProperties, PointerEvent, ReactNode, useEffect, useRef, useState, createContext } from 'react'
-import { heat, maxAbs, num, percent, pickAt, show, spoken } from '@/lib/util'
+import { CardName, useFaceOf } from './card-name'
+import { CSSProperties, PointerEvent, ReactNode, useEffect, useRef, useState, createContext, useId } from 'react'
+import { heat, maxAbs, num, percent, pickAt, spoken } from '@/lib/util'
 import { AllCards } from './all-cards'
+import { useMore } from './more'
 import css from './lab.module.css'
 
 /** Delays one item of an entrance, so things arrive one after another. */
@@ -163,6 +165,8 @@ export function Editor({ title, note, names, rows, onChange, onReset }: {
 
 export type Node = {
   name: string
+  /** what is drawn for the name, when that is more than its letters */
+  label?: ReactNode
   /** shown in the box; drag to change it when onChange is there */
   value: number
   text?: string
@@ -178,7 +182,7 @@ const own = (i: number) => `hsl(${(212 + i * 137.5) % 360} 68% 60%)`
 
 /** Two columns of boxes and the lines between them. A thick, strongly coloured line is a big number; blue or grey is its sign.
  *  Point at a box to see only its lines. */
-export function Wires({ left, right, wires, leftTitle, rightTitle, beside: second, besideTitle, focus, byRow, longest }: {
+export function Wires({ left, right, wires, leftTitle, rightTitle, beside: second, besideTitle, focus, byRow, longest, trace }: {
   left: Node[]
   right: Node[]
   wires: Wire[]
@@ -194,7 +198,14 @@ export function Wires({ left, right, wires, leftTitle, rightTitle, beside: secon
   byRow?: boolean
   /** letters in the longest name the right side can come to show, so that the columns stay where they are */
   longest?: number
+  /** joins these rows with the sum boxes and table that hold the same multiplications */
+  trace?: string
 }) {
+  const id = useId()
+  const group = trace ?? id
+  // a row is one multiplication when two numbers stand side by side, or when its line runs straight across
+  const straight = wires.every((w) => w.from === w.to)
+  const term = (i: number | string) => (second || straight ? `${group}:${i}` : undefined)
   const box = useRef<HTMLDivElement>(null)
   const [width, setWidth] = useState(0)
   const [hot, setHot] = useState<{ side: 'from' | 'to'; i: number } | null>(null)
@@ -205,9 +216,8 @@ export function Wires({ left, right, wires, leftTitle, rightTitle, beside: secon
     return () => see.disconnect()
   }, [])
 
-  const [all, setAll] = useState(false)
-  const limit = all ? Infinity : 16
   const long = Math.max(left.length, right.length)
+  const [limit, more] = useMore(long, 16, 16, 'rows', 0)
   const lefts = left.slice(0, limit)
   const rights = right.slice(0, limit)
   const rows = Math.max(lefts.length, rights.length)
@@ -215,21 +225,24 @@ export function Wires({ left, right, wires, leftTitle, rightTitle, beside: secon
   const height = rows * gap
   const y = (n: number, i: number) => ((i + 0.5) * height) / n
   const node = Math.min(120, Math.max(84, width * 0.24))
+  // names on the left, such as “noodle soup 8”, are read whole too
+  const start = Math.max(node, Math.min(width * 0.42, 78 + 7 * Math.max(0, ...left.map((n) => n.name.length))))
   // words on the right are given the room to be read whole
   const end = Math.max(node, Math.min(width * 0.48, 64 + 11 * (longest ?? Math.max(0, ...rights.map((n) => n.name.length)))))
   const top = maxAbs([wires.map((w) => w.weight)])
   const lit = (w: Wire) => (hot ? w[hot.side] === hot.i : focus === undefined || w.to === focus)
   const said = hot ? wires.filter(lit).sort((a, b) => Math.abs(b.weight) - Math.abs(a.weight))[0]?.said : undefined
 
-  const beside = width && width - node - end - 74 < 60 ? undefined : second
+  const beside = width && width - start - end - 74 < 60 ? undefined : second
   const extra = beside ? 74 : 0
-  const column = (list: Node[], side: 'from' | 'to', wide = side === 'to' ? end : node) => {
+  const column = (list: Node[], side: 'from' | 'to', wide = side === 'to' ? end : start) => {
     const max = maxAbs([list.map((n) => n.value)])
     return (
       <div className={css.wireCol} style={{ width: wide, height }}>
         {list.map((n, i) => (
           <div
             key={i}
+            data-term={side === 'from' || straight ? term(i) : undefined}
             className={`${css.wireNode} ${hot?.side === side && hot.i === i ? css.hot : ''} ${side === 'to' && focus === i ? css.focused : ''}`}
             style={{ top: y(list.length, i) - (gap - 4) / 2, height: gap - 4, ...step(i) }}
             onPointerEnter={() => setHot({ side, i })}
@@ -239,9 +252,9 @@ export function Wires({ left, right, wires, leftTitle, rightTitle, beside: secon
             onBlur={() => setHot(null)}
             tabIndex={n.onChange ? -1 : 0}
           >
-            <b>{n.name}</b>
+            <b>{n.label ?? n.name}</b>
             {n.text !== undefined ? (
-              <span className={css.dial} style={byRow && side === 'from' ? { borderColor: own(i), background: `color-mix(in srgb, ${own(i)} 30%, transparent)` } : { background: heat(n.value, max) }}>{n.text}</span>
+              <span className={css.dial} data-heat="" style={byRow && side === 'from' ? { borderColor: own(i), background: `color-mix(in srgb, ${own(i)} 30%, transparent)` } : { background: heat(n.value, max) }}>{n.text}</span>
             ) : (
               <span className={css.moves} style={n.moves ? { viewTransitionName: n.moves } : undefined}>
                 <Dial value={n.value} max={max} label={`${n.name}: ${num(n.value)}`} onChange={n.onChange} />
@@ -255,31 +268,25 @@ export function Wires({ left, right, wires, leftTitle, rightTitle, beside: secon
 
   return (
     <div className={`${css.wires} ${beside ? css.paired : ''}`}>
-      {beside ? (
-        // each heading sits over its own column of boxes
-        <div className={css.wireTitles}>
-          <span className={css.wireHead} style={{ width: node }}><span>{leftTitle}</span></span>
-          <span className={css.wireHead} style={{ width: extra }}><span>{besideTitle}</span></span>
-          <span className={`${css.wireHead} ${css.wireHeadEnd}`} style={{ width: end }}><span>{rightTitle}</span></span>
-        </div>
-      ) : (
-        <div className={css.wireTitles}>
-          <span>{leftTitle}</span>
-          <span>{rightTitle}</span>
-        </div>
-      )}
+      {/* each heading sits over its own column of boxes */}
+      <div className={css.wireTitles}>
+        <span className={css.wireHead} style={{ width: start }}><span>{leftTitle}</span></span>
+        {beside && <span className={css.wireHead} style={{ width: extra }}><span>{besideTitle}</span></span>}
+        <span className={`${css.wireHead} ${css.wireHeadEnd}`} style={{ width: end }}><span>{rightTitle}</span></span>
+      </div>
       <div className={css.wireBox} ref={box}>
         {column(lefts, 'from')}
         {beside && column(beside.slice(0, limit), 'from', extra)}
-        <svg width={Math.max(0, width - node - end - extra)} height={height} aria-hidden="true">
+        <svg width={Math.max(0, width - start - end - extra)} height={height} aria-hidden="true">
           {width > 0 && wires.filter((w) => w.from < lefts.length && w.to < rights.length).map((w, i) => {
-            const span = width - node - end - extra
+            const span = width - start - end - extra
             const a = y(lefts.length, w.from)
             const b = y(rights.length, w.to)
             const size = Math.abs(w.weight) / top
             return (
               <path
                 key={i}
+                data-term={term(straight || focus === undefined || w.to === focus ? w.from : 'x')}
                 d={`M 0 ${a} C ${span / 2} ${a}, ${span / 2} ${b}, ${span} ${b}`}
                 className={`${css.line} ${w.weight < 0 ? css.lineNeg : css.linePos}`}
                 
@@ -290,11 +297,7 @@ export function Wires({ left, right, wires, leftTitle, rightTitle, beside: secon
         </svg>
         {column(rights, 'to')}
       </div>
-      {long > 16 && (
-        <div className={css.actions}>
-          <button type="button" className={css.btn} aria-expanded={all} onClick={() => setAll(!all)}>{all ? 'Show the first 16 rows' : `Show all ${long} rows`}</button>
-        </div>
-      )}
+      {more}
       <p className={css.note} aria-live="polite">
         {said ?? `${byRow ? 'Each row on the left has its own colour. A thick, strong line is a big number.' : 'Thick, strong line: a big number. Grey line: below zero.'} Point at a box, or tap it, to see only its lines.`}
       </p>
@@ -333,10 +336,18 @@ export function Ruler({ tokens, shares, picked, onPick, drop }: {
 }) {
   const middle = shares.slice(0, picked).reduce((a, b) => a + b, 0) + shares[picked] / 2
   const at = drop !== null && pickAt(shares, drop) === picked ? drop : middle
+  const faceOf = useFaceOf()
+  /** what fits in a piece of the line: a picture needs less room than a letter does */
+  const piece = (t: string, s: number) => {
+    const src = faceOf(t)
+    // eslint-disable-next-line @next/next/no-img-element
+    if (src) return s > 0.032 && <img className={css.face} src={src} alt="" />
+    return s > 0.05 && <CardName t={t} />
+  }
   return (
     <div className={css.rulerWrap}>
       <div className={css.marker} style={{ left: `${(at * 100).toFixed(2)}%`, visibility: drop === null ? 'hidden' : 'visible' }} aria-hidden="true">
-        <b key={picked}>{show(tokens[picked])}</b>
+        <b key={picked}><CardName t={tokens[picked]} /></b>
         <span>▼</span>
       </div>
       <div className={css.ruler}>
@@ -352,7 +363,7 @@ export function Ruler({ tokens, shares, picked, onPick, drop }: {
             aria-pressed={j === picked}
             onClick={() => onPick(j)}
           >
-            {s > 0.05 ? show(tokens[j]) : ''}
+            {piece(tokens[j], s)}
           </button>
         ))}
       </div>

@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react'
 import { Debugger } from './debugger'
-import type { AnyModel } from './files'
+import { AnyModel, keepUpload, keptTraining } from './files'
 import { boxed } from './boxed'
 import { ArchitectureButton } from './diagram-button'
 import { TokenWeights } from './token-weights'
@@ -14,13 +14,14 @@ import { MachinePicker, Setup } from './setup'
 import { TrainWalk } from './train-walk'
 import { Editor } from './stage'
 import { missingLetters, Shell, Start, Walk } from './walk'
+import { readPlace } from '@/lib/place'
 import { forwardTokens, idOf, readClue, traceTokens } from '@/lib/tokens'
 import type { Model, TokenModel } from '@/lib/types'
 import { useDebugger } from './use-debugger'
 import { rescore, show } from '@/lib/util'
 import css from './lab.module.css'
 
-type Props = { initial: TokenModel | null; onCards: (model: Model) => void; shell: Shell; lesson: string | null; onLesson: (id: string) => void }
+type Props = { initial: TokenModel | null; /** `initial` was just made by the reader: open its training at once */ fresh?: boolean; onCards: (model: Model) => void; shell: Shell; lesson: string | null; onLesson: (id: string) => void }
 
 /** Lower case the typed text when the machine knows no capital letters. */
 const tidy = (model: TokenModel, text: string) => (model.tokens.every((t) => t === t.toLowerCase()) ? text.toLowerCase() : text)
@@ -30,18 +31,21 @@ export function join(model: TokenModel, text: string, id: number): string {
   return model.unit === 'word' && text && !/\s$/.test(text) ? `${text} ${token}` : text + token
 }
 
-export function TokenLab({ initial, onCards, shell, lesson, onLesson }: Props) {
-  const { tokens: released } = useLibrary()
-  const start = initial ?? released.find((m) => m.id === lesson) ?? released[0]
+/** what stands in the box when a machine is opened: never nothing that it reads */
+const opening = (model: TokenModel) => (readClue(model, model.start).typed ? model.start : model.tokens.find((t) => /\w/.test(t)) ?? model.tokens[0])
+
+export function TokenLab({ initial, fresh, onCards, shell, lesson, onLesson }: Props) {
+  const { tokens: released, opens } = useLibrary()
+  const start = initial ?? released.find((m) => m.id === (lesson ?? opens)) ?? released[0]
   const [model, setModel] = useState<TokenModel>(start)
   const [base, setBase] = useState<TokenModel>(start)
-  const [text, setText] = useState(start.start)
+  const [text, setText] = useState(() => opening(start))
   const [debugging, setDebugging] = useState(false)
   const [answer, setAnswer] = useState<string | null>(null)
   // the place of the asking letter or word, when a calculation is not about the last one
   const [upto, setUpto] = useState<number | null>(null)
   const [ready, setReady] = useState(false)
-  const [room, setRoom] = useState(false) // the training room is open
+  const [room, setRoom] = useState(!!fresh) // the training room is open
 
   const clue = useMemo(() => readClue(model, text), [model, text])
   const forward = useMemo(() => forwardTokens(model, clue.ids), [model, clue.ids])
@@ -56,7 +60,7 @@ export function TokenLab({ initial, onCards, shell, lesson, onLesson }: Props) {
     if (!('kind' in next)) return onCards(next)
     setModel(next)
     setBase(next)
-    setText(next.start)
+    setText(opening(next))
     setAnswer(null)
     dbg.restart()
   }
@@ -69,8 +73,10 @@ export function TokenLab({ initial, onCards, shell, lesson, onLesson }: Props) {
       if (found) {
         setModel(found)
         setBase(found)
-        setText(t === null ? found.start : tidy(found, t.slice(0, 300)))
+        const typed = t === null ? '' : tidy(found, t.slice(0, 300))
+        setText(readClue(found, typed).typed ? typed : opening(found))
       }
+      if (readPlace()?.id === (found ?? model).id) setRoom(true)
     }
     setReady(true)
   }, [])
@@ -210,8 +216,11 @@ export function TokenLab({ initial, onCards, shell, lesson, onLesson }: Props) {
       <TrainWalk
         model={model}
         text={text}
-        onKeep={(trained) => { if ('kind' in trained) setModel(trained); setRoom(false) }}
-        onClose={() => setRoom(false)}
+        onKeep={(trained) => { if ('kind' in trained) { setModel(trained); keepUpload(trained) } setRoom(false) }}
+        onClose={(left) => {
+          if (left && 'kind' in left.trained && keptTraining(left)) setModel(left.trained)
+          setRoom(false)
+        }}
       />
     )
   }

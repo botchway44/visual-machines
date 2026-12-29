@@ -2,6 +2,8 @@
 
 // The walk through a card machine: letters, cards, pool, scores, shares, pick.
 
+import { tokensOf, unitOf, unitValues, written } from '@/lib/vocab'
+import { CardName } from './card-name'
 import { Fragment } from 'react'
 import { AllCards } from './all-cards'
 import { Numbers, OnRequest, Pick, Row, Scores, Shares, step } from './parts'
@@ -45,17 +47,21 @@ const key = (ch: string) => (ch === ' ' ? 'space' : ch === '\n' ? 'newline' : ch
 export function cardParts(props: Props): Part[] {
   const { model, clue, forward, answer, open, onAdd, onAnswer, picked, onPick, onCard, onPool, bent, onStraight, onReset, onAnswerCard } = props
   const ids = forward.ids
-  const tokens = Array.from(model.alphabet)
+  const tokens = tokensOf(model)
+  // steps of the calculation are named by the letters of the text, whatever is written for them
+  const at = (j: number) => key(model.alphabet[j])
+  const unit = unitOf(model)
   const size = model.clue[0].length
   const join = model.pooling === 'join'
-  const filler = join ? Math.max(0, ids.length - clue.typed) : 0
+  // cards the reader did not type: what a joined machine pads with, and what stands in for an empty box
+  const filler = Math.max(0, ids.length - clue.typed)
   const card = model.answer ? 'clue card' : 'card'
   const answersOf = answerCards(model)
   const scored = { tokens, scores: forward.scores, shares: forward.shares, guess: forward.guess, answer }
   const cardMax = maxAbs(model.clue)
 
   const cardRows: Row[] = ids.map((id, p) => ({
-    name: <>{show(tokens[id])}<small>{p < filler ? 'filler' : `place ${p + 1}`}</small></>,
+    name: <><CardName t={tokens[id]} /><small>{p < filler ? 'filler' : `place ${p + 1}`}</small></>,
     said: `${card} of ${spoken(tokens[id])}`,
     values: model.clue[id],
     faded: p < filler,
@@ -66,6 +72,7 @@ export function cardParts(props: Props): Part[] {
   const answerSize = answersOf[0].length
   const say = wording(defaults, model.wording, {
     card,
+    answerCard: model.answer ? 'answer card' : 'card',
     size,
     numberWord: size === 1 ? 'number' : 'numbers',
     count: many,
@@ -74,7 +81,8 @@ export function cardParts(props: Props): Part[] {
     answerTotal: many * answerSize,
     allTotal: many * size + many * answerSize,
     context: model.context,
-    letters: ids.map((id) => show(tokens[id])).join(''),
+    letters: written(model, ids.map((id) => model.alphabet[id]).join(''), show),
+    ...unitValues(model),
     read: ids.length,
     poolSize: forward.pool.length,
   })
@@ -92,7 +100,7 @@ export function cardParts(props: Props): Part[] {
 
   // card numbers on the left, the pool on the right
   const flowLeft = ids.flatMap((id, p) =>
-    model.clue[id].map((v, d) => ({ name: `${show(tokens[id])} ${d + 1}`, value: v, onChange: (x: number) => onCard(id, d, x), moves: `pg-n-${p}-${d}` }))
+    model.clue[id].map((v, d) => ({ name: `${show(tokens[id])} ${d + 1}`, label: <><CardName t={tokens[id]} /> {d + 1}</>, value: v, onChange: (x: number) => onCard(id, d, x), moves: `pg-n-${p}-${d}` }))
   )
   const pool = forward.pool.map((v, d) => ({ name: `${d + 1}`, value: v, onChange: (x: number) => onPool(d, x) }))
   const flow: Wire[] = ids.flatMap((id, p) =>
@@ -130,8 +138,8 @@ export function cardParts(props: Props): Part[] {
         <>
           <div className={`${css.tiles} ${css.tilesSmall}`}>
             {ids.map((id, p) => (
-              <button key={p} type="button" className={`${css.tile} ${p < filler ? css.faded : ''}`} style={step(p)} onClick={() => open(`ids/${p}`, 'ids')} aria-label={`Letter ${p + 1}: ${spoken(tokens[id])}, ID ${id}. Show the calculation.`}>
-                <b className={css.dropIn}>{show(tokens[id])}</b>
+              <button key={p} type="button" className={`${css.tile} ${p < filler ? css.faded : ''}`} style={step(p)} onClick={() => open(`ids/${p}`, 'ids')} aria-label={`${unitValues(model).Unit} ${p + 1}: ${spoken(tokens[id])}, ID ${id}. Show the calculation.`}>
+                <b className={css.dropIn}><CardName t={tokens[id]} /></b>
                 <span>ID {id}</span>
                 {p < filler && <small>filler</small>}
               </button>
@@ -151,7 +159,7 @@ export function cardParts(props: Props): Part[] {
           <div className={css.deck}>
             {ids.map((id, p) => (
               <div key={p} className={`${css.flip} ${p < filler ? css.faded : ''}`} style={step(p)}>
-                <b><span style={{ viewTransitionName: `pg-letter-${p}` }}>{show(tokens[id])}</span></b>
+                <b><span style={{ viewTransitionName: `pg-letter-${p}` }}><CardName t={tokens[id]} /></span></b>
                 <div>
                   {model.clue[id].map((v, d) => (
                     <span key={d} className={css.moves} style={{ viewTransitionName: `pg-n-${p}-${d}` }}>
@@ -189,7 +197,7 @@ export function cardParts(props: Props): Part[] {
                     max={maxAbs([forward.pool])}
                     from={p * size + 1}
                     rows={[{
-                      name: <>{show(tokens[id])}<small>letter {p + 1}</small></>,
+                      name: <><CardName t={tokens[id]} /><small>{unit.one} {p + 1}</small></>,
                       said: 'pool',
                       values: forward.pool.slice(p * size, (p + 1) * size),
                       faded: p < filler,
@@ -227,7 +235,7 @@ export function cardParts(props: Props): Part[] {
             scores={forward.scores}
             shares={forward.shares}
             guess={forward.guess}
-            unit="letter"
+            unit={unit.one}
             poolName="Pool number"
             onPool={join && !bent ? (d, v) => onCard(ids[Math.floor(d / size)], d % size, v) : onPool}
             onCard={(j, d, v) => onAnswerCard(j, d, v)}
@@ -244,8 +252,8 @@ export function cardParts(props: Props): Part[] {
               {...scored}
               cards={answersOf}
               cardName={model.answer ? 'Answer card' : 'Card'}
-              openScore={(j) => open(`score/${key(tokens[j])}`, 'scores')}
-              openCell={(j, d) => open(`score/${key(tokens[j])}/${d}`, 'scores')}
+              openScore={(j) => open(`score/${at(j)}`, 'scores')}
+              openCell={(j, d) => open(`score/${at(j)}/${d}`, 'scores')}
             />
           </OnRequest>
         </>
@@ -261,8 +269,8 @@ export function cardParts(props: Props): Part[] {
           <Ruler tokens={tokens} shares={forward.shares} picked={picked} drop={null} onPick={onPick} />
           <Shares
             {...scored}
-            openPower={(j) => open(`exp/${key(tokens[j])}`, 'shares')}
-            openShare={(j) => open(`share/${key(tokens[j])}`, 'shares')}
+            openPower={(j) => open(`exp/${at(j)}`, 'shares')}
+            openShare={(j) => open(`share/${at(j)}`, 'shares')}
             openTotal={() => open('shares/total', 'shares')}
           />
         </>
@@ -273,7 +281,7 @@ export function cardParts(props: Props): Part[] {
       title: say('walk.pick.title'),
       say: say('walk.pick.say', { guess: spoken(tokens[forward.guess]), share: percent(forward.shares[forward.guess]), score: num(forward.scores[forward.guess]) }),
       body: (
-        <Pick {...scored} unit="letter" picked={picked} onPick={onPick} onAdd={onAdd} onGuess={() => open('guess', 'guess')} onAnswer={onAnswer} onLoss={() => open('loss', 'loss')} />
+        <Pick {...scored} unit={unit.one} picked={picked} onPick={onPick} onAdd={onAdd} onGuess={() => open('guess', 'guess')} onAnswer={onAnswer} onLoss={() => open('loss', 'loss')} />
       ),
     },
   ]

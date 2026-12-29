@@ -1,11 +1,13 @@
 // The maths of the card machines, with every step written out: guessing, explaining and training. It gives
 // the same numbers as the articles' Python (checked by tests/articles.mjs).
 
+import { letterName, quoted, unitOf, unitValues, written } from './vocab'
 import { cardMachine, run as runRecipe } from './recipe'
 import { wording } from './wording'
 import defaults from './wording/cards.json'
 import type { Engine, Forward, Model, Step, Value } from './types'
 
+export { letterName }
 export type Question = { clue: string; answer: string }
 export type Measure = { loss: number; right: number; total: number }
 export type Counted = { id: number; letter: string; count: number; share: number }
@@ -18,13 +20,6 @@ export const LIMITS = {
 }
 
 // ---------- small helpers ----------
-
-/** "c" -> 'c', " " -> space, "\n" -> new line. For titles and labels. */
-export function letterName(ch: string): string {
-  if (ch === ' ') return 'space'
-  if (ch === '\n') return 'new line'
-  return `'${ch}'`
-}
 
 /** The cards used to score letters: the answer cards, or the clue cards when one card does both jobs. */
 export function answerCards(model: Model): number[][] {
@@ -128,7 +123,7 @@ function run(model: Model, ids: number[]) {
 }
 
 /** -ln(share of y), still correct when the share is too small to store. */
-function lossOf(r: ReturnType<typeof run>, y: number): number {
+export function lossOf(r: Pick<ReturnType<typeof run>, 'shares' | 'scores' | 'total' | 'top'>, y: number): number {
   return r.shares[y] > 1e-300 ? -Math.log(r.shares[y]) : Math.log(r.total) + r.top - r.scores[y]
 }
 
@@ -180,26 +175,12 @@ export function evaluate(model: Model): Measure {
 const zeros = (rows: number, cols: number) =>
   Array.from({ length: rows }, () => Array.from({ length: cols }, () => 0))
 
-/** What one practice question (one clue, with everything that followed it) asks of the weights. */
-export type QuestionBlame = {
-  clue: string
-  ids: number[]
-  /** how often each letter followed this clue */
-  want: number[]
-  times: number
-  pool: number[]
-  scores: number[]
-  shares: number[]
-  guess: number
-  loss: number
-  /** share × times − want, for every letter */
-  blame: number[]
-  poolBlame: number[]
-}
+/** The guess for one clue of the practice. Questions with the same clue get the same guess. */
+export type ClueGuess = { clue: string } & ReturnType<typeof run>
 
 /** The blame of a whole round, not yet divided by the number of questions. Nothing is changed.
- *  With `keep`, what every question did is kept too, so that it can be shown. */
-export function cardBlame(model: Model, keep?: QuestionBlame[]) {
+ *  With `keep`, the guess for every clue is kept too, so that it can be shown. */
+export function cardBlame(model: Model, keep?: ClueGuess[]) {
   const letters = model.alphabet.length
   const size = model.clue[0].length
   const answers = answerCards(model)
@@ -213,15 +194,12 @@ export function cardBlame(model: Model, keep?: QuestionBlame[]) {
   groupQuestions(model).forEach((g) => {
     const r = run(model, idsOf(model, g.clue))
     let n = 0
-    let own = 0
     const want = Array.from({ length: letters }, () => 0)
     g.answers.forEach((y, k) => {
       const times = g.counts[k]
-      const lost = times * lossOf(r, y)
       n += times
       want[y] = times
-      own += lost
-      loss += lost
+      loss += times * lossOf(r, y)
       if (y === r.guess) right += times
     })
     total += n
@@ -235,7 +213,7 @@ export function cardBlame(model: Model, keep?: QuestionBlame[]) {
       for (let d = 0; d < size; d++)
         clueBlame[id][d] += model.pooling === 'join' ? poolBlame[p * size + d] : poolBlame[d] / r.ids.length
     })
-    keep?.push({ clue: g.clue, ids: r.ids, want, times: n, pool: r.pool, scores: r.scores, shares: r.shares, guess: r.guess, loss: own, blame, poolBlame })
+    keep?.push({ clue: g.clue, ...r })
   })
 
   if (!total) throw new Error('There is nothing to practise on: the model needs text or questions.')
@@ -322,6 +300,15 @@ function validate(json: unknown): string | null {
     }
     practice = m.questions.length
   }
+  if (m.things !== undefined) {
+    const named = (t: any) => !!t && typeof t.name === 'string' && t.name !== '' && (t.face === undefined || (typeof t.face === 'string' && /^[a-z0-9-]+$/.test(t.face)))
+    if (!Array.isArray(m.things) || m.things.length !== letters || !m.things.every(named)) return `"things" needs ${letters} names, one for every card.`
+    if (new Set(m.things.map((t: any) => t.name)).size !== letters) return 'Two of the "things" have the same name.'
+  }
+  if (m.unit !== undefined && !(m.unit && typeof m.unit.one === 'string' && typeof m.unit.many === 'string')) return '"unit" needs "one" and "many".'
+  if (m.start !== undefined && typeof m.start !== 'string') return '"start" must be text.'
+  const line = (v: unknown) => v === undefined || typeof v === 'string'
+  if (m.python !== undefined && !(m.python && line(m.python.make) && line(m.python.ready) && (m.python.make || m.python.fresh === true))) return '"python" needs "fresh": true, or the lines that "make" the machine.'
   if (m.training !== undefined) {
     const { rounds, seed } = m.training ?? {}
     if (!m.training || typeof m.training !== 'object') return '"training" must be an object.'
@@ -397,14 +384,19 @@ function pattern(a: string, b: string, width: number): string {
 
 // ---------- the explained trace ----------
 
+const BLAME_RULE = '\\begin{aligned} \\text{blame} = {} & \\text{share it got} \\\\ {} - {} & \\text{share it should have got} \\end{aligned}'
+
+const CHANGE_RULE = '\\text{new} = \\text{old} - \\text{step size} \\times \\text{blame}'
+
 function words(model: Model) {
   const abc = model.alphabet
   const one = !model.answer
   return {
     abc,
     one,
+    unit: unitOf(model).one,
     letters: abc.split(''),
-    name: (j: number) => letterName(abc[j]),
+    name: (j: number) => quoted(model, j),
     key: (j: number) => (abc[j] === ' ' ? 'space' : abc[j] === '\n' ? 'newline' : abc[j]),
     clueCard: one ? 'card' : 'clue card',
     answerCard: one ? 'card' : 'answer card',
@@ -416,10 +408,11 @@ function words(model: Model) {
       size: model.clue[0].length,
       numberWord: model.clue[0].length === 1 ? 'number' : 'numbers',
       count: abc.length,
+      ...unitValues(model),
     }),
     answerWord: one ? 'card' : 'answer\\ card',
     answerTable: (one ? 'clue' : 'answer') as 'clue' | 'answer',
-    perLetter: (values: number[]): Value[] => values.map((value, j) => ({ label: letterName(abc[j]), value })),
+    perLetter: (values: number[]): Value[] => values.map((value, j) => ({ label: quoted(model, j), value })),
   }
 }
 
@@ -432,13 +425,13 @@ function updateSteps(model: Model, clueBlame: number[][], answerBlame: number[][
     return {
       id, phase: 'update', title, letter: j,
       explain: say('calc.change.explain'),
-      formula: '\\text{new} = \\text{old} - \\text{step size} \\times \\text{blame}',
+      formula: CHANGE_RULE,
       result: numbered(next),
       refs: [{ table, row: j, cols: range(old.length) }],
       children: next.map((value, d): Step => ({
         id: `${id}/${d}`, phase: 'update', title: say('calc.change-number.title', { title, number: d + 1 }),
         explain: say(`calc.change-number.explain.${b[d] > 0 ? 'down' : b[d] < 0 ? 'up' : 'stay'}`),
-        formula: '\\text{new} = \\text{old} - \\text{step size} \\times \\text{blame}',
+        formula: CHANGE_RULE,
         numbers: `${br(old[d])} - ${num(step)} \\times ${br(b[d])} = ${num(value)}`,
         result: [{ label: `number ${d + 1}`, value }], letter: j,
         refs: [{ table, row: j, cols: [d] }, { table: 'blame', row: j, cols: [d] }],
@@ -470,7 +463,7 @@ function build(model: Model, typed: string, answer?: string) {
   const { clue, filler } = prepareClue(model, typed)
   const ids = idsOf(model, clue)
   const r = run(model, ids)
-  const { abc, one, letters, name, key, clueCard, answerWord, answerTable, perLetter, say } = words(model)
+  const { abc, one, unit, letters, name, key, clueCard, answerWord, answerTable, perLetter, say } = words(model)
   const cards = answerCards(model)
   const size = model.clue[0].length
   const width = r.pool.length
@@ -512,7 +505,7 @@ function build(model: Model, typed: string, answer?: string) {
   steps.push({
     id: 'cards', phase: 'cards', title: say('calc.cards.title'),
     explain: say('calc.cards.explain'),
-    formula: `\\text{${clueCard} of a letter} = \\text{row number ID of the table}`,
+    formula: `\\text{${clueCard} of a ${unit}} = \\text{row number ID of the table}`,
     refs: ids.map((id): Ref => ({ table: 'clue', row: id, cols: range(size) })),
     children: ids.map((id, p): Step => ({
       id: `cards/${p}`, phase: 'cards', title: say(`calc.card.title${isFiller(p) ? '.filler' : ''}`, { place: p + 1, letter: name(id) }),
@@ -532,7 +525,7 @@ function build(model: Model, typed: string, answer?: string) {
       return {
         id: `pool/${d}`, phase: 'pool', title: say('calc.pool-number.title', { number: d + 1 }),
         explain: say('calc.pool-number.explain.join', { at: at + 1, place: p + 1, letter: name(ids[p]) }),
-        formula: `\\text{pool}_{${d + 1}} = \\text{number ${at + 1} on the card of letter ${p + 1}}`,
+        formula: `\\text{pool}_{${d + 1}} = \\text{number ${at + 1} on the card of ${unit} ${p + 1}}`,
         numbers: `\\text{pool}_{${d + 1}} = ${num(value)}`,
         result: [{ label: `pool ${d + 1}`, value }], letter: ids[p],
         refs: [{ table: 'clue', row: ids[p], cols: [at] }, { table: 'pool', cols: [d] }],
@@ -645,7 +638,7 @@ function build(model: Model, typed: string, answer?: string) {
   steps.push({
     id: 'guess', phase: 'guess', title: say('calc.guess.title', { letter: name(g) }),
     explain: say('calc.guess.explain', { letter: name(g) }),
-    formula: '\\text{guess} = \\text{the letter with the biggest share}',
+    formula: `\\text{guess} = \\text{the ${unit} with the biggest share}`,
     numbers: `\\text{guess} = ${tex(abc[g])} \\quad (${percent(r.shares[g])})`,
     result: best, letter: g, refs: [{ table: 'share', row: g }],
   })
@@ -657,7 +650,7 @@ function build(model: Model, typed: string, answer?: string) {
   steps.push({
     id: 'loss', phase: 'loss', title: say('calc.loss.title'),
     explain: say('calc.loss.explain', { letter: name(y) }),
-    formula: '\\text{loss} = -\\ln(\\text{share of the right letter})',
+    formula: `\\text{loss} = -\\ln(\\text{share of the right ${unit}})`,
     numbers: `-\\ln(${num(r.shares[y])}) = ${num(loss)}`,
     result: [{ label: 'loss', value: loss }], letter: y, refs: [{ table: 'share', row: y }],
   })
@@ -705,12 +698,12 @@ function build(model: Model, typed: string, answer?: string) {
     {
       id: 'blame/letters', phase: 'blame', title: say('calc.blame-letters.title'),
       explain: say('calc.blame-letters.explain'),
-      formula: '\\text{blame} = \\text{share} - \\text{should have}',
+      formula: BLAME_RULE,
       result: perLetter(blame),
       children: [summary('blame/letter/all', 'blame', 'blame-letters-all', perLetter(blame))].concat(order.map((j): Step => ({
         id: `blame/letter/${key(j)}`, phase: 'blame', title: say('calc.blame-letter.title', { letter: name(j) }),
         explain: say(`calc.blame-letter.explain.${j === y ? 'right' : 'wrong'}`, { letter: name(j) }),
-        formula: '\\text{blame} = \\text{share} - \\text{should have}',
+        formula: BLAME_RULE,
         numbers: `${num(r.shares[j])} - ${j === y ? 1 : 0} = ${num(blame[j])}`,
         result: [{ label: name(j), value: blame[j] }], letter: j,
         refs: [{ table: 'share', row: j }, { table: 'blame', row: j }],
@@ -719,7 +712,7 @@ function build(model: Model, typed: string, answer?: string) {
     {
       id: 'blame/way1', phase: 'blame', title: say('calc.way1.title'),
       explain: say('calc.way1.explain'),
-      formula: '\\text{Way 1}_i = \\text{blame of the letter} \\times \\text{pool}_i',
+      formula: `\\text{Way 1}_i = \\text{blame of the ${unit}} \\times \\text{pool}_i`,
       children: [summary('way1/all', 'blame', 'way1-all', perLetter(blame))].concat(order.map((j): Step => ({
         id: `way1/${key(j)}`, phase: 'blame', title: say('calc.way1-letter.title', { letter: name(j) }),
         explain: say('calc.way1-letter.explain', { letter: name(j) }),
@@ -739,7 +732,7 @@ function build(model: Model, typed: string, answer?: string) {
     {
       id: 'blame/pool', phase: 'blame', title: say('calc.pool-blame.title'),
       explain: say('calc.pool-blame.explain'),
-      formula: '\\begin{aligned} \\text{pool blame}_i &= \\text{blame}_1 \\times \\text{card}_{1,i} + \\text{blame}_2 \\times \\text{card}_{2,i} \\\\ &\\quad + \\dots \\text{ (one part for every letter)} \\end{aligned}',
+      formula: `\\begin{aligned} \\text{pool blame}_i &= \\text{blame}_1 \\times \\text{card}_{1,i} + \\text{blame}_2 \\times \\text{card}_{2,i} \\\\ &\\quad + \\dots \\text{ (one part for every ${unit})} \\end{aligned}`,
       numbers: `\\text{pool blame} = ${vector(poolBlame)}`,
       result: numbered(poolBlame), refs: [{ table: 'blame', cols: range(width) }],
       children: poolBlameSteps,
@@ -796,7 +789,7 @@ function build(model: Model, typed: string, answer?: string) {
 function trace(model: Model, clue: string, answer?: string): Step[] {
   const t = build(model, clue, answer || undefined)
   if (!t.clueBlame) return t.steps
-  const { name, say } = words(model)
+  const { name, say, unit } = words(model)
   const y = t.y
   const updates = updateSteps(model, t.clueBlame, t.answerBlame, t.inClue!)
   const next = (blame: number[][], cards: number[][]) => cards.map((card, j) => card.map((x, d) => x - model.step * blame[j][d]))
@@ -808,7 +801,7 @@ function trace(model: Model, clue: string, answer?: string): Step[] {
   updates.push({
     id: 'update/check', phase: 'update', title: say('calc.check.title'),
     explain: say('calc.check.explain', { letter: name(y), before: (100 * t.r.shares[y]).toFixed(1), after: (100 * after.shares[y]).toFixed(1) }),
-    formula: '\\text{loss} = -\\ln(\\text{share of the right letter})',
+    formula: `\\text{loss} = -\\ln(\\text{share of the right ${unit}})`,
     numbers: `\\begin{aligned} \\text{share} &: ${percent(t.r.shares[y])} \\rightarrow ${percent(after.shares[y])} \\\\ \\text{loss} &: ${num(t.loss)} \\rightarrow ${num(newLoss)} \\end{aligned}`,
     result: [{ label: `new share of ${name(y)}`, value: after.shares[y] }, { label: 'new loss', value: newLoss }],
     letter: y,
@@ -816,7 +809,7 @@ function trace(model: Model, clue: string, answer?: string): Step[] {
   return t.steps.concat({
     id: 'update', phase: 'update', title: say('calc.update.title'),
     explain: say('calc.update.explain'),
-    formula: '\\text{new} = \\text{old} - \\text{step size} \\times \\text{blame}',
+    formula: CHANGE_RULE,
     numbers: `\\text{step size} = ${num(model.step)}`,
     children: updates,
   })
@@ -836,7 +829,7 @@ export function traceQuestions(model: Model): Step[] {
   const size = model.clue[0].length
 
   const steps = traced.map((t, k): Step => ({
-    id: `q/${k}`, phase: 'loss', title: say('calc.question.title', { number: k + 1, clue: show(t.clue), answer: show(questions[k].answer) }),
+    id: `q/${k}`, phase: 'loss', title: say('calc.question.title', { number: k + 1, clue: written(model, t.clue, show), answer: written(model, questions[k].answer, show) }),
     explain: say('calc.question.explain'),
     result: [{ label: 'loss', value: t.loss }], letter: t.y,
     children: t.steps.map((s) => prefix(s, `q/${k}/`)),

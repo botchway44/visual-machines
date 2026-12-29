@@ -1,23 +1,50 @@
 'use client'
 
 import dynamic from 'next/dynamic'
-import { ReactNode, useEffect, useRef, useState } from 'react'
+import { ComponentType, ReactNode, useEffect, useRef, useState } from 'react'
 import { Library, loadLibrary } from '@/lib/library'
 import { CardLab } from './card-lab'
 import { uploads } from './files'
 import { NEW_TRAINING, NewTraining, usualDraft } from './new-training'
-import { madeId, newMachine } from '@/lib/new-machine'
+import { madeId, makeMachine } from '@/lib/new-machine'
+import { readPlace } from '@/lib/place'
 import type { RealFiles } from '@/lib/real-store'
 import type { ReadyModel } from '@/lib/ready'
 import { LibraryContext } from './library-context'
+import { Reload } from './parts'
 import type { Model, TokenModel } from '@/lib/types'
-import type { Shell, View } from './walk'
+import { useShell } from './walk'
 import css from './lab.module.css'
 
+/** In place of a screen whose file could not be fetched, as happens when the site was updated under an open page. */
+function Gone({ onBack }: { onBack?: () => void }) {
+  return (
+    <div className={`${css.root} ${css.screen}`} data-pg-screen="">
+      <header className={css.walkHead}>
+        <div className={css.headLeft}>
+          {onBack && (
+            <button type="button" className={css.back} aria-label="Back to our machines" title="Back to our machines" onClick={onBack}>
+              <svg width="10" height="16" viewBox="0 0 10 16" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M8 2 2 8l6 6" /></svg>
+            </button>
+          )}
+        </div>
+      </header>
+      <div className={css.walkStage}>
+        <div className={css.part}>
+          <h1>This screen did not open</h1>
+          <p className={css.say} role="alert">The screen could not be opened. The site may have been updated while this page was open. Reload the page and try again.</p>
+          <div className={css.actions} style={{ justifyContent: 'center' }}><Reload /></div>
+        </div>
+      </div>
+    </div>
+  )
+}
+const orGone = <P,>(screen: Promise<ComponentType<P>>) => screen.catch(() => Gone as ComponentType<P>)
+
 // only fetched when someone hands over a downloaded model
-const RealScreen = dynamic(() => import('./real').then((m) => m.RealScreen), { ssr: false })
-const ReadyScreen = dynamic(() => import('./ready').then((m) => m.ReadyScreen), { ssr: false })
-const TokenLab = dynamic(() => import('./token-lab').then((m) => m.TokenLab), {
+const RealScreen = dynamic(() => orGone(import('./real').then((m) => m.RealScreen)), { ssr: false })
+const ReadyScreen = dynamic(() => orGone(import('./ready').then((m) => m.ReadyScreen)), { ssr: false })
+const TokenLab = dynamic(() => orGone(import('./token-lab').then((m) => m.TokenLab)), {
   ssr: false,
   loading: () => <div className={css.root}><p className={css.top}>Loading…</p></div>,
 })
@@ -52,16 +79,17 @@ export function Lab({ intro }: { intro: ReactNode }) {
 
 function Screens({ library }: { library: Library }) {
   const tokens = library.tokens.map((m) => m.id)
-  const [family, setFamily] = useState<Family>('cards')
+  // these screens are only drawn in the browser, so the address can be read at once
+  const [family, setFamily] = useState<Family>(() => {
+    const asked = new URLSearchParams(window.location.search).get('model')
+    const known = tokens.includes(asked ?? '') || library.cards.some((m) => m.id === asked)
+    return tokens.includes(known ? asked! : library.opens) ? 'tokens' : 'cards'
+  })
   const [card, setCard] = useState<Model | null>(null)
   const [token, setToken] = useState<TokenModel | null>(null)
 
-  const [view, setView] = useState<View>('start')
-  const [part, setPart] = useState(0)
-  const [drawer, setDrawer] = useState(false)
-  const [setup, setSetup] = useState(false)
-  const [flow, setFlow] = useState(false)
-  const [flowWidth, setFlowWidth] = useState(320)
+  const shell = useShell('start')
+  const { setView, setPart, setDrawer, setSetup } = shell
   const [lesson, setLesson] = useState<string | null>(null) // a machine asked for from the other family
   const [real, setReal] = useState<RealFiles | null>(null) // a downloaded GPT-2 model the reader handed over
   const [ready, setReady] = useState<ReadyModel | null>(null) // one from the ready list, not fetched yet
@@ -70,12 +98,23 @@ function Screens({ library }: { library: Library }) {
   const [fresh, setFresh] = useState(0) // the machine in `card` was just made: its training opens at once
   const made = useRef(0)
   const before = useRef<HTMLElement | null>(null) // where the keyboard was
-  const shell: Shell = { view, setView, part, setPart, drawer, setDrawer, setup, setSetup, flow, setFlow, flowWidth, setFlowWidth }
 
   useEffect(() => {
-    const q = new URLSearchParams(window.location.search)
-    // a link to a machine that does not exist falls back to the first card machine
-    if (tokens.includes(q.get('model') ?? '')) setFamily('tokens')
+    // a reload in the middle of training a machine made here: bring the machine back, which opens its training
+    const kept = readPlace()?.model
+    if (kept) {
+      if (!uploads.some((m) => m.id === kept.id)) uploads.push(kept)
+      const n = Number(kept.id.split('-').pop())
+      made.current = Math.max(made.current, n)
+      if ('kind' in kept) {
+        setFamily('tokens')
+        setToken(kept)
+      } else {
+        setFamily('cards')
+        setCard(kept)
+      }
+      setFresh(n)
+    }
   }, [])
 
   useEffect(() => {
@@ -114,13 +153,14 @@ function Screens({ library }: { library: Library }) {
     let n = made.current + 1
     while (uploads.some((m) => m.id === madeId(n))) n++
     made.current = n
-    const machine = newMachine(choices, n)
+    const machine = makeMachine(choices, n)
     uploads.push(machine)
-    show('cards')
+    show('kind' in machine ? 'tokens' : 'cards')
     setView('start')
     setSetup(false)
     setDrawer(false)
-    setCard(machine)
+    if ('kind' in machine) setToken(machine)
+    else setCard(machine)
     setFresh(n)
     setMaking(false)
   }
@@ -133,14 +173,17 @@ function Screens({ library }: { library: Library }) {
       fresh={fresh > 0}
       onLesson={(id) => other('tokens', id)}
       onOther={(m) => {
+        setFresh(0)
         setToken(m)
         setFamily('tokens')
       }}
     />
   ) : (
     <TokenLab
+      key={fresh}
       shell={shell}
       initial={token}
+      fresh={fresh > 0}
       lesson={lesson}
       onLesson={(id) => other('cards', id)}
       onCards={(m) => {

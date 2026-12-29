@@ -2,10 +2,13 @@
 
 // The whole machine on one page, pulled in from the side: every stage, joined by arrows, all live.
 
+import { unitValues } from '@/lib/vocab'
+import { tokensOf } from '@/lib/vocab'
+import { CardName } from './card-name'
 import { Fragment, ReactNode, useEffect, useRef, useState } from 'react'
 import type { TokenForward } from '@/lib/tokens'
 import type { Forward, Model, TokenModel } from '@/lib/types'
-import { answerCards, heat, maxAbs, num, percent, show, spoken } from '@/lib/util'
+import { answerCards, heat, maxAbs, num, percent, spoken } from '@/lib/util'
 import css from './lab.module.css'
 
 /** the letter or word whose path is lit */
@@ -42,7 +45,7 @@ function Cells({ values, max, lit }: { values: number[]; max?: number; lit?: boo
   return (
     <span className={`${css.flowCells} ${lit ? css.hot : ''}`} style={{ gridTemplateColumns: `repeat(${Math.min(8, values.length)}, minmax(0, 1fr))` }}>
       {values.map((v, i) => (
-        <i key={i} style={{ background: heat(v, top) }} title={`number ${i + 1}: ${num(v)}`}>{num(v, 1)}</i>
+        <i key={i} data-heat="" style={{ background: heat(v, top) }} title={`number ${i + 1}: ${num(v)}`}>{num(v, 1)}</i>
       ))}
     </span>
   )
@@ -57,7 +60,7 @@ function ending(tokens: string[], cards: number[][], scores: number[], shares: n
   const rows = (hot: Hot) => (hot.id !== null && !top.includes(hot.id) ? [...top, hot.id] : top)
   const line = (hot: Hot, j: number, rest: ReactNode) => (
     <Tag key={j} hot={hot} id={j} name={`${spoken(tokens[j])}, score ${num(scores[j])}, share ${percent(shares[j])}`} className={css.flowRow}>
-      <b>{show(tokens[j])}</b>
+      <b><CardName t={tokens[j]} /></b>
       {rest}
     </Tag>
   )
@@ -77,7 +80,7 @@ function ending(tokens: string[], cards: number[][], scores: number[], shares: n
       key: 'pick', title: 'Pick', arrow: 'take one',
       body: (hot) => (
         <Tag hot={hot} id={picked} name={`The pick is ${spoken(tokens[picked])}`} className={css.flowPick}>
-          {show(tokens[picked])} <small>{percent(shares[picked])}</small>
+          <CardName t={tokens[picked]} /> <small>{percent(shares[picked])}</small>
         </Tag>
       ),
     },
@@ -88,7 +91,7 @@ const chips = (hot: Hot, tokens: string[], ids: number[]) => (
   <div className={css.flowChips}>
     {ids.map((id, p) => (
       <Tag key={p} hot={hot} id={id} name={`Place ${p + 1}: ${spoken(tokens[id])}, ID ${id}`}>
-        <b>{show(tokens[id])}</b>
+        <b><CardName t={tokens[id]} /></b>
         <small>{id}</small>
       </Tag>
     ))}
@@ -99,19 +102,19 @@ const lines = (hot: Hot, tokens: string[], ids: number[], lists: number[][]) => 
   const max = maxAbs(lists)
   return ids.map((id, p) => (
     <Tag key={p} hot={hot} id={id} name={`Place ${p + 1}: ${spoken(tokens[id])}`} className={css.flowRow}>
-      <b>{show(tokens[id])}</b>
+      <b><CardName t={tokens[id]} /></b>
       <Cells values={lists[p]} max={max} />
     </Tag>
   ))
 }
 
 export function cardFlow(model: Model, forward: Forward, picked: number): FlowStage[] {
-  const tokens = Array.from(model.alphabet)
+  const tokens = tokensOf(model)
   const ids = forward.ids
   const size = model.clue[0].length
   const join = model.pooling === 'join'
   return [
-    { key: 'letters', title: 'Letters typed', body: (hot) => chips(hot, tokens, ids) },
+    { key: 'letters', title: `${unitValues(model).Units} typed`, body: (hot) => chips(hot, tokens, ids) },
     { key: 'cards', title: model.answer ? 'Clue cards' : 'Cards', arrow: 'look up', body: (hot) => lines(hot, tokens, ids, ids.map((id) => model.clue[id])) },
     {
       key: 'pool', title: 'Pool', arrow: join ? 'join' : 'average',
@@ -146,7 +149,7 @@ export function tokenFlow(model: TokenModel, f: TokenForward, picked: number): F
             const share = t.looks.reduce((a, head) => a + head[last][p], 0) / model.heads
             return (
               <Tag key={p} hot={hot} id={id} name={`${spoken(tokens[id])}: ${percent(share)} of the looking`} className={css.flowRow}>
-                <b>{show(tokens[id])}</b>
+                <b><CardName t={tokens[id]} /></b>
                 <span className={css.bar}><span style={{ width: `${(share * 100).toFixed(2)}%` }} /></span>
                 <span>{Math.round(share * 100)}%</span>
               </Tag>

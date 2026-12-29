@@ -20,29 +20,29 @@
     {"key": "think", "title": "Thinking", "note": "The list goes through a wider grid, a bend, and a grid back to its own size. The result is added on too."}
   ],
   "block": [
-    {"do": "rms", "in": "x", "with": "layers.{b}.input_layernorm", "plus": 1, "out": "n", "say": "rescale the list"},
+    {"do": "rms", "in": "x", "with": "layers.{b}.input_layernorm", "plus": 1, "out": "n", "say": "normalise the list"},
     {"do": "grid", "flip": true, "in": "n", "with": "layers.{b}.self_attn.q_proj", "out": "ask", "say": "make the asks"},
     {"do": "grid", "flip": true, "in": "n", "with": "layers.{b}.self_attn.k_proj", "out": "label", "say": "make the labels"},
     {"do": "grid", "flip": true, "in": "n", "with": "layers.{b}.self_attn.v_proj", "out": "content", "say": "make the contents"},
-    {"do": "rms", "in": "ask", "with": "layers.{b}.self_attn.q_norm", "plus": 1, "out": "ask", "say": "rescale the ask of each head"},
-    {"do": "rms", "in": "label", "with": "layers.{b}.self_attn.k_norm", "plus": 1, "out": "label", "say": "rescale the label"},
+    {"do": "rms", "in": "ask", "with": "layers.{b}.self_attn.q_norm", "plus": 1, "out": "ask", "say": "normalise the ask of each head"},
+    {"do": "rms", "in": "label", "with": "layers.{b}.self_attn.k_norm", "plus": 1, "out": "label", "say": "normalise the label"},
     {"do": "turn", "in": "ask", "out": "ask", "say": "turn the ask by its place"},
     {"do": "turn", "in": "label", "out": "label", "say": "turn the label by its place"},
     {"do": "look", "ask": "ask", "label": "label", "content": "content", "out": "found", "say": "look back, and take what was found", "part": "mix"},
     {"do": "grid", "flip": true, "in": "found", "with": "layers.{b}.self_attn.o_proj", "out": "mixed", "say": "mix what the heads found", "part": "mix"},
-    {"do": "rms", "in": "mixed", "with": "layers.{b}.post_attention_layernorm", "plus": 1, "out": "mixed", "say": "rescale what was found", "part": "mix"},
+    {"do": "rms", "in": "mixed", "with": "layers.{b}.post_attention_layernorm", "plus": 1, "out": "mixed", "say": "normalise what was found", "part": "mix"},
     {"do": "add", "in": ["x", "mixed"], "out": "x", "say": "add it to the list", "part": "add"},
-    {"do": "rms", "in": "x", "with": "layers.{b}.pre_feedforward_layernorm", "plus": 1, "out": "n", "say": "rescale the list", "part": "think"},
+    {"do": "rms", "in": "x", "with": "layers.{b}.pre_feedforward_layernorm", "plus": 1, "out": "n", "say": "normalise the list", "part": "think"},
     {"do": "grid", "flip": true, "in": "n", "with": "layers.{b}.mlp.gate_proj", "out": "gate", "say": "think, the gate grid", "part": "think"},
     {"do": "bend", "kind": "gelu", "in": "gate", "out": "gate", "say": "bend the gate (GELU)", "part": "think"},
     {"do": "grid", "flip": true, "in": "n", "with": "layers.{b}.mlp.up_proj", "out": "up", "say": "think, the second grid", "part": "think"},
     {"do": "multiply", "in": ["gate", "up"], "out": "hidden", "say": "multiply the two, number by number", "part": "think"},
     {"do": "grid", "flip": true, "in": "hidden", "with": "layers.{b}.mlp.down_proj", "out": "thought", "say": "think, the last grid", "part": "think"},
-    {"do": "rms", "in": "thought", "with": "layers.{b}.post_feedforward_layernorm", "plus": 1, "out": "thought", "say": "rescale what was thought", "part": "think"},
+    {"do": "rms", "in": "thought", "with": "layers.{b}.post_feedforward_layernorm", "plus": 1, "out": "thought", "say": "normalise what was thought", "part": "think"},
     {"do": "add", "in": ["x", "thought"], "out": "x", "say": "add it to the list", "part": "think"}
   ],
   "end": [
-    {"do": "rms", "in": "x", "with": "norm", "plus": 1, "out": "x", "say": "rescale once more"}
+    {"do": "rms", "in": "x", "with": "norm", "plus": 1, "out": "x", "say": "normalise once more"}
   ],
   "score": { "in": "x", "with": ["lm_head", "embed_tokens"] }
 }

@@ -1,5 +1,7 @@
 'use client'
 
+import { tokensOf } from '@/lib/vocab'
+import { useFaceOf } from './card-name'
 import { useRef, useState } from 'react'
 import type { Forward, Model } from '@/lib/types'
 import { answerCards, Cell, num, setWeight, show, spoken } from '@/lib/util'
@@ -16,12 +18,14 @@ type Props = {
 /** For cards with 2 numbers: every card is a point on a flat map. */
 export function CardMap({ model, forward, hover, onHover, onModel }: Props) {
   const svg = useRef<SVGSVGElement>(null)
+  const faceOf = useFaceOf()
   const drag = useRef<{ cell: Cell; extent: number } | null>(null)
   const [frozen, setFrozen] = useState<number | null>(null)
   if (model.clue[0].length !== 2) {
     return <p className={css.note}>A flat map can only show cards with 2 numbers. These cards have {model.clue[0].length}, so there is no map.</p>
   }
   const answers = answerCards(model)
+  const names = tokensOf(model)
   const flat = forward.pool.length === 2 // answer cards and pool live on the same map
   const two = !!model.answer && flat
 
@@ -57,7 +61,7 @@ export function CardMap({ model, forward, hover, onHover, onModel }: Props) {
     table.map((row, i) => {
       const used = set === 'clue' && forward.ids.includes(i)
       const cell: Cell = { set, row: i, col: 0 }
-      const name = `${set === 'answer' ? 'Answer card' : model.answer ? 'Clue card' : 'Card'} of ${spoken(model.alphabet[i])}`
+      const name = `${set === 'answer' ? 'Answer card' : model.answer ? 'Clue card' : 'Card'} of ${spoken(names[i])}`
       return (
         <g
           key={set + i}
@@ -89,7 +93,7 @@ export function CardMap({ model, forward, hover, onHover, onModel }: Props) {
         >
           <title>{`${name}: ${num(row[0])}, ${num(row[1])}`}</title>
           <circle r={10} />
-          <text dy="0.35em">{show(model.alphabet[i])}</text>
+          {faceOf(names[i]) ? <image href={faceOf(names[i])} x={-9} y={-9} width={18} height={18} /> : <text dy="0.35em">{show(names[i])}</text>}
         </g>
       )
     })

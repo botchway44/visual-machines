@@ -4,6 +4,7 @@
 // right. "See how it guesses" and the training walk-through draw the same one.
 
 import { ReactNode } from 'react'
+import { CardName } from './card-name'
 import { Wire, Wires } from './stage'
 import type { wording } from '@/lib/wording'
 import { num, show, spoken } from '@/lib/util'
@@ -47,6 +48,7 @@ export function ScoreFan({ tokens, values, cards, scores, shares, say, leftTitle
   const beside = answerCard && chosen !== undefined
   return (
     <Wires
+      trace="mul"
       leftTitle={leftTitle}
       // a long word has no room over the column; it is lit on the right
       besideTitle={beside ? show(tokens[chosen]).length > 2 ? 'its card' : <><b className={css.fanLetter}>{show(tokens[chosen])}</b> card</> : undefined}
@@ -56,7 +58,7 @@ export function ScoreFan({ tokens, values, cards, scores, shares, say, leftTitle
       focus={chosen === undefined ? undefined : shown.indexOf(chosen)}
       right={shown.map((j) => {
         const known = !seen || seen.has(j)
-        return { name: show(tokens[j]), value: known ? scores[j] : 0, text: known ? num(scores[j]) : '·' }
+        return { name: show(tokens[j]), label: <CardName t={tokens[j]} />, value: known ? scores[j] : 0, text: known ? num(scores[j]) : '·' }
       })}
       wires={wires}
       longest={Math.max(...tokens.map((t) => show(t).length))}

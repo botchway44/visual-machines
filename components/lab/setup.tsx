@@ -3,7 +3,7 @@
 // Which machine is on screen: a lesson's, or the reader's own file.
 
 import { KeyboardEvent, useEffect, useRef, useState } from 'react'
-import { AnyModel, Files, GuideLink, readWeights, uploads, useGuide } from './files'
+import { AnyModel, Files, GuideLink, readWeights, uploads } from './files'
 import { useLibrary } from './library-context'
 import { Architecture } from './architecture'
 import { ModelInfo } from './model-info'
@@ -54,12 +54,18 @@ const TOKEN_SHAPE = `{
 
 const ONLY_THESE = 'For now only our own .json machines and safetensors or pytorch_model.bin models with a recipe can be used here.'
 
-/** The dropdown in the header: the reader's own files first, then each lesson's machines. */
+/** which machines the list shows */
+const FROM = { all: 'All', ours: 'Ours', yours: 'Yours', hf: 'Hugging Face' }
+type From = keyof typeof FROM
+
+/** The dropdown in the header: each lesson's machines first, then the reader's own, then ready ones to fetch.
+ *  It can be searched, or cut down to one of the three. */
 export function MachinePicker({ model, base, onChoose, onLoad }: Pick<Props, 'model' | 'base' | 'onChoose' | 'onLoad'>) {
   const { lessons, tokens } = useLibrary()
   const [open, setOpen] = useState(false)
   const [wrong, setWrong] = useState('')
-  const [guide, openedGuide] = useGuide()
+  const [query, setQuery] = useState('')
+  const [from, setFrom] = useState<From>('all')
   const chooser = useRef<HTMLInputElement>(null)
   const [reals, setReals] = useState<RealFiles[]>([])
   const look = () => keptReals().then(setReals, () => setReals([]))
@@ -101,14 +107,16 @@ export function MachinePicker({ model, base, onChoose, onLoad }: Pick<Props, 'mo
   const button = () => box.current?.querySelector<HTMLButtonElement>(`.${css.pickerButton}`)
   const options = () => Array.from(box.current?.querySelectorAll<HTMLButtonElement>('[data-option]') ?? [])
 
+  const current = () => options().find((o) => o.getAttribute('aria-current') === 'true')
+  const search = useRef<HTMLInputElement>(null)
+
   useEffect(() => {
     if (!open) return
-    // start on the machine that is on screen
-    const list = options()
-    const on = list.find((o) => o.getAttribute('aria-current') === 'true') ?? list[0]
-    on?.focus({ preventScroll: true })
-    // with uploads in the list, stay at the top where they are
-    if (!box.current?.querySelector('[data-mine]')) on?.scrollIntoView({ block: 'center' })
+    setQuery('')
+    setFrom('all')
+    // ready to search, with the machine that is on screen in sight
+    search.current?.focus({ preventScroll: true })
+    current()?.scrollIntoView({ block: 'nearest' })
     const away = (e: Event) => { if (!box.current?.contains(e.target as Node)) setOpen(false) }
     document.addEventListener('pointerdown', away)
     document.addEventListener('focusin', away)
@@ -132,9 +140,19 @@ export function MachinePicker({ model, base, onChoose, onLoad }: Pick<Props, 'mo
       button()?.focus()
       return
     }
+    const typing = e.target === search.current
+    // in the search box, Enter takes the first machine found, and the other keys move the caret
+    if (typing && e.key === 'Enter') {
+      e.preventDefault()
+      if (query.trim()) options()[0]?.click()
+      return
+    }
+    if (typing && e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return
     const list = options()
     const at = list.indexOf(document.activeElement as HTMLButtonElement)
-    const to = { ArrowDown: at + 1, ArrowUp: at - 1, Home: 0, End: list.length - 1 }[e.key]
+    // the way down from the search box starts at the machine that is on screen
+    const on = current()
+    const to = { ArrowDown: at < 0 && on && !query ? list.indexOf(on) : at + 1, ArrowUp: at - 1, Home: 0, End: list.length - 1 }[e.key]
     // the arrows move in this list only, never the walk-through behind it
     if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') e.preventDefault()
     if (to === undefined) return
@@ -156,6 +174,15 @@ export function MachinePicker({ model, base, onChoose, onLoad }: Pick<Props, 'mo
     </li>
   )
 
+  const sought = query.trim().toLowerCase()
+  const shows = (kind: From) => from === 'all' || from === kind
+  const found = (...words: string[]) => !sought || words.join(' ').toLowerCase().includes(sought)
+  const ours = shows('ours') ? lessons.map((l, i) => ({ ...l, n: i + 1, machines: l.machines.filter((m) => found(m.name, m.line, l.lesson)) })).filter((l) => l.machines.length) : []
+  const mine = shows('yours') ? uploads.filter((m) => found(m.name, m.about)) : []
+  const kept = shows('yours') ? reals.filter((r) => found(r.name)) : []
+  const hub = shows('hf') ? ready.filter((r) => found(r.name, r.licence)) : []
+  const nothing = !ours.length && !mine.length && !kept.length && !hub.length
+
   return (
     <div className={css.picker} ref={box} onKeyDown={key}>
       <button type="button" className={css.pickerButton} aria-expanded={open} aria-controls={open ? 'pg-machines' : undefined} onClick={() => setOpen(!open)}>
@@ -171,60 +198,66 @@ export function MachinePicker({ model, base, onChoose, onLoad }: Pick<Props, 'mo
         onChange={(e) => { upload(Array.from(e.target.files ?? [])); e.target.value = '' }}
       />
       {open && (
-        <div className={css.pickerList} id="pg-machines" data-scroll>
-          <button type="button" data-option="" className={css.pickerUpload} onClick={() => { setOpen(false); button()?.focus(); openNewTraining() }}>
-            <b>Start a new training</b>
-            <span>Choose the sizes and the text, and watch your own machine learn.</span>
-          </button>
-          <GuideLink read={guide} onOpen={openedGuide} className={css.pickerHelp} />
-          <button type="button" data-option="" className={css.pickerUpload} aria-disabled={!guide} onClick={() => guide && chooser.current?.click()}>
-            <b>Upload your own weights</b>
-            <span>Our own .json machines, or a model’s three files (recipes for GPT-2, GPT-Neo and Gemma 3 are built in). They stay in your browser.</span>
-          </button>
-          {wrong && <p className={css.note} role="alert">{wrong}</p>}
-          {(uploads.length > 0 || reals.length > 0) && (
-            <section data-mine="">
-              <h3>Your own machines</h3>
-              <ul>
-                {reals.map((r) => (
-                  <li key={r.name} className={css.pickerReal}>
-                    <button type="button" data-option="" onClick={() => { setOpen(false); openReal(r) }}>
-                      <b>{r.name}</b>
-                      <span>A real model, on its own screen.</span>
-                    </button>
-                    <button type="button" className={css.pickerForget} aria-label={`Remove ${r.name}`} title="Remove from this browser" onClick={() => forgetReal(r.name).then(look)}>×</button>
-                  </li>
-                ))}
-                {uploads.map((m) => option(m.id, m.name, m.about, () => onLoad(m)))}
-              </ul>
-            </section>
-          )}
-          {ready.length > 0 && (
-            <section>
-              <h3>Ready to try, from Hugging Face</h3>
-              <ul>
-                {ready.map((r) => {
-                  // one fetched before is still in this browser, and is not fetched again
-                  const kept = reals.find((k) => k.name === r.name)
-                  return (
+        <div className={`${css.pickerList} ${css.pickerFind}`} id="pg-machines" data-scroll>
+          <div className={css.pickerTop}>
+            <input ref={search} type="search" value={query} placeholder="Search machines" aria-label="Search machines" autoComplete="off" spellCheck={false} onChange={(e) => setQuery(e.target.value)} />
+            <div className={css.seg} role="group" aria-label="Which machines to show">
+              {(Object.keys(FROM) as From[]).map((k) => <button key={k} type="button" aria-pressed={from === k} onClick={() => setFrom(k)}>{FROM[k]}</button>)}
+            </div>
+          </div>
+          <div className={css.pickerScroll}>
+            {ours.map((l) => (
+              <section key={l.lesson}>
+                <h3><span>{l.n}</span>{l.lesson}</h3>
+                <ul>{l.machines.map((m) => option(m.id, m.name, m.line, () => onChoose(m.id)))}</ul>
+              </section>
+            ))}
+            {(mine.length > 0 || kept.length > 0) && (
+              <section>
+                <h3>Your own machines</h3>
+                <ul>
+                  {kept.map((r) => (
                     <li key={r.name} className={css.pickerReal}>
-                      <button type="button" data-option="" onClick={() => { setOpen(false); button()?.focus(); if (kept) openReal(kept); else openReady(r) }}>
+                      <button type="button" data-option="" onClick={() => { setOpen(false); openReal(r) }}>
                         <b>{r.name}</b>
-                        <span>{`${r.licence} · ${kept ? 'in this browser' : megabytes(r.size)}${r.untested ? ' · untested' : ''}`}</span>
+                        <span>A real model, on its own screen.</span>
                       </button>
-                      <button type="button" className={css.pickerForget} aria-label={`What ${r.name} is made of`} title="What it is made of" onClick={() => { setOpen(false); setMade(r) }}>ⓘ</button>
+                      <button type="button" className={css.pickerForget} aria-label={`Remove ${r.name}`} title="Remove from this browser" onClick={() => forgetReal(r.name).then(look)}>×</button>
                     </li>
-                  )
-                })}
-              </ul>
-            </section>
-          )}
-          {lessons.map((l, i) => (
-            <section key={l.lesson}>
-              <h3><span>{i + 1}</span>{l.lesson}</h3>
-              <ul>{l.machines.map((m) => option(m.id, m.name, m.line, () => onChoose(m.id)))}</ul>
-            </section>
-          ))}
+                  ))}
+                  {mine.map((m) => option(m.id, m.name, m.about, () => onLoad(m)))}
+                </ul>
+              </section>
+            )}
+            {hub.length > 0 && (
+              <section>
+                <h3>Ready to try, from Hugging Face</h3>
+                <ul>
+                  {hub.map((r) => {
+                    // one fetched before is still in this browser, and is not fetched again
+                    const had = reals.find((k) => k.name === r.name)
+                    return (
+                      <li key={r.name} className={css.pickerReal}>
+                        <button type="button" data-option="" onClick={() => { setOpen(false); button()?.focus(); if (had) openReal(had); else openReady(r) }}>
+                          <b>{r.name}</b>
+                          <span>{`${r.licence} · ${had ? 'in this browser' : megabytes(r.size)}${r.untested ? ' · untested' : ''}`}</span>
+                        </button>
+                        <button type="button" className={css.pickerForget} aria-label={`What ${r.name} is made of`} title="What it is made of" onClick={() => { setOpen(false); setMade(r) }}>ⓘ</button>
+                      </li>
+                    )
+                  })}
+                </ul>
+              </section>
+            )}
+            {nothing && <p className={css.note} role="status">{sought ? `No machine matches “${query.trim()}”.` : from === 'yours' ? 'You have not made or uploaded a machine yet.' : 'No machines here.'}</p>}
+          </div>
+          {/* the two ways to add a machine stay in sight, under the list */}
+          <div className={css.pickerAdd}>
+            {wrong && <p className={css.note} role="alert">{wrong}</p>}
+            <button type="button" className={css.btn} title="Choose the sizes and the text, and watch your own machine learn" onClick={() => { setOpen(false); button()?.focus(); openNewTraining() }}>Start a new training</button>
+            <button type="button" className={css.btn} title="Our own .json machines, or a model’s three files. They stay in your browser." onClick={() => chooser.current?.click()}>Upload weights</button>
+            <GuideLink className={css.pickerHelp} />
+          </div>
         </div>
       )}
       {made && <Architecture model={made} onClose={() => { setMade(null); button()?.focus() }} />}

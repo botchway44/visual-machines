@@ -7,14 +7,23 @@
     "build": "next build",
     "typecheck": "tsc --noEmit",
     "test": "rm -rf .test-build && tsc -p tsconfig.test.json && node --test tests/*.test.js",
+    "test:e2e": "playwright test",
     "check:articles": "node tests/articles.mjs",
     "deploy": "next build && wrangler deploy"
   },
   "dependencies": {
+    "@codemirror/autocomplete": "^6.20.4",
+    "@codemirror/commands": "^6.11.2",
+    "@codemirror/lang-python": "6.2.1",
+    "@codemirror/language": "^6.13.1",
+    "@codemirror/state": "^6.7.6",
+    "@codemirror/view": "^6.44.5",
+    "@lezer/highlight": "^1.2.5",
     "@tailwindcss/postcss": "4.0.0-alpha.13",
     "@types/node": "20.11.17",
     "@types/react": "18.2.55",
     "@types/react-dom": "18.2.19",
+    "codemirror": "6.0.2",
     "geist": "1.2.2",
     "katex": "^0.19.2",
     "next": "^16.0.10",
@@ -25,6 +34,7 @@
     "typescript": "^5"
   },
   "devDependencies": {
+    "@playwright/test": "~1.56.1",
     "wrangler": "^4.176.0"
   },
   "license": "MIT"

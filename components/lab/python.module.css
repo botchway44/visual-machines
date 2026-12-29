@@ -1,0 +1,43 @@
+/* the Python of one step: read it, change it, run it */
+.box { max-width: 44rem; margin: 1.5rem auto 0; border: 1px solid var(--color-line); border-radius: 10px; text-align: left; font-size: 0.8125rem; }
+.box summary { cursor: pointer; padding: 0.6rem 0.75rem; color: var(--color-muted); font-family: var(--pg-mono); text-align: center; }
+.box[open] summary { border-bottom: 1px solid var(--color-line); }
+.bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; padding: 0.6rem 0.75rem 0; }
+.bar:last-of-type { padding-bottom: 0.75rem; border-top: 1px solid var(--color-line); margin-top: 0.5rem; }
+.box .bar button { padding: 0.25rem 0.65rem; border: 1px solid var(--color-line); border-radius: 6px; background: none; font-size: 0.75rem; cursor: pointer; }
+.box .bar button:hover:not(:disabled) { border-color: var(--color-muted); }
+.box .bar button:disabled { opacity: 0.45; cursor: default; }
+.box .bar .run { background: var(--color-ink); color: var(--color-paper); border-color: var(--color-ink); }
+.note { color: var(--color-muted); font-size: 0.75rem; line-height: 1.6; }
+p.note { margin: 0; padding: 0.5rem 0.75rem 0; }
+.box pre { margin: 0; padding: 0.7rem 0.75rem; font-family: var(--pg-mono); font-size: 0.78rem; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; background: none; }
+.box pre.out { margin: 0 0.75rem 0.75rem; border-radius: 8px; background: color-mix(in srgb, var(--color-ink) 6%, transparent); max-height: 20rem; overflow: auto; }
+.box pre.failed { color: #b3261e; }
+
+/* the editor draws itself with names of its own */
+.box :global(.cm-editor) { background: transparent; color: var(--color-ink); font-size: 0.8125rem; }
+.box :global(.cm-editor.cm-focused) { outline: 2px solid var(--pg-accent); outline-offset: -2px; }
+.box :global(.cm-scroller) { font-family: var(--pg-mono); line-height: 1.65; }
+.box :global(.cm-content) { caret-color: var(--color-ink); }
+.box :global(.cm-cursor) { border-left-color: var(--color-ink); }
+.box :global(.cm-gutters) { background: transparent; color: var(--color-muted); border: 0; }
+.box :global(.cm-activeLine), .box :global(.cm-activeLineGutter) { background: color-mix(in srgb, var(--pg-accent) 10%, transparent); }
+.box :global(.cm-line.cm-error-line) { background: color-mix(in srgb, #d1242f 18%, transparent); }
+.box :global(.cm-tooltip) { background: var(--color-paper); color: var(--color-ink); border: 1px solid var(--color-line); border-radius: 6px; }
+.box :global(.cm-tooltip-autocomplete ul li[aria-selected]) { background: var(--pg-accent); color: var(--color-paper); }
+.box :global(.cm-doc) { display: grid; gap: 0.35rem; max-width: 18rem; padding: 0.5rem 0.6rem; font-size: 0.75rem; }
+.box :global(.cm-doc p) { margin: 0; line-height: 1.55; }
+.box :global(.cm-doc code) { white-space: pre-wrap; overflow-wrap: anywhere; }
+.box :global(.tok-keyword) { color: #cf222e; }
+.box :global(.tok-string) { color: #0a3069; }
+.box :global(.tok-comment) { color: #6e7781; }
+.box :global(.tok-number), .box :global(.tok-bool), .box :global(.tok-propertyName), .box :global(.tok-operator) { color: #0550ae; }
+.box :global(.tok-className), .box :global(.tok-typeName) { color: #953800; }
+@media (prefers-color-scheme: dark) {
+  .box pre.failed { color: #f47067; }
+  .box :global(.tok-keyword) { color: #ff7b72; }
+  .box :global(.tok-string) { color: #a5d6ff; }
+  .box :global(.tok-comment) { color: #8b949e; }
+  .box :global(.tok-number), .box :global(.tok-bool), .box :global(.tok-propertyName), .box :global(.tok-operator) { color: #79c0ff; }
+  .box :global(.tok-className), .box :global(.tok-typeName) { color: #ffa657; }
+}

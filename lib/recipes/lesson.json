@@ -9,14 +9,14 @@
     { "do": "place", "table": "places", "if": "places", "in": "x", "out": "x" }
   ],
   "block": [
-    { "do": "rescale", "optional": true, "in": "x", "with": "b.{b}.norm_look", "out": "asked", "say": "rescale the list" },
+    { "do": "rescale", "optional": true, "in": "x", "with": "b.{b}.norm_look", "out": "asked", "say": "normalise the list" },
     { "do": "grid", "in": "asked", "with": "b.{b}.ask", "out": "ask", "say": "make the ask" },
     { "do": "grid", "in": "asked", "with": "b.{b}.label", "out": "label", "say": "make the label" },
     { "do": "grid", "in": "asked", "with": "b.{b}.content", "out": "content", "say": "make the content" },
     { "do": "look", "ask": "ask", "label": "label", "content": "content", "out": "looked", "say": "look, and take what was found" },
     { "do": "add", "in": ["x", "looked"], "keep": "b.{b}.add", "out": "middle", "say": "add it to the list" },
     { "do": "copy", "in": "middle", "out": "x" },
-    { "do": "rescale", "if": "b.{b}.think_in", "optional": true, "in": "middle", "with": "b.{b}.norm_think", "out": "thinker", "say": "rescale the list" },
+    { "do": "rescale", "if": "b.{b}.think_in", "optional": true, "in": "middle", "with": "b.{b}.norm_think", "out": "thinker", "say": "normalise the list" },
     { "do": "grid", "if": "b.{b}.think_in", "in": "thinker", "with": "b.{b}.think_in", "out": "hidden", "say": "think, first grid" },
     { "do": "bend", "if": "b.{b}.think_in", "kind": "relu", "in": "hidden", "out": "kept", "say": "negative numbers become 0 (ReLU)" },
     { "do": "grid", "if": "b.{b}.think_in", "in": "kept", "with": "b.{b}.think_out", "out": "thought", "say": "think, second grid" },

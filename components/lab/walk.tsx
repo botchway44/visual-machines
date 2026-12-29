@@ -2,12 +2,19 @@
 
 // The calm way in: one box to type in, then a walk through the machine, one part at a time.
 
+import { CardName } from './card-name'
+import { DigitsButton } from './digits'
 import { CSSProperties, ReactNode, useEffect, useLayoutEffect, useRef, useState, useMemo } from 'react'
 import { flushSync } from 'react-dom'
 import { Flow, FlowSide, FlowStage, useNarrow } from './flow'
 import { Clock, PlayContext, SpeedContext, StillContext } from './stage'
 import { GuessLines } from './guess-lines'
+import { Linked } from './linked'
 import { DotField } from './dot-field'
+import { PythonBox } from './python'
+import { TapBox } from './tap-box'
+import type { Named } from '@/lib/vocab'
+import { TypeBox } from './type-box'
 import css from './lab.module.css'
 
 export type View = 'start' | 'walk' | 'all'
@@ -27,6 +34,17 @@ export type Shell = {
   setFlow: (open: boolean) => void
   flowWidth: number
   setFlowWidth: (width: number) => void
+}
+
+/** the state behind a Shell, for a screen that keeps its own */
+export function useShell(first: View = 'start', width = 320): Shell {
+  const [view, setView] = useState<View>(first)
+  const [part, setPart] = useState(0)
+  const [drawer, setDrawer] = useState(false)
+  const [setup, setSetup] = useState(false)
+  const [flow, setFlow] = useState(false)
+  const [flowWidth, setFlowWidth] = useState(width)
+  return { view, setView, part, setPart, drawer, setDrawer, setup, setSetup, flow, setFlow, flowWidth, setFlowWidth }
 }
 
 type Sides = {
@@ -67,6 +85,8 @@ export type Part = {
   /** one or two plain sentences */
   say: ReactNode
   body: ReactNode
+  /** the Python that does this step */
+  code?: string
   /** how long play stays here, when the usual time is too short or too long (milliseconds at ×1) */
   wait?: number
   /** the same, when play shows one sum of every step */
@@ -82,47 +102,9 @@ type TypeProps = {
   onEnter: () => void
   /** the typed text again, with boxes around what is read */
   mirror: ReactNode
-  ghost: string
-}
-
-function TypeBox(p: TypeProps) {
-  const scroller = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    const box = scroller.current
-    const area = box?.querySelector('textarea')
-    if (box && area && area.selectionStart >= area.value.length - 1) box.scrollTop = box.scrollHeight
-  }, [p.value])
-  return (
-    <>
-      <label htmlFor="pg-text" className={css.invite}>{p.label}</label>
-      <div className={`${css.writeBox} ${css.startBox}`} ref={scroller}>
-        <div className={css.writeInner}>
-          <div className={css.mirror} aria-hidden="true">
-            {p.mirror}
-            <span className={css.ghost}>{p.ghost}</span>
-            {'\u200b'}
-          </div>
-          <textarea
-            id="pg-text"
-            className={css.textarea}
-            value={p.value}
-            rows={1}
-            spellCheck={false}
-            autoCapitalize="off"
-            autoCorrect="off"
-            autoComplete="off"
-            onChange={(e) => p.onChange(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
-                e.preventDefault()
-                p.onEnter()
-              }
-            }}
-          />
-        </div>
-      </div>
-    </>
-  )
+  ghost: ReactNode
+  /** for a machine whose cards stand for things: one to tap or name for each, and how many of them it reads */
+  tap?: { choices: Named[]; context: number; guess: string }
 }
 
 /** The first screen. */
@@ -202,7 +184,7 @@ export function Start({ back, learn, scores, guesses, onPick, warn, missing, onG
       <p className={css.phoneNote}>For the best experience, use a desktop.</p>
       <div className={css.middle}>
         <div ref={area}>
-        <TypeBox {...type} />
+        {type.tap ? <TapBox {...type} {...type.tap} /> : <TypeBox {...type} />}
         <div role="status">{warn}</div>
         {all ? null : <GuessLines area={area} shares={lined} scores={shown.map((g) => scores[g.i])} />}
         {all && (
@@ -215,7 +197,7 @@ export function Start({ back, learn, scores, guesses, onPick, warn, missing, onG
           {shown.map((g) => (
             <li key={g.i}>
               <button type="button" data-pg-guess="" className={g.i === top ? css.best : undefined} onClick={() => onPick(g.i)}>
-                <b>{g.name}</b>
+                <b><CardName t={g.name} /></b>
                 <span>{(g.share * 100).toFixed(1)}%</span>
               </button>
             </li>
@@ -489,7 +471,8 @@ export function Walk({ shell, machine, setup, flow, parts, drawer, sheet, onShee
               <section key={p.key} id={`pg-step-${p.key}`} className={`${css.part} ${whole ? css.stacked : ''}`} data-glided={!whole && glided}>
                 {whole ? <h2>{p.title}</h2> : <h1>{p.title}</h1>}
                 {p.say && <p className={css.say}>{p.say}</p>}
-                {p.body}
+                <Linked>{p.body}</Linked>
+                {p.code && <PythonBox key={p.code} code={p.code} />}
               </section>
             ))}
           </PlayContext.Provider>
@@ -525,6 +508,7 @@ export function Walk({ shell, machine, setup, flow, parts, drawer, sheet, onShee
             <span className={css.pillTitle}>{part.title}</span>
           </button>
           <button type="button" className={`${css.pillBtn} ${css.pillNext}`} aria-label="Next" title="Next" onClick={() => move(at + 1)} aria-disabled={last}>→</button>
+          <DigitsButton />
           <select className={css.pillSpeed} aria-label="Speed" value={speed} onChange={(e) => setSpeed(Number(e.target.value))}>
             <option value={0.5}>×0.5</option>
             <option value={1}>×1</option>

@@ -8,8 +8,8 @@ import { HeadView } from './head-view'
 import { Select } from './select'
 import { Dial, step, Wires } from './stage'
 import { maxAbs } from '@/lib/util'
-import { Numbers, Row } from './parts'
-import { Part, Shell, Start, View, Walk } from './walk'
+import { Numbers, Reload, Row } from './parts'
+import { Part, Start, Walk, useShell } from './walk'
 import { NUMBERED } from '@/lib/model-messages'
 import type { RealFiles } from '@/lib/real-store'
 import { wording } from '@/lib/wording'
@@ -30,7 +30,7 @@ const shown = (piece: string) => {
 const count = (n: number) => n.toLocaleString('en-US')
 
 export function RealScreen({ files, onBack }: { files: RealFiles; onBack: () => void }) {
-  const { info: model, reading: seen, error, read } = useModel(files)
+  const { info: model, reading: seen, error, broken, read } = useModel(files)
   const [text, setText] = useState('Once upon a time')
   const [more, setMore] = useState(0) // pieces it still has to write
   const [extra, setExtra] = useState<number[]>([]) // pieces written after the typed text
@@ -39,13 +39,8 @@ export function RealScreen({ files, onBack }: { files: RealFiles; onBack: () => 
   const [every, setEvery] = useState(false) // every number of a list, or the first few
   const [which, setWhich] = useState(0) // the guess whose score is drawn with lines
   // where the reader is, the same as on our own machines
-  const [view, setView] = useState<View>('start')
-  const [part, setPart] = useState(0)
-  const [drawer, setDrawer] = useState(false)
-  const [setup, setSetup] = useState(false)
-  const [flow, setFlow] = useState(false)
-  const [flowWidth, setFlowWidth] = useState(320)
-  const shell: Shell = { view, setView, part, setPart, drawer, setDrawer, setup, setSetup, flow, setFlow, flowWidth, setFlowWidth }
+  const shell = useShell('start')
+  const { view, setView, setPart } = shell
 
   // ask a moment after typing stops; at once while the model is writing
   useEffect(() => {
@@ -93,7 +88,7 @@ export function RealScreen({ files, onBack }: { files: RealFiles; onBack: () => 
         <div className={css.walkStage}>
           <div className={css.part}>
             <h1>{say('real.title')}</h1>
-            {error ? <p className={css.say} role="alert">{error}</p> : <p className={css.say} role="status">{say('real.loading')}</p>}
+            {error ? <><p className={css.say} role="alert">{error}</p>{broken && <div className={css.actions} style={{ justifyContent: 'center' }}><Reload /></div>}</> : <p className={css.say} role="status">{say('real.loading')}</p>}
           </div>
         </div>
       </div>
@@ -351,7 +346,7 @@ export function RealScreen({ files, onBack }: { files: RealFiles; onBack: () => 
         guesses={guesses.slice(0, 5).map((g) => ({ name: shown(g.piece), share: g.share }))}
         scores={guesses.slice(0, 5).map((g) => g.score)}
         onPick={(i) => add(guesses[i].id)}
-        warn={error && <p className={css.warn}>{error}</p>}
+        warn={error && <p className={css.warn}>{error} {broken && <Reload />}</p>}
         missing={null}
         learn={writing}
         onGo={() => { setPart(0); setView('walk') }}

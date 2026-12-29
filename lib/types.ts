@@ -20,6 +20,16 @@ export type Model = {
   questions?: { clue: string; answer: string }[]
   /** its own titles and sentences, in place of the ones in lib/wording/cards.json */
   wording?: Wording
+  /** what each card stands for, when it is not a letter: one for every card, in card order (lib/vocab.ts) */
+  things?: { name: string; face?: string }[]
+  /** what is typed when the machine is first shown, when 'the ' means nothing to it */
+  start?: string
+  /** what one card stands for is called, such as dish and dishes */
+  unit?: { one: string; many: string }
+  /** that the walk-through can show Python giving the same numbers. `fresh`: training on screen starts from the
+   *  library's own random cards, and the Python is written from this file. Otherwise `make` is the lines that make
+   *  the machine (and a text's questions), and `ready` brings it to what is on screen. */
+  python?: { make?: string; ready?: string; fresh?: boolean }
 }
 
 export type Value = { label: string; value: number }

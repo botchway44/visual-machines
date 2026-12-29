@@ -2,9 +2,9 @@
 
 **[visualmachines.app](https://visualmachines.app)**: see inside a language model. Type a few letters, follow every number that leads to the next guess, change the weights, train it, or bring a model of your own. Everything runs in your browser.
 
-[![Watch the demo: a Christmas message machine writes a greeting, then shows step by step how it guesses](docs/demo-poster.png)](docs/demo.mp4)
+[![Watch the demo: a Christmas message machine writes a greeting, then shows step by step how it guesses and how a machine trains](docs/demo-poster.png)](docs/demo.mp4)
 
-Watch the demo (1 minute): [docs/demo.mp4](docs/demo.mp4)
+Watch the demo (a minute and a half): [docs/demo.mp4](docs/demo.mp4)
 
 The small machines are the ones built step by step in [LLM from scratch](https://ebotwe.dev/writing/series/llm-from-scratch), up to **Sankofa-8** and a small transformer.
 
@@ -30,6 +30,7 @@ pnpm typecheck
 pnpm test            # the engine and the recipes
 pnpm check:articles  # the sums against the numbers the articles' Python printed
 pnpm build           # static site in out/
+pnpm test:e2e        # the built site in a real browser (once: pnpm exec playwright install chromium)
 ```
 
 ## How it is laid out

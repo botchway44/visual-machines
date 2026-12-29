@@ -54,6 +54,9 @@
 .root .textarea { position: absolute; inset: 0; width: 100%; height: 100%; resize: none; overflow: hidden; background: transparent; color: var(--color-ink); border: 0; outline: 0; }
 .boxed { background: var(--pg-soft); box-shadow: 0 2px 0 var(--pg-accent); }
 .ghost { color: var(--color-muted); opacity: 0.8; }
+/* the things to tap, above the box their names are typed in */
+.tapChoices { justify-content: center; margin-bottom: 0.75rem; }
+.root .tapChoices button[data-match] { border-color: var(--pg-accent); color: var(--pg-accent); }
 
 .bar { display: block; height: 0.55rem; border-radius: 99px; background: color-mix(in srgb, var(--color-ink) 7%, transparent); overflow: hidden; }
 .bar > span { display: block; height: 100%; background: var(--pg-accent); transition: width 0.25s; }
@@ -202,6 +205,15 @@
 .root .more:hover { color: var(--pg-accent); }
 .startBox .mirror, .root .startBox .textarea { font-size: clamp(1.4rem, 5vw, 2.25rem); line-height: 1.5; padding: 1rem 1.25rem; }
 .startBox .mirror { min-height: 5.4rem; }
+.startBox.longText .mirror, .root .startBox.longText .textarea { font-size: clamp(1.15rem, 3.5vw, 1.4rem); line-height: 1.8; }
+/* a box with pictures in it: the mirror behind draws the writing, and the box above holds only the cursor */
+.drawnText .mirror { color: var(--color-ink); }
+.root .drawnText .textarea { color: transparent; caret-color: var(--color-ink); }
+.root .drawnText .textarea::selection { color: transparent; background: color-mix(in srgb, var(--pg-accent) 35%, transparent); }
+.inBox { position: relative; }
+.inBox > i { font-style: normal; visibility: hidden; }
+.inBox > img { position: absolute; left: 0; top: 50%; translate: 0 -50%; width: 100%; height: 1em; object-fit: contain; }
+.ghost .inBox > img { opacity: 0.55; }
 .headView { margin: 0.75rem 0; text-align: center; }
 .askers { display: flex; flex-wrap: wrap; gap: 0.3rem; justify-content: center; align-items: center; margin-bottom: 0.75rem; font-size: 0.8125rem; color: var(--color-muted); }
 .root .askers button { background: none; border: 1px solid var(--color-line); border-radius: 8px; padding: 0.3rem 0.6rem; font-family: var(--pg-mono); }
@@ -301,7 +313,8 @@
 .wireCol { position: relative; flex: none; }
 .wireNode { position: absolute; left: 0; right: 0; display: flex; align-items: center; gap: 0.3rem; border-radius: 8px; animation: pg-in calc(0.4s / var(--speed, 1)) ease both; animation-delay: calc(var(--i) * 40ms / var(--speed, 1)); }
 .wireNode > b { flex: 1; min-width: 0; text-align: right; white-space: nowrap; overflow: hidden; font-family: var(--pg-mono); font-weight: 400; font-size: 0.6875rem; }
-.wireNode > .dial { flex: none; min-width: 3.1rem; height: 100%; min-height: 0; }
+/* one width for every box in a column, so that their edges and headings line up */
+.wireNode > .dial { flex: none; width: min(4.6rem, 70%); min-width: 3.1rem; height: 100%; min-height: 0; justify-content: center; text-align: center; }
 .hot { background: var(--pg-soft); box-shadow: 0 0 0 1px var(--pg-accent); }
 .line { fill: none; stroke-dasharray: 8 4; animation: pg-flow2 1.6s linear infinite; }
 .linePos { stroke: var(--pg-pos); }
@@ -611,6 +624,9 @@
 .root .centred table.sheet { padding-right: 4.6rem; }
 .centred .sheet tbody th { width: 4.6rem; }
 .centred .sheet th small { display: inline; margin-left: 0.5rem; }
+/* a named thing does not fit the narrow name column, which the padding on the right only balances */
+.root .centred table.sheet:has(.named) { padding-right: 0; }
+.centred .sheet:has(.named) tbody th { width: auto; }
 .upNext { margin: 0 auto 1rem; max-width: 34rem; padding: 0.7rem 1rem; border: 1px solid var(--pg-accent); border-radius: 12px; background: var(--pg-soft); text-wrap: balance; }
 @media (max-width: 640px) { .root .centred table.sheet { padding-right: 0; } .centred .sheet tbody th { width: auto; } .centred .sheet th small { display: none; } }
 
@@ -622,7 +638,8 @@
 .root .mulGo { border-color: var(--pg-accent); background: var(--pg-soft); font-weight: 600; }
 .mulLead { text-align: center; margin: 1.25rem 0 0.5rem; }
 .mulLead b { font-family: var(--pg-mono); font-size: 1.25rem; color: var(--pg-accent); }
-.board { display: grid; grid-template-columns: repeat(auto-fill, minmax(3.6rem, 1fr)); gap: 4px; margin-bottom: 1rem; }
+.board { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; margin-bottom: 1rem; }
+.board button { width: 3.6rem; }
 .board button { display: flex; flex-direction: column; align-items: center; padding: 0.25rem 0; border: 0; border-bottom: 2px solid color-mix(in srgb, var(--color-muted) 55%, transparent); border-radius: 0; background: none; font-family: var(--pg-mono); color: var(--color-ink); cursor: pointer; }
 .board button span { font-size: 0.6875rem; font-variant-numeric: tabular-nums; color: var(--color-muted); }
 .board button[data-on='true'] { border-bottom-color: var(--color-ink); background: var(--pg-soft); }
@@ -649,7 +666,9 @@
 .wireNode.focused > .dial { outline: 2px solid var(--pg-accent); font-weight: 700; }
 .paired .wireTitles { justify-content: flex-start; gap: 0; align-items: flex-end; }
 .wireHead { display: flex; flex: none; justify-content: flex-end; }
-.wireHead > span { width: 3.6rem; text-align: center; white-space: nowrap; }
+.wireHead > span { width: min(4.6rem, 70%); }
+.paired .wireHead > span { width: 3.6rem; }
+.wireHead > span { display: flex; justify-content: center; text-align: center; white-space: nowrap; }
 .wireHeadEnd { margin-left: auto; }
 .root .paired .wireNode > .dial { width: 3.6rem; min-width: 0; justify-content: center; text-align: center; }
 
@@ -725,6 +744,13 @@
 .pickerList { position: absolute; right: 0; top: calc(100% + 0.5rem); z-index: 30; width: min(22rem, calc(100vw - 1.5rem)); max-height: min(32rem, 70vh); overflow-y: auto; overscroll-behavior: contain; background: var(--color-paper); border: 1px solid var(--color-line); border-radius: 12px; box-shadow: 0 16px 40px rgb(0 0 0 / 0.35); padding-bottom: 0.35rem; text-align: left; }
 .pickerList h3 { position: sticky; top: 0; display: flex; gap: 0.6rem; background: var(--color-paper); margin: 0; padding: 0.75rem 1rem 0.35rem; font-size: 0.75rem; font-weight: 500; color: var(--color-muted); }
 .pickerList ul { list-style: none; margin: 0; padding: 0; }
+.pickerList.pickerFind { display: flex; flex-direction: column; overflow: hidden; padding-bottom: 0; }
+.pickerTop { display: flex; flex-direction: column; gap: 0.5rem; padding: 0.75rem 1rem 0.6rem; border-bottom: 1px solid var(--color-line); }
+.root .pickerTop input { width: 100%; min-height: 2.25rem; padding: 0.3rem 0.6rem; background: none; border: 1px solid var(--color-line); border-radius: 8px; color: var(--color-ink); font: inherit; font-size: 0.875rem; }
+.root .pickerTop input:focus-visible { outline: none; border-color: var(--pg-accent); }
+.pickerList .pickerTop button { display: block; width: auto; flex: 1; text-align: center; white-space: nowrap; }
+.pickerScroll { min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding-bottom: 0.35rem; }
+.pickerScroll > p { margin: 0.75rem 1rem; }
 .pickerList button { display: block; width: 100%; border: 0; border-left: 3px solid transparent; background: none; color: var(--color-ink); text-align: left; padding: 0.45rem 1rem; cursor: pointer; }
 .pickerList button b { display: block; font-size: 0.9375rem; font-weight: 500; }
 .pickerList button span { display: block; font-size: 0.75rem; color: var(--color-muted); }
@@ -750,13 +776,15 @@
 .root .walkHead .pickerButton > span { font-size: 0.75rem; }
 .root .walkHead .docsLink { font-size: 0.875rem; }
 /* a long machine name is cut short and never runs under the controls beside it */
-.root .walkHead .pickerButton { max-width: min(18rem, 100%); }
+.root .walkHead .pickerButton { max-width: min(22rem, 100%); }
 .walkHead .docsLink:hover { color: var(--pg-accent); }
 /* two controls on the right: both sides keep room for them, so the machine stays in the middle */
 .walkHead, .root .walkHead { grid-template-columns: minmax(5.5rem, 1fr) minmax(0, auto) minmax(5.5rem, 1fr); }
 @media (max-width: 640px) { .walkHead, .root .walkHead { grid-template-columns: minmax(5.5rem, 1fr) minmax(0, auto) minmax(5.5rem, 1fr); } }
-.pickerList .pickerUpload { border-bottom: 1px solid var(--color-line); padding-block: 0.7rem; }
-.pickerList .pickerUpload b { color: var(--pg-accent); }
+.pickerAdd { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.5rem; padding: 0.75rem 1rem 0.6rem; border-top: 1px solid var(--color-line); }
+.root .pickerList .pickerAdd .btn { display: block; flex: 1; width: auto; text-align: center; white-space: nowrap; border: 1px solid var(--color-line); border-radius: 8px; color: var(--pg-accent); }
+.root .pickerList .pickerAdd .btn:hover, .root .pickerList .pickerAdd .btn:focus-visible { border-color: var(--pg-accent); background: var(--pg-soft); }
+.pickerAdd > [role='alert'] { width: 100%; margin: 0; }
 .pickerList [role='alert'] { margin: 0.5rem 1rem; color: var(--color-ink); }
 /* a downloaded model */
 .realName { margin: 0; font-size: 0.8125rem; color: var(--color-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -775,7 +803,7 @@
 .openAs select { background-color: var(--color-paper); color: var(--color-ink); border: 0; border-bottom: 2px solid var(--color-line); font: inherit; }
 .pickerList .pickerReal { display: flex; align-items: center; }
 .pickerList .pickerReal .pickerForget { width: 2.75rem; flex: none; text-align: center; color: var(--color-muted); font-size: 1.1rem; padding: 0.45rem 0; border-left: 0; }
-.pickerList .pickerHelp { display: block; padding: 0.5rem 1rem; font-size: 0.8125rem; color: var(--color-muted); text-decoration: underline; }
+.pickerList .pickerHelp { color: var(--color-muted); }
 .realRecipe li > span { grid-column: 1; }
 .realRecipe li { display: grid; grid-template-columns: 1fr auto; column-gap: 0.75rem; padding: 0.4rem 0; font-size: 0.875rem; }
 .realRecipe li b { font-weight: 500; font-family: var(--pg-mono); }
@@ -791,12 +819,9 @@
 .walkStage .block > p, .walkStage .mulTotal, .walkStage .lossLine { text-align: center; }
 .walkStage .block > .chips, .walkStage .multiply .chips { justify-content: center; }
 
-/* the guide comes before uploading */
+/* where to read what a file has to be like */
 .guide, .pickerList .pickerHelp { display: block; padding: 0.6rem 1rem; font-size: 0.8125rem; text-decoration: underline; }
-.guide[data-first='true'], .pickerList .pickerHelp[data-first='true'] { font-size: 0.9375rem; color: var(--pg-accent); }
-.guide small, .pickerList .pickerHelp small { display: block; font-size: 0.75rem; color: var(--color-muted); }
-.pickerList .pickerUpload[aria-disabled='true'], .drop[aria-disabled='true'] { opacity: 0.45; cursor: not-allowed; }
-.guide small, .pickerList .pickerHelp small { display: inline-block; width: 100%; text-decoration: none; }
+.pickerList .pickerAdd .pickerHelp { width: 100%; padding: 0; text-align: center; font-size: 0.75rem; }
 
 /* each block of the flow has its heading on a light strip */
 .root .flowTitle { background: color-mix(in srgb, var(--color-ink) 7%, transparent); border-radius: 8px; padding: 0.35rem 0.6rem; margin-bottom: 0.4rem; }
@@ -846,8 +871,8 @@
 .roundLine { flex: none; padding: 0.15rem 0.75rem 0; text-align: center; font-size: 0.75rem; color: var(--color-muted); }
 .root .roundLine button { min-height: 1.75rem; padding: 0.1rem 0.5rem; background: none; border: 0; color: inherit; font: inherit; cursor: pointer; }
 .root .roundLine button:hover { color: var(--color-ink); }
-.root .roundLine .toEnd { min-height: 2rem; margin-left: 0.4rem; padding: 0.1rem 0.7rem; border: 1px solid var(--color-line); border-radius: 999px; color: var(--pg-accent); }
-.root .roundLine .toEnd:hover { border-color: var(--pg-accent); }
+.root .roundLine .toEnd { min-height: 2rem; margin-left: 0.6rem; padding: 0.1rem 0.25rem; color: var(--pg-accent); }
+.root .roundLine .toEnd:hover { color: var(--pg-accent); text-decoration: underline; text-underline-offset: 3px; }
 .trainSetup section { display: grid; justify-items: start; gap: 0.6rem; padding: 0.9rem 0; }
 .trainSetup section + section { border-top: 1px solid var(--color-line); }
 .trainSetup h3 { font-size: 0.875rem; font-weight: 500; }
@@ -871,10 +896,12 @@
 .calcLine { font-size: 0.875rem; overflow-wrap: anywhere; }
 .calcTotal { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0 0.75rem; margin-top: 0.35rem; padding-top: 0.35rem; border-top: 1px solid var(--color-line); font-size: 0.8125rem; color: var(--color-muted); }
 .calcTotal output { margin-left: auto; font-size: 1.125rem; color: var(--pg-accent); }
-.choose { display: flex; align-items: center; justify-content: center; gap: 0.4rem; margin: 0.6rem 0 0.2rem; min-width: 0; font-size: 0.8125rem; color: var(--color-muted); }
+.choose { display: flex; align-items: center; justify-content: center; gap: 0.4rem; margin: 0.6rem 0 1.25rem; min-width: 0; font-size: 0.8125rem; color: var(--color-muted); }
 .choose > span { flex: none; }
 .choose > div { display: flex; gap: 0.25rem; min-width: 0; overflow-x: auto; padding: 0.15rem; }
 .choose select { min-width: 0; max-width: 100%; }
+/* as tall as the arrow buttons beside it, with room around the words */
+.root .choose select { min-height: 2.25rem; padding-left: 0.85rem; padding-block: 0.3rem; font-size: 0.875rem; }
 .root .choose > div button { flex: none; min-width: 2rem; min-height: 2rem; padding: 0.1rem 0.45rem; background: none; border: 1px solid var(--color-line); border-radius: 8px; font-family: var(--pg-mono); font-size: 0.8125rem; }
 .root .choose > div button[aria-pressed='true'] { border-color: var(--pg-accent); background: var(--pg-soft); color: var(--pg-accent); }
 .weightChoice { margin-bottom: 0.5rem; }
@@ -884,6 +911,9 @@
 .quickBig b { font-family: var(--pg-mono); font-weight: 400; font-size: 1.75rem; }
 @media (prefers-reduced-motion: reduce) { .calc li { transition: none; } }
 .root .sheet td.smallCell { padding: 0 0.6rem; white-space: nowrap; }
+/* a heading that is a rule ("− share it should have got") goes over two or three lines */
+.smallSheet thead th { max-width: 6.5rem; white-space: normal; vertical-align: bottom; line-height: 1.25; padding: 0 0.6rem 0.2rem; }
+@media (max-width: 640px) { .root .smallSheet td.smallCell, .root .smallSheet thead th { padding-inline: 0.3rem; } .smallSheet thead th { max-width: 5.2rem; } }
 .root [data-pg-screen] .trainSaid, .part .trainSaid { text-align: center; }
 
 /* read by search engines and screen readers, not seen */
@@ -895,22 +925,28 @@
 
 /* ========== a new training: the choices, and the machine they make ========== */
 .makeEnd { width: 2.5rem; flex: none; }
-.make { display: grid; gap: 1.5rem 3rem; }
-@media (min-width: 900px) {
-  .make { grid-template-columns: minmax(0, 1fr) 21rem; align-items: start; }
-  .make > aside { position: sticky; top: 0; }
-}
-.root .part > h1:focus { outline: none; }
-.make > div { min-width: 0; }
+.make { max-width: 40rem; margin: 0 auto; }
 .walkStage .make :is(.note, .warn) { text-align: left; margin-inline: 0; max-width: none; }
 .part > .say .link { font-size: inherit; padding: 0; }
-.make section { padding: 0 0 1.4rem; }
+.make section { min-width: 0; padding: 0 0 2rem; }
+.makeAsk { font-size: 0.875rem; margin: 0.9rem 0 0.4rem; }
+.makePreview { max-height: 26rem; overflow: hidden; margin-top: 0.75rem; padding: 0.75rem; border: 1px solid var(--color-line); border-radius: 12px; mask-image: linear-gradient(#000 80%, transparent); }
+.makePreview[data-whole] { max-height: none; mask-image: none; }
+.root .makeCounts { display: table; width: 100%; margin-top: 0.6rem; border-collapse: collapse; font-size: 0.8125rem; }
+.root .makeCounts :is(th, td) { padding: 0.35rem 0.5rem; border: 0; border-bottom: 1px solid var(--color-line); text-align: left; font-weight: 400; vertical-align: top; }
+.root .makeCounts thead th { color: var(--color-muted); font-size: 0.75rem; }
+.root div.makeText { height: auto; max-height: 10rem; line-height: 1.9; }
 .make h2 { font-size: 0.9375rem; font-weight: 500; margin-bottom: 0.5rem; }
-.make > aside { min-width: 0; border: 1px solid var(--color-line); border-radius: 14px; padding: 1rem; }
 .makePick { display: flex; flex-wrap: wrap; gap: 0.35rem; }
 .root .makePick button { min-width: 2.25rem; min-height: 2.25rem; padding: 0.2rem 0.6rem; border: 1px solid var(--color-line); border-radius: 8px; background: none; font-size: 0.875rem; }
 .root .makePick button:hover { border-color: var(--color-muted); }
 .root .makePick button[aria-pressed='true'] { border-color: var(--pg-accent); background: var(--pg-soft); color: var(--pg-accent); box-shadow: inset 0 0 0 1px var(--pg-accent); }
+.makeStep { display: flex; align-items: center; gap: 0.35rem; margin-top: 0.6rem; }
+.root .makeStep button { min-width: 2.25rem; min-height: 2.25rem; border: 1px solid var(--color-line); border-radius: 8px; background: none; font-size: 1.1rem; }
+.root .makeStep button:hover:not(:disabled) { border-color: var(--color-muted); }
+.root .makeStep button:disabled { opacity: 0.4; }
+.root .makeStep input { width: 5.5rem; min-height: 2.25rem; border: 1px solid var(--color-line); border-radius: 8px; background: none; text-align: center; font-size: 1rem; }
+.makeStep span { color: var(--color-muted); font-size: 0.875rem; }
 .root .makeText { display: block; width: 100%; height: 8rem; overflow-y: auto; margin-top: 0.6rem; padding: 0.6rem 0.75rem; border: 1px solid var(--color-line); border-radius: 10px; background: none; color: var(--color-ink); font-family: var(--pg-mono); font-size: 0.8125rem; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
 /* what these machines are not */
 .makeTiny { max-width: 40rem; margin: 0 auto 1.5rem; padding: 0.6rem 0.9rem; border: 1px solid var(--color-line); border-radius: 10px; background: var(--pg-soft); font-size: 0.875rem; text-align: center; }
@@ -923,6 +959,10 @@
 .makeClues b { display: block; text-align: center; font-family: var(--pg-mono); font-weight: 500; line-height: 1.7; }
 .makeClues .makeCells, .makeAnswer { border: 1px solid var(--color-line); border-radius: 5px; }
 .makeAnswer { width: fit-content; max-width: 100%; border-color: var(--pg-accent); }
+/* things have names: each sits under its picture, above its card */
+.makeDrawing:has(.named) :is(.makeClues, .makeAnswer) { grid-auto-columns: minmax(0, 4.2rem); }
+.makeClues > div { display: flex; flex-direction: column; justify-content: flex-end; }
+.root .makeClues .named { display: flex; flex-direction: column; align-items: center; font-size: 0.7rem; line-height: 1.35; text-align: center; white-space: normal; overflow-wrap: anywhere; }
 .makeCells { display: grid; grid-template-columns: repeat(4, 1fr); gap: 2px; padding: 3px; }
 .makeCells i { height: 0.5rem; border-radius: 1.5px; background: color-mix(in srgb, var(--pg-accent) 45%, transparent); }
 .makeSum { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 0.75rem; padding: 0.3rem 0; font-size: 0.8125rem; border-top: 1px solid var(--color-line); }
@@ -930,3 +970,133 @@
 .makeSum b { font-family: var(--pg-mono); font-weight: 400; font-variant-numeric: tabular-nums; }
 .makeTotal b { font-weight: 600; }
 .root .makeGo { width: 100%; min-height: 2.75rem; font-size: 0.9375rem; margin-top: 0.4rem; }
+
+/* a short pool keeps its boxes a readable size, in the middle, and is not stretched across the screen */
+.root .long table { width: min(100%, calc(5rem + var(--n, 32) * 6.5rem)); margin: 0 auto; }
+.plainLead { max-width: 40rem; margin: 0.5rem auto 0.75rem; text-align: center; }
+.plainLead b { font-weight: 700; }
+.sheet td[data-pick] { box-shadow: inset 0 0 0 2px var(--pg-accent); }
+.sheet thead th[data-pick] { color: var(--pg-accent); font-weight: 700; }
+
+/* pointing at one multiplication: all its parts stay, the others step back */
+.root [data-term] { transition: opacity 0.15s; }
+.root [data-term][data-dim] { opacity: 0.22 !important; }
+.root path[data-term][data-dim] { opacity: 0.04 !important; }
+.root path[data-term][data-on] { opacity: 1 !important; }
+.root .wireNode[data-on] .dial, .root .sheet td[data-on], .root .long td[data-on], .root li[data-term][data-on] { outline: 2px solid var(--pg-accent); outline-offset: -2px; }
+/* a multiplication is marked on its numbers: a box round the whole row as well would run into the next one */
+.root .wireNode[data-term].hot { background: none; box-shadow: none; }
+
+/* the average blame as a grid: every letter against every question, the multiplication inside its box */
+.root table.avgGrid { display: table; max-width: none; width: max-content; margin: 0 auto; border-collapse: separate; border-spacing: 4px; font-family: var(--pg-mono); font-variant-numeric: tabular-nums; font-size: 0.8125rem; }
+.avgGrid th { font-weight: 400; font-size: 0.75rem; color: var(--color-muted); white-space: nowrap; }
+.avgGrid tbody th { font-size: 1rem; color: inherit; text-align: right; padding: 0 0.5rem; position: sticky; left: 0; background: var(--color-paper); }
+.avgGrid th small { display: block; font-size: 0.6875rem; }
+.avgGrid td { border: 1px solid var(--color-line); border-radius: 6px; padding: 0.3rem 0.45rem; text-align: right; white-space: nowrap; min-width: 4.5rem; }
+.avgGrid td span { display: block; font-size: 0.75rem; color: var(--color-muted); }
+.avgGrid td b { display: block; font-weight: 600; }
+.avgGrid td[data-none] { border-style: dashed; text-align: center; }
+.root .avgGrid th[data-over], .root .avgGrid td[data-over] { border-color: var(--pg-accent); color: var(--pg-accent); }
+.root .avgGrid tbody tr:hover th { color: var(--pg-accent); }
+.root .avgGrid tbody tr:hover td { background: var(--pg-soft); }
+/* grids of the same shape side by side, with the sign between them */
+.gridSum { display: flex; align-items: center; justify-content: safe center; gap: 0.6rem; width: max-content; min-width: 100%; }
+.gridSum > i { font-style: normal; font-size: 1.4rem; font-family: var(--pg-mono); }
+.root .gridSum table.avgGrid { margin: 0; }
+.avgGrid caption { font-size: 0.8125rem; color: var(--color-muted); padding-bottom: 0.3rem; white-space: nowrap; }
+.root .gridSum .avgGrid td { height: 3rem; min-width: 4.2rem; }
+.root .gridSum .avgGrid tbody th { position: static; }
+.root .avgGrid td.gridResult { border-color: var(--pg-accent); }
+.root .gridSum .avgGrid tbody tr:hover td { background: none; }
+.root .gridSum .avgGrid td[data-over] { background: var(--pg-soft); border-color: var(--pg-accent); }
+/* under the grids, the same sum for one at a time */
+.root h2.oneByOne { margin: 2.5rem 0 1rem; padding-top: 1.5rem; border-top: 1px solid var(--color-line); text-align: center; font-size: 1.25rem; font-weight: 600; }
+/* a long heading over the last column grows inwards instead of being cut */
+.root .wireHeadEnd > span { width: auto; min-width: min(4.6rem, 70%); }
+.root .paired .wireHeadEnd > span { min-width: 3.6rem; }
+/* the funnel beside a grid, and what it opens */
+.filter { display: flex; flex-direction: column; align-items: center; gap: 0.5rem; margin: 0.25rem 0 0.5rem; font-size: 0.8125rem; color: var(--color-muted); }
+.filter > button { display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.3rem 0.7rem; border: 1px solid var(--color-line); border-radius: 999px; background: none; color: inherit; font: inherit; cursor: pointer; }
+.filter > button[aria-expanded='true'] { border-color: var(--pg-accent); color: var(--color-ink); }
+.filter > div { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.75rem 1.5rem; padding: 0.6rem 0.9rem; border: 1px solid var(--color-line); border-radius: 10px; }
+.filter label { display: inline-flex; align-items: center; gap: 0.4rem; }
+.filter input, .filter select { font: inherit; color: var(--color-ink); background: var(--color-paper); border: 1px solid var(--color-line); border-radius: 6px; padding: 0.2rem 0.4rem; }
+.filter input { width: 4.5rem; }
+.avgGrid caption small { display: block; font-size: 0.6875rem; font-weight: 400; }
+.block > .choose, .gridSum + .choose { width: 100%; max-width: 100%; contain: inline-size; }
+/* grids that are combined stand apart, with the operation between them */
+.gridWide { gap: 2rem; padding-block: 0.5rem; }
+.root .sign { display: flex; flex-direction: column; align-items: center; gap: 0.2rem; margin: 0; font-family: var(--pg-mono); }
+.sign b { font-size: 2rem; line-height: 1; font-weight: 400; color: var(--pg-accent); }
+.sign span { font-size: 0.75rem; color: var(--color-muted); }
+.root .signDown { margin-block: 1.75rem; text-align: center; }
+/* where the walk is in a round */
+.root .loop { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 0.5rem; margin: 0 0 1rem; font-size: 0.75rem; color: var(--color-muted); }
+.loop span { padding: 0.2rem 0.6rem; border: 1px solid var(--color-line); border-radius: 999px; }
+.loop span[data-on] { border-color: var(--pg-accent); color: var(--pg-accent); background: var(--pg-soft); }
+/* one card's sum as a written table */
+.lessonTable { margin: 1.5rem auto; border-collapse: collapse; font-family: var(--pg-mono); font-variant-numeric: tabular-nums; font-size: 0.8125rem; }
+.lessonTable caption { margin-bottom: 0.4rem; font-size: 0.875rem; }
+.lessonTable th, .lessonTable td { padding: 0.3rem 0.7rem; text-align: right; white-space: pre; }
+.lessonTable th[scope='row'] { text-align: left; font-weight: 400; color: var(--color-muted); }
+.lessonTable thead th { font-weight: 400; color: var(--color-muted); font-size: 0.75rem; }
+.lessonTable .sumRow > * { border-top: 1px solid var(--color-muted); }
+.lessonTable .averageRow > * { border-top: 1px solid var(--color-line); font-weight: 700; }
+.root .said { max-width: 34rem; margin: 0 auto 1.5rem; text-align: center; font-size: 1rem; line-height: 1.6; }
+
+/* a question's name under a grid */
+.avgGrid caption span { margin-left: 0.5rem; font-size: 0.6875rem; font-weight: 400; }
+/* tables or grids, next to each other, wrapping when there is no room */
+.sideBySide { display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-start; gap: 3.5rem 2.5rem; margin-top: 2.5rem; }
+.sideBySide > * { min-width: 0; max-width: 100%; }
+.sideBySide caption { padding-bottom: 0.75rem; }
+.sideBySide .lessonTable { margin-block: 0; }
+.sideBySide .lessonTable th, .sideBySide .lessonTable td { padding-inline: 0.45rem; }
+.lessonTable caption small { display: block; margin-top: 0.15rem; font-size: 0.75rem; color: var(--color-muted); }
+/* the line under a grid's columns that says they are added */
+.root .avgGrid tbody tr.addRow th { font-size: 1.25rem; color: var(--pg-accent); }
+.root .avgGrid tbody tr.addRow td { border: 0; border-top: 2px solid var(--pg-accent); border-radius: 0; text-align: center; font-size: 0.75rem; color: var(--color-muted); background: none; padding: 0.4rem; }
+.root .written { max-width: 40rem; margin: 1rem auto 0; text-align: center; font-family: var(--pg-mono); font-size: 0.8125rem; line-height: 1.8; }
+
+/* a thing's picture beside its name */
+.face { display: inline-block; width: 1.2em; height: 1.2em; vertical-align: -0.25em; margin-right: 0.25em; }
+.named { white-space: nowrap; }
+.ruler button .face { margin: 0; }
+/* a named thing needs a wider place than one letter */
+/* on the right of the lines the number comes first, so that each line runs into its box, however long the name */
+.wireCol:last-of-type .wireNode:has(.named) { flex-direction: row-reverse; }
+.wireCol:last-of-type .wireNode:has(.named) > b { text-align: left; }
+.wires:has(.wireCol:last-of-type .named) .wireHeadEnd { justify-content: flex-start; }
+.root .long:has(.named) tr > th:first-child { width: 9rem; }
+.board button:has(.named) { width: auto; min-width: 3.6rem; padding-inline: 0.4rem; }
+
+
+/* numbers as coloured boxes: the digits are hidden wherever the colour already says how big one is */
+.root .walkFoot .pillDigits { padding: 0 0.6rem; font-size: 0.75rem; min-width: 3.4rem; }
+.screen[data-boxes] .dial > span,
+.screen[data-boxes] [data-heat],
+.screen[data-boxes] [data-heat] :not(small) { color: transparent; }
+.screen[data-boxes] [data-box] { display: inline-block; min-width: 2.6rem; background: var(--heat); color: transparent; border: 1px solid var(--color-line); border-radius: 5px; }
+.screen[data-boxes] [data-box] * { color: transparent; }
+
+/* one short sum: a panel of its own, the names down one side and a column for each place */
+.root .long.shortSum { width: min(100%, calc(12rem + var(--n) * 5rem)); margin: 0 auto; transform: none; padding: 0.6rem 1rem 0.75rem; border: 1px solid var(--color-line); border-radius: 12px; }
+.root .long.shortSum table { width: 100%; min-width: 0; border-spacing: 4px; font-size: 0.75rem; }
+.root .long.shortSum tr > th:first-child { left: 0; width: 9rem; padding-right: 0.75rem; box-shadow: none; text-align: left; font-size: 0.75rem; }
+.root .long.shortSum .dial { height: 2rem; letter-spacing: 0; font-size: 0.8125rem; }
+.root .long.shortSum .results > * { padding-top: 0.4rem; border-top: 1px solid var(--color-line); }
+.root .long.shortSum .results td span { font-size: 0.8125rem; letter-spacing: 0; }
+@media (max-width: 640px) {
+  /* no padding at the sides: a row moved sideways would show in it, beside the names that stay */
+  .root .long.shortSum { padding-inline: 0; }
+  .root .long.shortSum table { min-width: calc(6rem + var(--n) * 3rem); }
+  .root .long.shortSum tr > th:first-child { width: 6rem; padding: 0 0.25rem 0 0.5rem; white-space: normal; }
+}
+/* the same air between the parts of the step: the sum, its total, the lines, the buttons, the scores */
+.multiply .mulTotal { margin: 1.25rem 0; flex-wrap: wrap; }
+.multiply .wires { margin: 0 auto; }
+.multiply .wires + .note, .multiply .wires > .note:last-child { margin-bottom: 0; }
+.multiply .actions { margin-top: 1.5rem; }
+.multiply .mulLead { margin: 1.5rem 0 0.75rem; }
+.multiply .board { row-gap: 0.5rem; }
+

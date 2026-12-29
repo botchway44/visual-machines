@@ -1,11 +1,14 @@
 {
   "series": { "name": "LLM from scratch", "href": "https://ebotwe.dev/writing/series/llm-from-scratch" },
   "start": "final-8",
+  "opens": "christmas-messages",
   "startAttention": "transformer-answer",
+  "starters": ["meals"],
   "practice": [
     { "name": "A short story", "machine": "final-8" },
     { "name": "Christmas messages", "machine": "christmas-cards" },
-    { "name": "Counting", "text": "one two three four five six seven eight nine ten. one two three four five six seven eight nine ten. ten nine eight seven six five four three two one. ten nine eight seven six five four three two one." }
+    { "name": "Meals", "machine": "meals" },
+    { "name": "Numbers", "text": "one two three four five six seven eight nine ten. one two three four five six seven eight nine ten. ten nine eight seven six five four three two one. ten nine eight seven six five four three two one." }
   ],
   "lessons": [
     "01-a-tiny-neural-net.json",
@@ -20,6 +23,7 @@
     "10-write-one-word-at-a-time.json",
     "11-from-guessing-to-answering.json",
     "12-write-and-answer.json",
-    "13-christmas.json"
+    "13-christmas.json",
+    "14-meals.json"
   ]
 }

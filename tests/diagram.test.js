@@ -29,7 +29,7 @@ test('only the parts a machine has are drawn', async () => {
     const has = (start) => titles.some((t) => t.startsWith(start))
     assert.strictEqual(has('Think'), model.blocks.some((b) => b.think), model.id)
     assert.strictEqual(has('Add it to the list'), model.blocks.some((b) => b.add), model.id)
-    assert.strictEqual(has('Rescale'), model.blocks.some((b) => b.norms) || !!model.lastNorm, model.id)
+    assert.strictEqual(has('Normalise'), model.blocks.some((b) => b.norms) || !!model.lastNorm, model.id)
     assert.strictEqual(has('Add its place card'), !!model.places, model.id)
   }
 })
@@ -37,7 +37,7 @@ test('only the parts a machine has are drawn', async () => {
 test('the look box says who asks and what may be seen, as the sums do it', async () => {
   const { tokens } = await library()
   for (const model of tokens) {
-    const look = boxes(diagram(model).pieces).find((b) => b.title === 'Look').note
+    const look = boxes(diagram(model).pieces).find((b) => b.title.startsWith('Look')).note
     assert.strictEqual(look.includes('Only the last'), !model.everyAsks, model.id)
     assert.strictEqual(look.includes('never at a later one'), model.everyAsks && model.mask, model.id)
     assert.strictEqual(look.includes(`square root of ${model.cards[0].length / model.heads}:`), model.divide, model.id)
