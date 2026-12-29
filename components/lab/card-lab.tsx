@@ -1,6 +1,6 @@
 'use client'
 
-import { tokensOf, unitOf, startOf } from '@/lib/vocab'
+import { tokensOf, unitOf, reads, startOf } from '@/lib/vocab'
 import { CardName, Vocabulary } from './card-name'
 import { walkCode } from '@/lib/code'
 import { ReactNode, useEffect, useMemo, useState } from 'react'
@@ -44,7 +44,7 @@ export function CardLab({ initial, fresh, onOther, shell, onLesson }: Props) {
   const { cards, lessons, series, starters, start: first } = useLibrary()
   const [model, setModel] = useState<Model>(initial ?? first)
   const [base, setBase] = useState<Model>(initial ?? first) // what "reset" goes back to
-  const [text, setText] = useState((initial ?? first).start ?? (fresh && initial?.text ? firstWords(initial.text) : startOf(initial ?? first)))
+  const [text, setText] = useState(fresh && initial?.text && !initial.start ? firstWords(initial.text) : startOf(initial ?? first))
   const [hover, setHover] = useState<number | null>(null)
   const [selected, setSelected] = useState<Cell | null>(null)
   const [debugging, setDebugging] = useState(false)
@@ -100,7 +100,10 @@ export function CardLab({ initial, fresh, onOther, shell, onLesson }: Props) {
     setWhole(false)
     setHover(null)
     // what was typed for one machine means nothing to one with other cards, if either has its own beginning
-    setText((t) => next.start ?? (next.things ? startOf(next) : model.start || model.things ? 'the ' : tidy(next, t)))
+    setText((t) => {
+      const kept = tidy(next, t)
+      return next.start || next.things || model.start || model.things || !reads(next, kept) ? startOf(next) : kept
+    })
   }
 
   // Read the machine and the clue from the address, once.
@@ -110,10 +113,12 @@ export function CardLab({ initial, fresh, onOther, shell, onLesson }: Props) {
     if (found) {
       setModel(found)
       setBase(found)
-      if (found.start) setText(found.start)
+      setText(startOf(found))
     }
     const t = q.get('text')
-    if (t !== null) setText(tidy(found ?? first, t.slice(0, 200)))
+    const typed = t === null ? '' : tidy(found ?? first, t.slice(0, 200))
+    // an address with nothing the machine reads opens on the machine's own beginning
+    if (reads(found ?? initial ?? first, typed)) setText(typed)
     if (readPlace()?.id === (found ?? initial ?? first).id) setRoom(true)
     setReady(true)
   }, [])

@@ -51,3 +51,14 @@ test('dishes typed as plain text are read by their names', () => {
   assert.strictEqual(followNames(dishes, 'pizza', 'c'), 'sushi')
   assert.strictEqual(followNames(dishes, '', 'abc'), 'pizza, ice cream, sushi')
 })
+
+test('no machine opens with an empty box, or with nothing in it that it reads', async () => {
+  const { reads, startOf } = require('../.test-build/vocab.js')
+  const { readClue } = require('../.test-build/tokens.js')
+  const { cards, tokens } = await library
+  for (const m of cards) assert.ok(reads(m, startOf(m)), m.id)
+  for (const m of tokens) assert.ok(readClue(m, m.start).typed, m.id)
+  // a reader's machine with none of the usual letters starts on its own
+  assert.strictEqual(startOf({ alphabet: ' abc', context: 2 }), 'ab')
+  assert.strictEqual(startOf({ alphabet: ' abc', context: 2, start: '' }), 'ab')
+})

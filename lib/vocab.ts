@@ -34,8 +34,16 @@ export function written(model: Cards, text: string, sign: (ch: string) => string
   return Array.from(text, (ch) => nameOf(model, ch)).join(', ')
 }
 
-/** what stands in the box before anything is typed: the file's own words, or for things the first ones it practises on */
-export const startOf = (model: Model): string => model.start ?? (model.things ? (model.text ?? model.alphabet).slice(0, model.context) : 'the ')
+/** whether a card machine reads anything in this text: a letter it has a card for, not only spaces */
+export const reads = (model: Cards, text: string): boolean => Array.from(text).some((ch) => ch.trim() !== '' && model.alphabet.includes(ch))
+
+/** What stands in the box before anything is typed: the file's own words, "the " for letters, or for things the
+ *  first ones it practises on. A box never opens with nothing the machine reads, so failing those, its own. */
+export function startOf(model: Model): string {
+  const practised = model.text?.slice(0, model.context)
+  const tries = [model.start, model.things ? practised : 'the ', practised]
+  return tries.find((text): text is string => text !== undefined && reads(model, text)) ?? model.alphabet.trim().slice(0, model.context)
+}
 
 /** the same stretch as the Python library takes it: the letters, or the things' names apart, a - for a space */
 export function asTyped(model: Cards, text: string): string {

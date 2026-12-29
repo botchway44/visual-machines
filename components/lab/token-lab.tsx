@@ -31,12 +31,15 @@ export function join(model: TokenModel, text: string, id: number): string {
   return model.unit === 'word' && text && !/\s$/.test(text) ? `${text} ${token}` : text + token
 }
 
+/** what stands in the box when a machine is opened: never nothing that it reads */
+const opening = (model: TokenModel) => (readClue(model, model.start).typed ? model.start : model.tokens.find((t) => /\w/.test(t)) ?? model.tokens[0])
+
 export function TokenLab({ initial, fresh, onCards, shell, lesson, onLesson }: Props) {
   const { tokens: released, opens } = useLibrary()
   const start = initial ?? released.find((m) => m.id === (lesson ?? opens)) ?? released[0]
   const [model, setModel] = useState<TokenModel>(start)
   const [base, setBase] = useState<TokenModel>(start)
-  const [text, setText] = useState(start.start)
+  const [text, setText] = useState(() => opening(start))
   const [debugging, setDebugging] = useState(false)
   const [answer, setAnswer] = useState<string | null>(null)
   // the place of the asking letter or word, when a calculation is not about the last one
@@ -57,7 +60,7 @@ export function TokenLab({ initial, fresh, onCards, shell, lesson, onLesson }: P
     if (!('kind' in next)) return onCards(next)
     setModel(next)
     setBase(next)
-    setText(next.start)
+    setText(opening(next))
     setAnswer(null)
     dbg.restart()
   }
@@ -70,7 +73,8 @@ export function TokenLab({ initial, fresh, onCards, shell, lesson, onLesson }: P
       if (found) {
         setModel(found)
         setBase(found)
-        setText(t === null ? found.start : tidy(found, t.slice(0, 300)))
+        const typed = t === null ? '' : tidy(found, t.slice(0, 300))
+        setText(readClue(found, typed).typed ? typed : opening(found))
       }
       if (readPlace()?.id === (found ?? model).id) setRoom(true)
     }
