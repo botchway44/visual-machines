@@ -14,7 +14,10 @@ test('the cards of the meals machine are the library’s first cards, trained', 
   const meals = (await library).cards.find((m) => m.id === 'meals')
   let model = freshCards(meals, meals.training.seed)
   for (let i = 0; i < meals.training.rounds; i++) model = engine.trainRound(model).model
-  assert.deepStrictEqual(model.clue, meals.clue)
+  // Not to the last digit: one kind of computer rounds its sums a little differently from another.
+  assert.deepStrictEqual(model.clue.map((row) => row.length), meals.clue.map((row) => row.length))
+  const kept = meals.clue.flat()
+  model.clue.flat().forEach((v, i) => assert.ok(Math.abs(v - kept[i]) < 1e-9, `number ${i}: ${v} is not ${kept[i]}`))
   assert.strictEqual(meals.things.length, meals.alphabet.length)
 })
 
