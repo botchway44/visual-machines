@@ -181,9 +181,7 @@ export function MachinePicker({ model, base, onChoose, onLoad }: Pick<Props, 'mo
   const mine = shows('yours') ? uploads.filter((m) => found(m.name, m.about)) : []
   const kept = shows('yours') ? reals.filter((r) => found(r.name)) : []
   const hub = shows('hf') ? ready.filter((r) => found(r.name, r.licence)) : []
-  // the ways to add a machine are not something to search for
-  const adding = shows('yours') && !sought
-  const nothing = !adding && !ours.length && !mine.length && !kept.length && !hub.length
+  const nothing = !ours.length && !mine.length && !kept.length && !hub.length
 
   return (
     <div className={css.picker} ref={box} onKeyDown={key}>
@@ -214,7 +212,7 @@ export function MachinePicker({ model, base, onChoose, onLoad }: Pick<Props, 'mo
                 <ul>{l.machines.map((m) => option(m.id, m.name, m.line, () => onChoose(m.id)))}</ul>
               </section>
             ))}
-            {(adding || mine.length > 0 || kept.length > 0) && (
+            {(mine.length > 0 || kept.length > 0) && (
               <section>
                 <h3>Your own machines</h3>
                 <ul>
@@ -229,17 +227,6 @@ export function MachinePicker({ model, base, onChoose, onLoad }: Pick<Props, 'mo
                   ))}
                   {mine.map((m) => option(m.id, m.name, m.about, () => onLoad(m)))}
                 </ul>
-                {adding && <>
-                  <button type="button" data-option="" className={css.pickerUpload} onClick={() => { setOpen(false); button()?.focus(); openNewTraining() }}>
-                    <b>Start a new training</b>
-                    <span>Choose the sizes and the text, and watch your own machine learn.</span>
-                  </button>
-                  <button type="button" data-option="" className={css.pickerUpload} onClick={() => chooser.current?.click()}>
-                    <b>Upload your own weights</b>
-                    <span>Our own .json machines, or a model’s three files (recipes for GPT-2, GPT-Neo and Gemma 3 are built in). They stay in your browser.</span>
-                  </button>
-                  <GuideLink className={css.pickerHelp} />
-                </>}
               </section>
             )}
             {hub.length > 0 && (
@@ -262,8 +249,14 @@ export function MachinePicker({ model, base, onChoose, onLoad }: Pick<Props, 'mo
                 </ul>
               </section>
             )}
-            {nothing && <p className={css.note} role="status">{sought ? `No machine matches “${query.trim()}”.` : 'No machines here.'}</p>}
+            {nothing && <p className={css.note} role="status">{sought ? `No machine matches “${query.trim()}”.` : from === 'yours' ? 'You have not made or uploaded a machine yet.' : 'No machines here.'}</p>}
+          </div>
+          {/* the two ways to add a machine stay in sight, under the list */}
+          <div className={css.pickerAdd}>
             {wrong && <p className={css.note} role="alert">{wrong}</p>}
+            <button type="button" className={css.btn} title="Choose the sizes and the text, and watch your own machine learn" onClick={() => { setOpen(false); button()?.focus(); openNewTraining() }}>Start a new training</button>
+            <button type="button" className={css.btn} title="Our own .json machines, or a model’s three files. They stay in your browser." onClick={() => chooser.current?.click()}>Upload weights</button>
+            <GuideLink className={css.pickerHelp} />
           </div>
         </div>
       )}

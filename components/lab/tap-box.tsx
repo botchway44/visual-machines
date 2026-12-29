@@ -1,13 +1,14 @@
 'use client'
 
 // What is typed for a machine whose cards stand for things. They have no letters of their own to type, so the
-// reader writes their names, as plain text in the same box as any other machine, or taps one to add it. The
-// machine is still given one letter for each thing named.
+// reader writes their names, as text in the same box as any other machine, or taps one to add it. A name written
+// in full turns into its picture, which is a character like any other to move over and delete. The machine is
+// still given one letter for each thing.
 
-import { useState } from 'react'
-import { followNames, Named, readNames } from '@/lib/vocab'
+import { ReactNode, useState } from 'react'
+import { apartOf, followNames, Named, readNames, signNames } from '@/lib/vocab'
 import { boxes } from './boxed'
-import { CardName } from './card-name'
+import { CardName, useFaceOf } from './card-name'
 import { TypeBox } from './type-box'
 import css from './lab.module.css'
 
@@ -31,6 +32,16 @@ export function TapBox(p: {
     setBox({ names, value: p.value, typed: followNames(p.choices, box.names === names ? box.typed : '', p.value) })
   }
   const { typed } = box
+  const faceOf = useFaceOf()
+  const pictures = p.choices.every((c) => c.sign)
+  /** a stretch of the box's text, with each thing's character drawn as its picture */
+  const draw = (part: string): ReactNode => (pictures ? Array.from(part, (ch, i) => {
+    const thing = p.choices.find((c) => c.sign === ch)
+    const src = thing && faceOf(thing.name)
+    // the character stays, unseen, so that the drawing takes the same room as the text in the box
+    // eslint-disable-next-line @next/next/no-img-element
+    return src ? <bdi key={i} className={css.inBox}><i>{ch}</i><img src={src} alt="" /></bdi> : ch
+  }) : part)
   const read = readNames(p.choices, typed)
   const { partial } = read
   const change = (next: string) => {
@@ -43,7 +54,8 @@ export function TapBox(p: {
     change(typed.slice(0, from).replace(/[\s,]+$/, ''))
   }
   // what would be written next: the rest of a name begun, or the machine's guess
-  const apart = !typed || /\s$/.test(typed) ? '' : typed.endsWith(',') ? ' ' : ', '
+  const apart = !typed || /\s$/.test(typed) ? '' : typed.endsWith(',') ? ' ' : apartOf(p.choices)
+  const guess = p.choices.find((c) => c.name === p.guess)?.sign ?? p.guess
   return (
     <>
       <label className={css.invite} htmlFor="pg-text" id="pg-tap">{p.label}</label>
@@ -55,10 +67,12 @@ export function TapBox(p: {
       <TypeBox
         value={typed}
         onChange={change}
-        onEnter={partial ? () => change(typed.slice(0, partial.from) + partial.name) : p.onEnter}
-        mirror={boxes(typed, read.spans.slice(-p.context))}
-        ghost={partial ? partial.rest : apart + p.guess}
-        long
+        onEnter={partial ? () => change(typed.slice(0, partial.from) + (partial.sign ?? partial.name)) : p.onEnter}
+        mirror={boxes(typed, read.spans.slice(-p.context), draw)}
+        ghost={partial ? partial.rest : draw(apart + guess)}
+        rewrite={pictures ? (text, caret) => signNames(p.choices, text, caret) : undefined}
+        drawn={pictures}
+        long={!pictures}
       />
       <div role="status">{read.unknown.length > 0 && <p className={css.warn}>Nothing here is called {read.unknown.slice(0, 8).map((w) => `'${w}'`).join(', ')}, so it is skipped.</p>}</div>
     </>

@@ -13,6 +13,7 @@ import { Linked } from './linked'
 import { DotField } from './dot-field'
 import { PythonBox } from './python'
 import { TapBox } from './tap-box'
+import type { Named } from '@/lib/vocab'
 import { TypeBox } from './type-box'
 import css from './lab.module.css'
 
@@ -103,7 +104,7 @@ type TypeProps = {
   mirror: ReactNode
   ghost: ReactNode
   /** for a machine whose cards stand for things: one to tap or name for each, and how many of them it reads */
-  tap?: { choices: { ch: string; name: string }[]; context: number; guess: string }
+  tap?: { choices: Named[]; context: number; guess: string }
 }
 
 /** The first screen. */

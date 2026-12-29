@@ -1,6 +1,6 @@
 'use client'
 
-import { tokensOf, unitOf, reads, startOf } from '@/lib/vocab'
+import { tokensOf, unitOf, reads, signOf, startOf } from '@/lib/vocab'
 import { CardName, Vocabulary } from './card-name'
 import { walkCode } from '@/lib/code'
 import { ReactNode, useEffect, useMemo, useState } from 'react'
@@ -340,7 +340,7 @@ export function CardLab({ initial, fresh, onOther, shell, onLesson }: Props) {
           goView('walk')
         }}
         label={model.things ? `Tap or type a few ${unit.many}.` : 'Type a few letters.'}
-        tap={model.things && { choices: tokensOf(model).map((name, i) => ({ ch: model.alphabet[i], name })), context: model.context, guess: tokensOf(model)[forward.guess] }}
+        tap={model.things && { choices: tokensOf(model).map((name, i) => ({ ch: model.alphabet[i], name, sign: signOf(model.things![i].face) })), context: model.context, guess: tokensOf(model)[forward.guess] }}
         value={text}
         onChange={(t) => { setText(tidy(model, t)) }}
         onEnter={() => accept(forward.guess)}

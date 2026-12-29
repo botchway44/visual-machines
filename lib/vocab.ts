@@ -55,29 +55,42 @@ export function asTyped(model: Cards, text: string): string {
 export const facesOf = (model: Pick<Model, 'things'>): Record<string, string> =>
   Object.fromEntries((model.things ?? []).flatMap((t) => (t.face ? [[t.name, t.face]] : [])))
 
-/** a thing and the letter that stands for it */
-export type Named = { ch: string; name: string }
+/** a thing, the letter that stands for it, and the character that stands for its picture */
+export type Named = { ch: string; name: string; sign?: string }
 
-/** Things typed as plain text, their names apart by spaces or commas: the letter of each one named, in order. */
+/** the character a picture's file is named after ("1f355" is the pizza slice), when it is named that way */
+export const signOf = (face?: string): string | undefined =>
+  face && /^[0-9a-f]{4,5}(-[0-9a-f]{4,5})*$/.test(face) ? String.fromCodePoint(...face.split('-').map((n) => parseInt(n, 16))) : undefined
+
+/** what goes between two things written one after the other: pictures need only a space */
+export const apartOf = (choices: Named[]): string => (choices.every((c) => c.sign) ? ' ' : ', ')
+
+const spaced = (text: string) => text.toLowerCase().replace(/\s+/g, ' ')
+
+/** Things typed as plain text, by name or by picture, apart by spaces or commas: the letter of each, in order. */
 export function readNames(choices: Named[], typed: string) {
-  const words = Array.from(typed.matchAll(/[^\s,]+/g), (m) => ({ text: m[0].toLowerCase(), from: m.index!, to: m.index! + m[0].length }))
+  const signs = choices.flatMap((c) => c.sign ?? [])
+  // a picture is read by itself, also with nothing on either side of it
+  const word = new RegExp([...signs, `[^\\s,${signs.join('')}]+`].join('|'), 'gu')
+  const words = Array.from(typed.matchAll(word), (m) => ({ text: m[0].toLowerCase(), from: m.index!, to: m.index! + m[0].length }))
   // names of more words first, so that "ice cream" is not read as something called "ice"
   const names = choices.map((c) => ({ ...c, words: c.name.toLowerCase().split(' ') })).sort((a, b) => b.words.length - a.words.length)
   let letters = ''
-  /** where each name read stands in the text */
+  /** where each thing read stands in the text */
   const spans: [number, number][] = []
   const unknown: string[] = []
   /** a name begun at the end of the text, and what is still to type of it */
   let partial: (Named & { from: number; rest: string }) | undefined
   for (let i = 0; i < words.length; ) {
-    const found = names.find((n) => n.words.every((word, k) => words[i + k]?.text === word))
+    const found = names.find((n) => n.sign === words[i].text || n.words.every((part, k) => words[i + k]?.text === part))
     if (found) {
+      const many = found.sign === words[i].text ? 1 : found.words.length
       letters += found.ch
-      spans.push([words[i].from, words[i + found.words.length - 1].to])
-      i += found.words.length
+      spans.push([words[i].from, words[i + many - 1].to])
+      i += many
       continue
     }
-    const end = typed.slice(words[i].from).toLowerCase().replace(/\s+/g, ' ')
+    const end = spaced(typed.slice(words[i].from))
     const going = choices.find((c) => c.name.toLowerCase().startsWith(end))
     if (going) {
       partial = { ...going, from: words[i].from, rest: going.name.slice(end.length) }
@@ -88,13 +101,37 @@ export function readNames(choices: Named[], typed: string) {
   return { letters, spans, unknown, partial }
 }
 
+/** The text with each name that is written in full turned into its picture, and where the cursor then is. A name
+ *  that a longer one goes on from waits until it is clear which is meant. */
+export function signNames(choices: Named[], typed: string, caret: number): { text: string; caret: number } {
+  const read = readNames(choices, typed)
+  const letters = Array.from(read.letters)
+  let text = typed
+  let at = caret
+  // from the end, so that the places still to be looked at stay where they are
+  for (let i = read.spans.length - 1; i >= 0; i--) {
+    const [from, to] = read.spans[i]
+    const sign = choices.find((c) => c.ch === letters[i])?.sign
+    const rest = spaced(typed.slice(from))
+    if (!sign || typed.slice(from, to) === sign || choices.some((c) => c.name.length > to - from && c.name.toLowerCase().startsWith(rest))) continue
+    text = text.slice(0, from) + sign + text.slice(to)
+    if (at >= to) at += sign.length - (to - from)
+    else if (at > from) at = from + sign.length
+  }
+  return { text, caret: at }
+}
+
 /** The text for these letters. What was typed stays as it is when the letters only go on from what it says. */
 export function followNames(choices: Named[], typed: string, letters: string): string {
   const read = readNames(choices, typed)
   const goesOn = letters.startsWith(read.letters)
   const kept = goesOn ? typed.slice(0, read.partial?.from).replace(/[\s,]+$/, '') : ''
   const more = goesOn ? letters.slice(read.letters.length) : letters
-  return [kept, ...Array.from(more, (ch) => choices.find((c) => c.ch === ch)?.name ?? ch)].filter(Boolean).join(', ')
+  const written = (ch: string) => {
+    const thing = choices.find((c) => c.ch === ch)
+    return thing?.sign ?? thing?.name ?? ch
+  }
+  return [kept, ...Array.from(more, written)].filter(Boolean).join(apartOf(choices))
 }
 
 /** what a sentence of the walk-through may say for the unit */

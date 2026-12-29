@@ -206,6 +206,14 @@
 .startBox .mirror, .root .startBox .textarea { font-size: clamp(1.4rem, 5vw, 2.25rem); line-height: 1.5; padding: 1rem 1.25rem; }
 .startBox .mirror { min-height: 5.4rem; }
 .startBox.longText .mirror, .root .startBox.longText .textarea { font-size: clamp(1.15rem, 3.5vw, 1.4rem); line-height: 1.8; }
+/* a box with pictures in it: the mirror behind draws the writing, and the box above holds only the cursor */
+.drawnText .mirror { color: var(--color-ink); }
+.root .drawnText .textarea { color: transparent; caret-color: var(--color-ink); }
+.root .drawnText .textarea::selection { color: transparent; background: color-mix(in srgb, var(--pg-accent) 35%, transparent); }
+.inBox { position: relative; }
+.inBox > i { font-style: normal; visibility: hidden; }
+.inBox > img { position: absolute; left: 0; top: 50%; translate: 0 -50%; width: 100%; height: 1em; object-fit: contain; }
+.ghost .inBox > img { opacity: 0.55; }
 .headView { margin: 0.75rem 0; text-align: center; }
 .askers { display: flex; flex-wrap: wrap; gap: 0.3rem; justify-content: center; align-items: center; margin-bottom: 0.75rem; font-size: 0.8125rem; color: var(--color-muted); }
 .root .askers button { background: none; border: 1px solid var(--color-line); border-radius: 8px; padding: 0.3rem 0.6rem; font-family: var(--pg-mono); }
@@ -773,8 +781,10 @@
 /* two controls on the right: both sides keep room for them, so the machine stays in the middle */
 .walkHead, .root .walkHead { grid-template-columns: minmax(5.5rem, 1fr) minmax(0, auto) minmax(5.5rem, 1fr); }
 @media (max-width: 640px) { .walkHead, .root .walkHead { grid-template-columns: minmax(5.5rem, 1fr) minmax(0, auto) minmax(5.5rem, 1fr); } }
-.pickerList .pickerUpload { padding-block: 0.6rem; }
-.pickerList .pickerUpload b { color: var(--pg-accent); }
+.pickerAdd { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.5rem; padding: 0.75rem 1rem 0.6rem; border-top: 1px solid var(--color-line); }
+.root .pickerList .pickerAdd .btn { display: block; flex: 1; width: auto; text-align: center; white-space: nowrap; border: 1px solid var(--color-line); border-radius: 8px; color: var(--pg-accent); }
+.root .pickerList .pickerAdd .btn:hover, .root .pickerList .pickerAdd .btn:focus-visible { border-color: var(--pg-accent); background: var(--pg-soft); }
+.pickerAdd > [role='alert'] { width: 100%; margin: 0; }
 .pickerList [role='alert'] { margin: 0.5rem 1rem; color: var(--color-ink); }
 /* a downloaded model */
 .realName { margin: 0; font-size: 0.8125rem; color: var(--color-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -811,6 +821,7 @@
 
 /* where to read what a file has to be like */
 .guide, .pickerList .pickerHelp { display: block; padding: 0.6rem 1rem; font-size: 0.8125rem; text-decoration: underline; }
+.pickerList .pickerAdd .pickerHelp { width: 100%; padding: 0; text-align: center; font-size: 0.75rem; }
 
 /* each block of the flow has its heading on a light strip */
 .root .flowTitle { background: color-mix(in srgb, var(--color-ink) 7%, transparent); border-radius: 8px; padding: 0.35rem 0.6rem; margin-bottom: 0.4rem; }

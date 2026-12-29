@@ -88,23 +88,32 @@ test('the docs load, and every link inside the site leads somewhere', async ({ p
   await expect(new Lab(page).guesses).toHaveCount(5)
 })
 
-test('a box of things: their names are typed and deleted as plain text', async ({ page }) => {
+test('a box of things: a name typed turns into its picture, and is deleted like a character', async ({ page }) => {
   const lab = new Lab(page)
   await lab.open('/?model=meals&text=ab')
   const read = lab.screen.locator('[class*="__mirror"] [class*="__boxed"]')
-  await expect(lab.text).toHaveValue('pizza, burger')
+  const pictures = lab.screen.locator('[class*="__mirror"] [class*="__boxed"] img')
+  await expect(lab.text).toHaveValue('🍕 🍔')
+  await expect(pictures).toHaveCount(2)
   // (filled rather than clicked, which leaves the cursor at the end on every system)
-  await lab.text.fill('pizza, burger')
+  await lab.text.fill('🍕 🍔')
   await lab.text.press('Backspace')
-  await expect(read).toHaveText(['pizza'])
+  await expect(read).toHaveText(['🍕'])
   // the rest of a name begun is offered, and Enter writes it
-  await lab.text.fill('pizza, green t')
+  await lab.text.pressSequentially('green t')
   await lab.text.press('Enter')
-  await expect(lab.text).toHaveValue('pizza, green tea')
-  await expect(read).toHaveText(['pizza', 'green tea'])
-  // a tap adds one, and the cursor stays in the box
+  await expect(lab.text).toHaveValue('🍕 🍵')
+  // a name typed out turns into its picture, and the cursor stays where it was
+  await lab.text.pressSequentially(' ice cream')
+  await expect(lab.text).toHaveValue('🍕 🍵 🍨')
+  await lab.text.press('ArrowLeft')
+  await lab.text.press('ArrowLeft')
+  await lab.text.pressSequentially('sushi')
+  await expect(lab.text).toHaveValue('🍕 🍵🍣 🍨')
+  // a tap adds one
+  await lab.text.fill('🍕')
   await lab.screen.getByRole('group', { name: /dishes/ }).getByRole('button', { name: 'sushi' }).click()
-  await expect(lab.text).toHaveValue('pizza, green tea, sushi')
+  await expect(lab.text).toHaveValue('🍕 🍣')
   await lab.text.pressSequentially(' zebra')
   await expect(lab.screen.getByText("Nothing here is called 'zebra'")).toBeVisible()
   await lab.text.fill('')
@@ -126,8 +135,8 @@ test('the machine list: ours first, and it can be searched and cut down', async 
   await lab.machine.click()
   await expect(lab.list.locator('h3').first()).toContainText('A tiny neural net')
   // nothing has to be read before a file can be given
-  await expect(lab.list.getByRole('button', { name: /Upload your own weights/ })).toBeEnabled()
-  await expect(lab.list.getByRole('button', { name: /Upload your own weights/ })).not.toHaveAttribute('aria-disabled', /./)
+  await expect(lab.list.getByRole('button', { name: 'Upload weights' })).toBeEnabled()
+  await expect(lab.list.getByRole('button', { name: 'Upload weights' })).not.toHaveAttribute('aria-disabled', /./)
   await lab.list.getByRole('button', { name: 'Hugging Face', exact: true }).click()
   await expect(lab.list.locator('h3')).toHaveText([/Hugging Face/])
   await lab.list.getByRole('button', { name: 'All', exact: true }).click()

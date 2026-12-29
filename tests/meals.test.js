@@ -62,3 +62,20 @@ test('no machine opens with an empty box, or with nothing in it that it reads', 
   assert.strictEqual(startOf({ alphabet: ' abc', context: 2 }), 'ab')
   assert.strictEqual(startOf({ alphabet: ' abc', context: 2, start: '' }), 'ab')
 })
+
+test('a name typed in full turns into its picture, and the cursor keeps its place', () => {
+  const { readNames, followNames, signNames, signOf } = require('../.test-build/vocab.js')
+  assert.strictEqual(signOf('1f355'), '🍕')
+  assert.strictEqual(signOf('a-slice'), undefined)
+  const dishes = [{ ch: 'a', name: 'tea', sign: '🍵' }, { ch: 'b', name: 'tea cake', sign: '🍰' }, { ch: 'c', name: 'pizza', sign: '🍕' }]
+  assert.deepStrictEqual(signNames(dishes, 'pizza', 5), { text: '🍕', caret: 2 })
+  // the cursor stays after what was just typed, in the middle of the text too
+  assert.deepStrictEqual(signNames(dishes, '🍕 pizza 🍵', 8), { text: '🍕 🍕 🍵', caret: 5 })
+  // "tea" waits while "tea cake" may still be meant
+  assert.strictEqual(signNames(dishes, 'tea ', 4).text, 'tea ')
+  assert.strictEqual(signNames(dishes, 'tea, ', 5).text, '🍵, ')
+  assert.strictEqual(signNames(dishes, 'tea cake', 8).text, '🍰')
+  // pictures are read with nothing between them
+  assert.strictEqual(readNames(dishes, '🍕🍵x').letters, 'ca')
+  assert.strictEqual(followNames(dishes, '🍕 pi', 'cb'), '🍕 🍰')
+})
