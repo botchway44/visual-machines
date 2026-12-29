@@ -1,26 +1,35 @@
 // Runs Python in the reader's browser (Pyodide, Python compiled to WebAssembly), inside a web worker so the page
 // never freezes. It is downloaded only when someone presses Run.
 //
-// Our library, `machine`, is public/library/machine.json. To make it again after the library changes:
-//   python3 ../visual-machines-lib/tools/make_cards_only.py ../visual-machines-lib <a new folder> public/library/machine.json
+// Code that says `from machine import …` gets our library as anyone does: `visual-machines` from PyPI.
 
 const PYODIDE = 'https://cdn.jsdelivr.net/pyodide/v0.27.7/full/'
+// a fixed version, so that the code shown keeps giving the numbers on the screen
+const LIBRARY = 'visual-machines==0.1.0'
 const WORKER = `
 let py;
+let got;
 self.onmessage = async (e) => {
-  const { code, files } = e.data;
+  const { code } = e.data;
   try {
     if (!py) {
       self.postMessage({ status: 'Loading Python (first run only, about 10 MB)…' });
       importScripts('${PYODIDE}pyodide.js');
       py = await loadPyodide();
     }
-    self.postMessage({ status: 'Running the code…' });
-    for (const [path, text] of Object.entries(files)) {
-      py.FS.mkdirTree('/repo/' + path.slice(0, path.lastIndexOf('/') + 1));
-      py.FS.writeFile('/repo/' + path, text);
+    if (!got && /^from machine import/m.test(code)) {
+      self.postMessage({ status: 'Getting the library…' });
+      try {
+        await py.loadPackage('micropip');
+        await py.pyimport('micropip').install('${LIBRARY}');
+        got = true;
+      } catch (err) {
+        console.error(err);
+        self.postMessage({ failed: 'Could not get the library. Check your connection and run again.' });
+        return;
+      }
     }
-    py.runPython("import os, sys; os.chdir('/repo'); '/repo' in sys.path or sys.path.insert(0, '/repo')");
+    self.postMessage({ status: 'Running the code…' });
     let out = '';
     py.setStdout({ batched: (s) => { out += s + '\\n'; } });
     py.setStderr({ batched: (s) => { out += s + '\\n'; } });
@@ -42,22 +51,8 @@ export type Ran = {
 
 // one worker for the page, so Python loads once; a run waits for the one before it
 let worker: Worker | null = null
-let library: Promise<Record<string, string>> | null = null
 let queue: Promise<unknown> = Promise.resolve()
 const STOPPED: Ran = { ok: false, out: 'Stopped.' }
-
-function getLibrary() {
-  library ??= fetch('/library/machine.json')
-    .then((r) => {
-      if (!r.ok) throw new Error(`HTTP ${r.status}`)
-      return r.json()
-    })
-    .catch((err) => {
-      library = null // try again on the next press
-      throw err
-    })
-  return library
-}
 
 function report(trace: string): Ran {
   // leave out Python's own inner lines above the reader's
@@ -71,16 +66,6 @@ function report(trace: string): Ran {
 }
 
 async function start(code: string, onStatus: (status: string) => void, signal: AbortSignal): Promise<Ran> {
-  if (signal.aborted) return STOPPED
-  let files: Record<string, string> = {}
-  if (/^from machine import/m.test(code)) {
-    onStatus('Getting the library…')
-    try {
-      files = await getLibrary()
-    } catch (err) {
-      return { ok: false, out: `Could not get the library: ${err instanceof Error ? err.message : err}. Check your connection and run again.` }
-    }
-  }
   if (signal.aborted) return STOPPED
   worker ??= new Worker(URL.createObjectURL(new Blob([WORKER], { type: 'text/javascript' })))
   const w = worker
@@ -101,11 +86,11 @@ async function start(code: string, onStatus: (status: string) => void, signal: A
       if (e.data.status) onStatus(e.data.status)
       else end('done' in e.data ? { ok: true, out: e.data.done } : report(e.data.failed))
     }
-    w.postMessage({ code, files })
+    w.postMessage({ code })
   })
 }
 
-/** One run. `stop` ends it, whether it is waiting its turn, fetching the library or running. */
+/** One run. `stop` ends it, whether it is waiting its turn, getting the library or running. */
 export function runPython(code: string, onStatus: (status: string) => void): { done: Promise<Ran>; stop: () => void } {
   const cancel = new AbortController()
   const run = queue.then(() => start(code, onStatus, cancel.signal))
